@@ -162,6 +162,8 @@ async function auth(ctx, req) {
 
 // ---------------- stage 2: public voting ----------------
 const VOTE_LIMITS = { circle: 4, couple: 4, line: 1 };
+// Exact consent line shown on vote.html (stored on each voter as proof of what they agreed to)
+const CONSENT_TEXT = 'אני מצטרף/ת למועדון מחול ישראלי ומאשר/ת לקבל עדכונים ודיוור. אפשר להסיר בכל עת.';
 const VOTE_DAILY_SMS_CAP = 3000;       // safety net against SMS abuse (Micropay costs money)
 const VOTE_IP_PER_HOUR = 6;
 
@@ -241,7 +243,7 @@ async function voteVerify(ctx, b) {
   const tester = await isTester(ctx, phone);
   const voter = (await ctx.fsGet('contestVoters/' + phone)) || {};
   if (tester || !voter.votedAt) {
-    await ctx.fsSet('contestVoters/' + phone, { name: otp.name || '', city: otp.city || '', email: otp.email || '', verifiedAt: new Date().toISOString(), ...(tester ? { test: true } : {}) });
+    await ctx.fsSet('contestVoters/' + phone, { name: otp.name || '', city: otp.city || '', email: otp.email || '', verifiedAt: new Date().toISOString(), consent: CONSENT_TEXT, ...(tester ? { test: true } : {}) });
     return { token: await ctx.makeToken(phone, 'v'), voted: false, picks: null, name: otp.name || '', test: tester };
   }
   return { token: await ctx.makeToken(phone, 'v'), voted: true, picks: voter.picks || null, name: voter.name || '' };
@@ -266,7 +268,7 @@ async function voteSubmit(ctx, req, b) {
   }
   if (!total) throw new HttpError(400, 'לא נבחר אף ריקוד');
   const votedAt = new Date().toISOString();
-  await ctx.fsSet('contestVoters/' + phone, { name: voter.name || '', city: voter.city || '', email: voter.email || '', verifiedAt: voter.verifiedAt || votedAt, picks, votedAt, ...(tester ? { test: true } : {}) });
+  await ctx.fsSet('contestVoters/' + phone, { name: voter.name || '', city: voter.city || '', email: voter.email || '', verifiedAt: voter.verifiedAt || votedAt, consent: voter.consent || '', picks, votedAt, ...(tester ? { test: true } : {}) });
   return { ok: true, picks, votedAt };
 }
 
