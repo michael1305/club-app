@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#6c5ce7">
+    <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
     <link rel="stylesheet" href="style.css?v=21">
@@ -159,13 +159,47 @@
             max-width: 400px;
             text-align: center;
         }
+
+        /* ===== Design 2026-12 (same as the home page): black / cream / red / gold ===== */
+        :root { --ink: #141414; --cream: #f5f1ea; --red: #c8202f; --gold: #c9a24a; --gold-soft: #e8d9b0; --line: #ebe4d8; --muted: #7a746b; --primary: #c8202f; }
+        html, body { background: var(--cream); color: var(--ink); font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; }
+        .reg-page { padding: 0 0 40px; }
+        .reg-hero { position: relative; color: #fff; padding: 18px 18px 86px; padding-top: max(18px, env(safe-area-inset-top)); min-height: 230px;
+            background: linear-gradient(180deg, rgba(0,0,0,.7), rgba(0,0,0,.2) 40%, rgba(0,0,0,.8)), url("hero-hall.jpg") center 40%/cover; }
+        .reg-top { display: flex; align-items: flex-start; justify-content: space-between; text-shadow: 0 2px 10px rgba(0,0,0,.85); }
+        .reg-brand b { display: block; font-size: 1.45rem; font-weight: 800; line-height: 1.1; }
+        .reg-brand span { color: var(--gold); font-weight: 600; }
+        .reg-back { width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1.3rem; text-shadow: none; }
+        .reg-hero h1 { margin: 30px 0 4px; font-size: 2rem; font-weight: 800; text-shadow: 0 2px 10px rgba(0,0,0,.85); }
+        .reg-hero p { margin: 0; color: var(--gold-soft); text-shadow: 0 2px 8px rgba(0,0,0,.85); }
+        .reg-card { position: relative; margin: -60px 12px 0; border-radius: 22px; padding: 22px 18px; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+        .reg-card h2, .reg-card p.subtitle { display: none; }
+        .reg-field label { color: var(--ink); }
+        .reg-field input[type="text"], .reg-field input[type="tel"], .reg-field input[type="email"], .reg-field input[type="date"] {
+            width: 100%; padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: #fbf9f5; font-size: 1rem; font-family: inherit; box-sizing: border-box; color: var(--ink); }
+        .reg-field input:focus { border-color: var(--ink); background: #fff; }
+        .reg-field input.error { border-color: var(--red); background: #fff6f6; }
+        .photo-preview { border-color: var(--gold); }
+        .photo-placeholder { background: #f1ece3; border: 2px dashed var(--gold); }
+        .photo-btn { background: #f1ece3; color: var(--ink); border-radius: 999px; padding: 8px 16px; }
+        .reg-submit { background: var(--red); border-radius: 16px; padding: 15px; font-size: 1.1rem; }
+        .reg-perks { margin: 16px 12px 0; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+        .reg-perks b { display: block; margin-bottom: 6px; }
+        .reg-perks div { display: flex; gap: 10px; padding: 5px 0; color: #3b3833; }
+        .reg-foot { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 18px; }
+        .reg-foot a { color: var(--muted); }
     </style>
 </head>
 <body>
     <div class="reg-page">
-        <div class="reg-logo">
-            <img src="LOGO BIG.jpg" alt="לוגו המועדון">
-        </div>
+        <header class="reg-hero">
+            <div class="reg-top">
+                <div class="reg-brand"><b>גדי ביטון</b><span>מחול ישראלי</span></div>
+                <a class="reg-back" href="index.html#menu" aria-label="חזרה">→</a>
+            </div>
+            <h1>הצטרפות למועדון</h1>
+            <p>ממלאים פרטים פעם אחת — ומקבלים כרטיסייה דיגיטלית</p>
+        </header>
         <div class="reg-card">
             <div id="reg-form-section">
                 <h2>הרשמה למועדון</h2>
@@ -209,6 +243,13 @@
                 <button class="reg-submit" id="reg-btn">הרשמה</button>
             </div>
         </div>
+        <div class="reg-perks" id="reg-perks">
+            <b>מה מקבלים?</b>
+            <div><span>🎫</span><span>כרטיסייה דיגיטלית בטלפון — רואים כמה כניסות נשארו</span></div>
+            <div><span>⚡</span><span>כניסה מהירה להרקדה עם QR אישי</span></div>
+            <div><span>🔔</span><span>עדכונים על הרקדות, מבצעים ואירועים</span></div>
+        </div>
+        <p class="reg-foot"><a href="privacy.html">מדיניות פרטיות</a></p>
     </div>
 
     <!-- Camera overlay -->
