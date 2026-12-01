@@ -239,9 +239,9 @@
     // Special evenings / events (upcoming-events strip, badges on the dance days, yearly calendar).
     // dow = the regular dance night it replaces (tapping the card opens that day).
     const SPECIALS = [
-        { date: '2026-12-03', dow: 4, title: 'הרקדת חנוכה', place: 'אוניברסיטת ת״א', kind: 'hanuka', ico: '🕎' },
         { date: '2026-12-06', dow: 0, title: 'הרקדת חנוכה', place: 'רעננה', kind: 'hanuka', ico: '🕎' },
         { date: '2026-12-08', dow: 2, title: 'הרקדת אומנים — חנוכה', place: 'כפר המכביה', kind: 'artists', ico: '🎤' },
+        { date: '2026-12-10', dow: 4, title: 'הרקדת חנוכה', place: 'אוניברסיטת ת״א', kind: 'hanuka', ico: '🕎' },
         { date: '2026-12-31', title: 'מצעד הריקודים', place: 'בחרו את הריקודים האהובים עליכם', kind: 'contest', ico: '🏆', url: 'vote.html' }
     ];
     const isoDay = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -346,6 +346,7 @@
             const x = list[Number(b.dataset.sp)];
             const s = upcoming().find(y => y.dow === x.dow);
             if (s && isoDay(s.date) === x.date) { openDay = x.dow; renderDays(); $('btn-dances').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+            else show('calendar'); // not this week yet: show it in the yearly calendar
         };
     }
     renderStrip();
