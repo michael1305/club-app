@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#6c5ce7">
+    <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -184,6 +184,49 @@
             max-width: 340px;
             text-align: center;
         }
+
+        /* ===== Design 2026-12 (same as the home page): black / cream / red / gold ===== */
+        :root { --ink: #141414; --cream: #f5f1ea; --red: #c8202f; --gold: #c9a24a; --gold-soft: #e8d9b0; --line: #ebe4d8; --muted: #7a746b; --primary: #c8202f; }
+        html, body { background: var(--cream); color: var(--ink); font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; }
+        .user-page { padding: 0 0 40px; }
+        .u-hero { color: #fff; padding: 18px 18px 80px; padding-top: max(18px, env(safe-area-inset-top));
+            background: linear-gradient(180deg, rgba(0,0,0,.7), rgba(0,0,0,.25) 40%, rgba(0,0,0,.85)), url("hero-hall.jpg") center 40%/cover; }
+        .u-hero, .u-hero h1 { text-shadow: 0 2px 10px rgba(0,0,0,.85); }
+        .u-brand { padding-right: 50px; }
+        .u-brand b { display: block; font-size: 1.35rem; font-weight: 800; line-height: 1.1; }
+        .u-brand span { color: var(--gold); font-weight: 600; }
+        .u-who { display: flex; align-items: center; gap: 14px; margin-top: 26px; }
+        .u-avatar { width: 74px; height: 74px; border-radius: 50%; object-fit: cover; border: 3px solid var(--gold); flex: none; background: #2a2522; }
+        .u-avatar-empty { display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+        .u-hello { opacity: .9; }
+        .u-hero h1 { font-size: 1.9rem; font-weight: 800; margin: 0 0 6px; line-height: 1.1; }
+        .u-photo-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+        .photo-edit-btn { margin: 0; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 4px 12px; font-family: inherit; text-shadow: none; }
+        .u-card { position: relative; margin: -56px 12px 0; background: #fff; border-radius: 22px; padding: 20px 16px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.12); text-align: center; }
+        .balance-card { background: none; box-shadow: none; padding: 0; margin: 0; border-radius: 0; }
+        .balance-number { color: var(--ink); font-size: 3.6rem; }
+        .balance-card.low .balance-number { color: var(--gold); }
+        .balance-card.empty .balance-number { color: var(--red); }
+        .balance-label { color: var(--muted); margin-top: 2px; }
+        .empty-msg { background: #fde3e5; color: var(--red); border-radius: 12px; }
+        .u-dots { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 12px 0 2px; }
+        .u-dots i { width: 14px; height: 14px; border-radius: 50%; background: #e4ded3; }
+        .u-dots i.on { background: var(--gold); }
+        .u-qr-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 16px; background: var(--ink); color: #fff; border: none; border-radius: 16px; padding: 15px; font: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+        .u-qr-btn svg { width: 24px; height: 24px; fill: #fff; }
+        .u-install { display: block; width: calc(100% - 24px); margin: 12px 12px 0; background: #fff; color: var(--ink); border: 1.5px solid var(--line); border-radius: 16px; padding: 12px; font: inherit; font-weight: 700; cursor: pointer; }
+        .section-title { margin: 26px 16px 10px; font-size: 1.35rem; font-weight: 800; }
+        .recent-list { margin: 0 12px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 4px 14px; }
+        .recent-item { display: flex; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: .95rem; }
+        .recent-item:last-child { border-bottom: none; }
+        .recent-item span:first-child { color: var(--muted); }
+        .recent-item span:last-child { font-weight: 600; }
+        .u-delete { background: none; border: none; color: var(--muted); font: inherit; font-size: .88rem; text-decoration: underline; cursor: pointer; padding: 10px; }
+        .back-fab { background: rgba(0,0,0,.45); top: max(14px, env(safe-area-inset-top)); }
+        .not-found { padding-top: 90px; }
+        #u-qr-box, #u-install-box, #u-camera-box { border-radius: 24px; }
+        #u-qr-box h2, #u-install-box h2 { color: var(--ink); }
+        #u-qr-box button, #u-install-box button { background: var(--ink) !important; border-radius: 14px !important; padding: 12px 26px !important; font-family: inherit; }
     </style>
 </head>
 <body>
@@ -519,27 +562,33 @@
                     </div>
                 `).join('') || '<p style="color:#b2bec3;text-align:center;padding:20px">אין כניסות עדיין</p>';
 
+                const dots = vip > 0 || balance <= 0 ? '' : '<div class="u-dots">' + Array.from({ length: Math.max(10, Math.min(balance, 20)) }, (_, i) => '<i class="' + (i < balance ? 'on' : '') + '"></i>').join('') + '</div>';
                 content.innerHTML = `
                     <div class="user-page">
-                        <div class="club-logo">
-                            <img src="LOGO BIG.jpg" alt="לוגו המועדון">
-                        </div>
-                        <div class="user-header">
-                            ${isSafeImageDataUrl(_member.photo) ? `<img src="${_member.photo}" class="avatar" style="width:70px;height:70px;margin-bottom:8px;border:3px solid white">` : ''}
-                            <h1>👋 שלום, ${esc(_member.name)}</h1>
-                            <p>הכרטיסיה האישית שלך</p>
-                            <div style="display:flex;gap:8px;justify-content:center;margin-top:8px">
-                                <button class="photo-edit-btn" id="btn-camera">📷 עדכן תמונה</button>
-                                <button class="photo-edit-btn" id="btn-gallery">🖼️ מהגלריה</button>
+                        <header class="u-hero">
+                            <div class="u-brand"><b>גדי ביטון</b><span>מחול ישראלי</span></div>
+                            <div class="u-who">
+                                ${isSafeImageDataUrl(_member.photo) ? `<img src="${_member.photo}" class="u-avatar" alt="">` : '<div class="u-avatar u-avatar-empty">👤</div>'}
+                                <div>
+                                    <div class="u-hello">שלום,</div>
+                                    <h1>${esc(_member.name)}</h1>
+                                    <div class="u-photo-btns">
+                                        <button class="photo-edit-btn" id="btn-camera">📷 צילום</button>
+                                        <button class="photo-edit-btn" id="btn-gallery">🖼️ מהגלריה</button>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                        <button id="btn-qr" style="display:block;width:100%;background:var(--primary);color:white;border:none;border-radius:16px;padding:14px;font-size:1.05rem;font-weight:700;cursor:pointer;margin-bottom:16px">📷 הצג קוד לכניסה</button>
-                        ${uCanInstall() ? `<button id="btn-install" style="display:block;width:100%;background:#00b894;color:white;border:none;border-radius:16px;padding:12px;font-size:0.95rem;font-weight:700;cursor:pointer;margin-bottom:16px">📲 הוסף למסך הבית</button>` : ''}
-                        ${balanceHtml}
-                        <div class="section-title">היסטוריית כניסות</div>
+                        </header>
+                        <section class="u-card">
+                            ${balanceHtml}
+                            ${dots}
+                            <button id="btn-qr" class="u-qr-btn"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>הצגת קוד לכניסה</button>
+                        </section>
+                        ${uCanInstall() ? `<button id="btn-install" class="u-install">📲 הוספה למסך הבית</button>` : ''}
+                        <h2 class="section-title">היסטוריית כניסות</h2>
                         <div class="recent-list">${historyHtml}</div>
                         <div style="margin-top:28px;text-align:center">
-                            <button id="btn-delete-account" style="background:none;border:none;color:#d63031;font-size:0.9rem;text-decoration:underline;cursor:pointer;padding:10px">🗑️ מחיקת הכרטיס שלי</button>
+                            <button id="btn-delete-account" class="u-delete">מחיקת הכרטיס שלי</button>
                         </div>
                     </div>
                 `;
