@@ -437,6 +437,11 @@ service cloud.firestore {
         && (!('open' in request.resource.data) || request.resource.data.open is bool)
         && (!('clips' in request.resource.data) || (request.resource.data.clips is map && request.resource.data.clips.size() <= 200))
         && (!('updatedAt' in request.resource.data) || isDateishBounded(request.resource.data.updatedAt, 40));
+      // 'dances': dances added by hand in the back office (not in contest-dances.js), ids d500+
+      allow write: if contestAdmin() && docId == 'dances'
+        && request.resource.data.keys().hasOnly(['list', 'updatedAt'])
+        && request.resource.data.list is list && request.resource.data.list.size() <= 100
+        && (!('updatedAt' in request.resource.data) || isDateishBounded(request.resource.data.updatedAt, 40));
       allow write: if contestAdmin() && docId == 'main'
         && request.resource.data.keys().hasOnly(['stage1Open', 'finalists', 'updatedAt'])
         && (!('stage1Open' in request.resource.data) || request.resource.data.stage1Open is bool)

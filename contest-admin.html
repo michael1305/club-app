@@ -37,6 +37,7 @@
   tr.fin { background: #fffaf0; }
   .muted { color: var(--soft); font-size: 13px; }
   .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .tools input { font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; min-width: 120px; }
   .tools button, .tools select { font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; background: #fff; cursor: pointer; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); }
   @media (max-width: 560px) { td.who { display: none; } th.who { display: none; } }
@@ -83,6 +84,17 @@
       <button id="mark-voted">סמן את כל מה שנבחר</button>
       <button id="mark-none">נקה סימון</button>
     </div>
+    <details class="box" style="margin:0 0 10px">
+      <summary><b>➕ הוספת ריקוד שלא ברשימה</b></summary>
+      <div class="tools" style="margin-top:8px">
+        <input id="nd-name" placeholder="שם הריקוד" maxlength="80">
+        <input id="nd-singer" placeholder="מבצע" maxlength="120">
+        <input id="nd-by" placeholder="יוצר" maxlength="120">
+        <select id="nd-style"><option>מעגל</option><option>זוגות</option><option>שורות</option></select>
+        <button id="nd-add">הוספה</button>
+      </div>
+      <div id="nd-list" class="muted"></div>
+    </details>
     <table>
       <thead><tr><th></th><th>בחירות</th><th>ריקוד</th><th>יוצר</th><th class="who">מי בחר</th></tr></thead>
       <tbody id="rows"></tbody>
@@ -124,6 +136,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let addedDances = [];
 let db, instructors = [], picksBy = {}, finalists = new Set(), stage1Open = true, dirty = false;
 let voters = [], allVoters = [], voteCfg = { open: false, clips: {} };
 const status = t => $('status').textContent = t;
@@ -132,12 +145,13 @@ requireAdmin(async d => {
   db = d;
   status('טוען…');
   try {
-    const [inst, picks, cfg, vcfg, vts] = await Promise.all([
+    const [inst, picks, cfg, vcfg, vts, added] = await Promise.all([
       db.collection('contestInstructors').get(),
       db.collection('contestPicks').get(),
       db.collection('contestConfig').doc('main').get(),
       db.collection('contestConfig').doc('vote').get(),
-      db.collection('contestVoters').get()
+      db.collection('contestVoters').get(),
+      db.collection('contestConfig').doc('dances').get()
     ]);
     voteCfg = { open: false, clips: {}, ...(vcfg.exists ? vcfg.data() : {}) };
     allVoters = vts.docs.map(x => ({ phone: x.id, ...x.data() }));
@@ -147,6 +161,8 @@ requireAdmin(async d => {
     const c = cfg.exists ? cfg.data() : {};
     stage1Open = c.stage1Open !== false;
     finalists = new Set(c.finalists || []);
+    addedDances = (added.exists && added.data().list) || [];
+    CONTEST_DANCES.push(...addedDances.map(d => ({ ...d, added: true })));
     status('');
     render();
   } catch (e) { status('שגיאה בטעינה: ' + e.message); }
@@ -189,7 +205,7 @@ function render() {
     <tr class="${finalists.has(d.id) ? 'fin' : ''}">
       <td><input type="checkbox" data-id="${d.id}" ${finalists.has(d.id) ? 'checked' : ''} aria-label="עולה לתחרות"></td>
       <td class="n">${who.length || ''}</td>
-      <td><b>${esc(d.name)}</b><div class="muted">${esc(d.singer)} · ${esc(d.style)}</div></td>
+      <td><b>${esc(d.name)}</b>${d.added ? ' <span class="pill done" style="cursor:default">נוסף ידנית</span>' : ''}<div class="muted">${esc(d.singer)} · ${esc(d.style)}</div></td>
       <td>${esc(d.by)}</td>
       <td class="who">${esc(who.join(', '))}</td>
     </tr>`).join('');
@@ -202,6 +218,7 @@ function render() {
       + '</tbody></table>'
     : '<p class="muted">עדיין אין</p>';
   $('save').disabled = !dirty;
+  $('nd-list').innerHTML = addedDances.length ? 'נוספו ידנית: ' + addedDances.map(d => esc(d.name) + ' (' + esc(d.style) + ') <a href="#" data-del="' + esc(d.id) + '">הסרה</a>').join(' · ') : '';
   renderVote();
 }
 
@@ -374,6 +391,36 @@ $('rows').addEventListener('change', e => {
 });
 $('sort').onchange = render;
 $('style-f').onchange = render;
+// Dances added by hand: stored in contestConfig/dances, ids d501, d502… (never reused)
+async function saveAdded(list) {
+  await db.collection('contestConfig').doc('dances').set({ list, updatedAt: new Date().toISOString() });
+  addedDances = list;
+  for (let k = CONTEST_DANCES.length - 1; k >= 0; k--) if (CONTEST_DANCES[k].added) CONTEST_DANCES.splice(k, 1);
+  CONTEST_DANCES.push(...list.map(d => ({ ...d, added: true })));
+}
+$('nd-add').onclick = async () => {
+  const name = $('nd-name').value.trim(), singer = $('nd-singer').value.trim(), by = $('nd-by').value.trim(), style = $('nd-style').value;
+  if (name.length < 2) { status('נא למלא שם ריקוד'); return; }
+  if (CONTEST_DANCES.some(d => d.name === name && d.style === style) && !confirm('כבר יש ריקוד בשם הזה. להוסיף בכל זאת?')) return;
+  const top = addedDances.reduce((m, d) => Math.max(m, Number(d.id.slice(1))), 500);
+  const d = { id: 'd' + (top + 1), name, singer, by, style };
+  status('שומר…');
+  try {
+    await saveAdded([...addedDances, d]);
+    finalists.add(d.id); dirty = true;   // added on purpose → marked for the contest (save the list to keep it)
+    ['nd-name', 'nd-singer', 'nd-by'].forEach(k => $(k).value = '');
+    status('✓ "' + name + '" נוסף וסומן לתחרות — לחצו "💾 שמור רשימה לתחרות"');
+  } catch (e) { status('שגיאה: ' + e.message); }
+  render();
+};
+$('nd-list').addEventListener('click', async e => {
+  const a = e.target.closest('a[data-del]'); if (!a) return; e.preventDefault();
+  const d = addedDances.find(x => x.id === a.dataset.del); if (!d || !confirm('להסיר את "' + d.name + '"?')) return;
+  status('שומר…');
+  try { await saveAdded(addedDances.filter(x => x.id !== d.id)); if (finalists.delete(d.id)) dirty = true; status('"' + d.name + '" הוסר'); }
+  catch (err) { status('שגיאה: ' + err.message); }
+  render();
+});
 $('voters').addEventListener('click', async e => {
   const b = e.target.closest('.pill[data-ph]'); if (!b) return;
   const i = instructors.find(x => x.phone === b.dataset.ph); if (!i) return;

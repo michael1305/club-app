@@ -392,7 +392,9 @@ function fv(v) {
 async function fsDoc(id) { const r = await fetch(FS + id); if (!r.ok) return {}; return fv({ mapValue: await r.json() }) || {}; }
 async function loadSettings() {
   try {
-    const [main, vote] = await Promise.all([fsDoc('main'), fsDoc('vote')]);
+    const [main, vote, added] = await Promise.all([fsDoc('main'), fsDoc('vote'), fsDoc('dances')]);
+    (added.list || []).forEach(d => { if (d && d.id && !CONTEST_DANCES.some(x => x.id === d.id)) CONTEST_DANCES.push(d); });
+    dances = CONTEST_DANCES;
     const fin = new Set(main.finalists || []);
     if (fin.size) dances = CONTEST_DANCES.filter(d => fin.has(d.id));
     clips = vote.clips || {};
