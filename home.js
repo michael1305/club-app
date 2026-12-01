@@ -16,7 +16,7 @@
     // Every screen is a history entry, so the phone's Back button / swipe steps back to the
     // previous screen (menu, welcome) instead of leaving the app, and "index.html#menu" lets
     // other pages (e.g. the card) return straight to the menu.
-    const SCREENS = ['welcome', 'menu', 'promos', 'dances'];
+    const SCREENS = ['welcome', 'menu', 'promos', 'dances', 'karmiel', 'camp'];
     function screenFromHash() {
         const h = location.hash.replace('#', '');
         return SCREENS.indexOf(h) >= 0 ? h : 'welcome';
@@ -109,6 +109,17 @@
     $('onb-next').addEventListener('click', () => { if (onbStep < ONB.length - 1) { onbStep++; renderOnb(); } else closeOnb(); });
     $('onb-skip').addEventListener('click', closeOnb);
     $('btn-help').addEventListener('click', openOnb);
+    // "בקרוב" cards open an event page inside the app
+    document.querySelectorAll('[data-screen]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.dataset.screen); }));
+    document.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', openCard));
+    // "כניסה" (QR icon): opens the personal entry QR, or identification first
+    document.querySelectorAll('[data-enter]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openEntry(); }));
+
+    // ---------- home: compact bar once the hero scrolls away ----------
+    window.addEventListener('scroll', () => {
+        const on = $('screen-menu').classList.contains('active') && window.scrollY > $('hero').offsetHeight - 40;
+        $('h-bar').classList.toggle('show', on);
+    }, { passive: true });
 
     $('btn-enter').addEventListener('click', () => {
         if (isAdminDevice()) { location.href = 'admin.html'; return; }
@@ -123,7 +134,7 @@
     $('btn-card').addEventListener('click', openCard);
 
     // Staff entry: long-press (1.2s) either logo to open the back office login (admin.html).
-    document.querySelectorAll('#screen-welcome .logo, #screen-menu .logo-wide').forEach(img => {
+    document.querySelectorAll('#screen-welcome .logo, #brand-logo').forEach(img => {
         let timer = null;
         const start = () => { clearTimeout(timer); timer = setTimeout(() => { location.href = 'admin.html'; }, 1200); };
         const cancel = () => { clearTimeout(timer); timer = null; };
@@ -136,6 +147,12 @@
     });
 
     function goCard(id) { location.href = 'user.html?id=' + encodeURIComponent(id); }
+
+    function openEntry() {
+        const id = getStored();
+        if (id) location.href = 'user.html?id=' + encodeURIComponent(id) + '&qr=1';
+        else openIdentify();
+    }
 
     function openCard() {
         const id = getStored();
@@ -181,6 +198,101 @@
             box.innerHTML = '<div class="empty">לא ניתן לטעון מבצעים כרגע.<br>נסו שוב מאוחר יותר.</div>';
         }
     }
+
+    // ---------- home: this week's dances (same details as dance.gadibitton.co.il/harkadot.html) ----------
+    const SESSIONS = [
+        { dow: 0, day: 'ראשון', time: '19:15', end: '23:00', short: 'רעננה', place: 'אולם לב הפארק, יאיר שטרן 3, רעננה', parking: 'חניה בשפע', waze: 'https://waze.com/ul?ll=32.19350049,34.84822512&navigate=yes' },
+        { dow: 2, day: 'שלישי', time: '19:30', end: '23:15', short: 'כפר המכביה', place: 'מרכז הספורט, כפר המכביה, רמת גן', parking: 'חניה חינם במלון הכפר ובחניון מרכז הספורט · יש להביא את פתק החניה לקופה', waze: 'https://waze.com/ul/hsv8y2e8ku' },
+        { dow: 4, day: 'חמישי', time: '20:00', end: '23:30', short: 'אונ׳ ת״א', place: 'מרכז הספורט, אוניברסיטת תל אביב', parking: 'חניה חינם · חניון חיצוני שער 9 | חניון פנימי דרך שער 4', waze: 'https://ul.waze.com/ul?ll=32.11526595%2C34.80205446&navigate=yes&zoom=17' }
+    ];
+    const ICO = {
+        clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+        pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+        car: '<svg viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M3 16h18v3H3zM7 19v2M17 19v2"/></svg>',
+        qr: '<svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>',
+        nav: '<svg viewBox="0 0 24 24"><path d="M12 3l7 18-7-4-7 4z"/></svg>',
+        cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'
+    };
+    // Each session's next date (tonight's counts until it ends)
+    function upcoming() {
+        const now = new Date();
+        return SESSIONS.map(s => {
+            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            let add = (s.dow - now.getDay() + 7) % 7;
+            const [eh, em] = s.end.split(':').map(Number);
+            if (add === 0 && now.getHours() * 60 + now.getMinutes() > eh * 60 + em) add = 7;
+            d.setDate(d.getDate() + add);
+            return Object.assign({ date: d, inDays: add }, s);
+        }).sort((a, b) => a.date - b.date);
+    }
+    const pad = n => (n < 10 ? '0' : '') + n;
+    function calLink(s) {
+        const ymd = s.date.getFullYear() + pad(s.date.getMonth() + 1) + pad(s.date.getDate());
+        const hm = x => x.replace(':', '') + '00';
+        const byday = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][s.dow];
+        return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('הרקדה עם גדי ביטון — יום ' + s.day) +
+            '&dates=' + ymd + 'T' + hm(s.time) + '/' + ymd + 'T' + hm(s.end) + '&ctz=Asia/Jerusalem&recur=' +
+            encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + byday) + '&location=' + encodeURIComponent(s.place);
+    }
+    let openDay = null;
+    function renderDays() {
+        const list = upcoming();
+        $('btn-dances').innerHTML = list.map(s =>
+            '<button class="day' + (s.inDays === 0 ? ' today' : '') + (openDay === s.dow ? ' open' : '') + '" data-dow="' + s.dow + '" aria-expanded="' + (openDay === s.dow) + '">' +
+            (s.inDays === 0 ? '<span class="d-badge">הערב</span>' : s.inDays === 1 ? '<span class="d-badge">מחר</span>' : '') +
+            '<div class="d-name">' + s.day + '</div><div class="d-num">' + s.date.getDate() + '</div>' +
+            '<div class="d-time">' + s.time + '</div><div class="d-place">' + esc(s.short) + '</div><span class="d-chev">⌄</span></button>').join('');
+        const box = $('day-detail');
+        const s = list.find(x => x.dow === openDay);
+        if (!s) { box.hidden = true; box.innerHTML = ''; return; }
+        box.hidden = false;
+        box.innerHTML =
+            '<div class="dd-head"><h3>הרקדת ' + s.day + '</h3><button class="dd-close" aria-label="סגירה">×</button></div>' +
+            '<div class="dd-row">' + ICO.clock + '<span>' + s.date.getDate() + '.' + (s.date.getMonth() + 1) + ' · החל מ-' + s.time + ' · כל שבוע</span></div>' +
+            '<div class="dd-row">' + ICO.pin + '<span>' + esc(s.place) + '</span></div>' +
+            '<div class="dd-row">' + ICO.car + '<span>' + esc(s.parking) + '</span></div>' +
+            '<div class="dd-tags"><span>40 ₪ / כרטיסייה</span><span>אין צורך ברישום</span><span>פינת קפה</span></div>' +
+            '<div class="dd-btns"><button class="primary" data-enter>' + ICO.qr + 'כניסה</button>' +
+            '<a href="' + esc(s.waze) + '" target="_blank" rel="noopener">' + ICO.nav + 'ניווט</a>' +
+            '<a href="' + esc(calLink(s)) + '" target="_blank" rel="noopener">' + ICO.cal + 'ליומן</a></div>';
+        box.querySelector('.dd-close').addEventListener('click', () => { openDay = null; renderDays(); });
+        box.querySelector('[data-enter]').addEventListener('click', openEntry);
+    }
+    $('btn-dances').addEventListener('click', e => {
+        const b = e.target.closest('.day'); if (!b) return;
+        const dow = Number(b.dataset.dow);
+        openDay = openDay === dow ? null : dow;
+        renderDays();
+    });
+    renderDays();
+
+    // ---------- home: greeting + punch-card widget for an identified member ----------
+    function greeting() {
+        const h = new Date().getHours();
+        return h < 5 ? 'לילה טוב,' : h < 12 ? 'בוקר טוב,' : h < 17 ? 'צהריים טובים,' : 'ערב טוב,';
+    }
+    async function loadMember() {
+        const id = getStored();
+        if (!id) return;
+        $('cw-main').textContent = 'טוען...';
+        try {
+            const db = await getDb();
+            const doc = await db.collection('members').doc(id).get();
+            if (!doc.exists) { $('cw-main').textContent = 'הזדהות לכרטיסייה'; return; }
+            const m = doc.data();
+            const first = String(m.name || '').trim().split(/\s+/)[0];
+            if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
+            $('club-chip').classList.add('on');
+            const vip = Number(m.vipSlots) || 0, bal = Number(m.balance) || 0;
+            if (vip > 0) { $('cw-main').textContent = '⭐ כניסה חופשית'; return; }
+            $('cw-main').textContent = bal <= 0 ? 'אין כניסות בכרטיסייה' : bal === 1 ? 'נשארה כניסה אחת' : 'נשארו ' + bal + ' כניסות';
+            const n = Math.max(10, Math.min(bal, 20));
+            $('cw-dots').innerHTML = bal > 0 ? Array.from({ length: n }, (_, i) => '<i class="' + (i < bal ? 'on' : '') + '"></i>').join('') : '';
+        } catch (e) {
+            $('cw-main').textContent = 'הכרטיסייה שלי';
+        }
+    }
+    setTimeout(loadMember, 0); // after getDb's state below is initialised
 
     // ---------- identify (NFC card / personal QR) ----------
     let nfcAbort = null, camStream = null, scanning = false;
