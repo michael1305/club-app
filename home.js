@@ -314,6 +314,20 @@
     ];
     // Start on the group that meets next
     let bgDow = (() => { const d = new Date().getDay(); const g = BEGINNERS.find(x => x.dow >= d); return (g || BEGINNERS[0]).dow; })();
+    // YouTube playlist thumbnail + title (oEmbed), cached; the card works without it too
+    const _yt = {};
+    function loadThumbs() {
+        document.querySelectorAll('#bg-detail .vid[data-yt]').forEach(a => {
+            const url = a.dataset.yt;
+            const apply = d => { if (!d || !a.isConnected) return; if (d.thumb) a.querySelector('.vid-thumb').style.backgroundImage = 'url("' + d.thumb + '")'; if (d.title) a.title = d.title; };
+            if (_yt[url]) { _yt[url].then(apply); return; }
+            _yt[url] = fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(url))
+                .then(r => r.ok ? r.json() : null)
+                .then(j => j && /^https:\/\/i\.ytimg\.com\//.test(j.thumbnail_url) ? { thumb: j.thumbnail_url, title: j.title } : null)
+                .catch(() => null);
+            _yt[url].then(apply);
+        });
+    }
     function renderBeginners() {
         $('bg-tabs').innerHTML = BEGINNERS.map(g =>
             '<button class="bg-tab' + (g.dow === bgDow ? ' on' : '') + '" role="tab" aria-selected="' + (g.dow === bgDow) + '" data-dow="' + g.dow + '"><b>' + g.day + '</b><small>' + esc(g.short) + '</small></button>').join('');
@@ -333,7 +347,9 @@
             '<a class="ev-btn" href="' + esc(g.waze) + '" target="_blank" rel="noopener">' + ICO.nav + 'ניווט בוויז</a>' +
             '<a class="ev-btn" href="' + esc(cal) + '" target="_blank" rel="noopener">' + ICO.cal + 'הוספה ליומן</a>' +
             '</div>' +
-            '<div class="bg-vid"><span>🎬 ריקודים שנלמדו:</span>' + g.videos.map(v => '<a href="' + esc(v[1]) + '" target="_blank" rel="noopener">▶ ' + esc(v[0]) + '</a>').join('') + '</div>';
+            (g.videos && g.videos.length ? '<h2 class="bg-h">🎬 ריקודים שנלמדו בחוג</h2><p class="days-hint" style="text-align:right;margin:-4px 4px 10px">כל הריקודים שלמדנו, לתרגול בבית</p><div class="vid-grid">' +
+                g.videos.map(v => '<a class="vid" href="' + esc(v[1]) + '" target="_blank" rel="noopener" data-yt="' + esc(v[1]) + '"><span class="vid-thumb"><i>▶</i></span><b>' + esc(v[0]) + '</b><small>פלייליסט ביוטיוב</small></a>').join('') + '</div>' : '');
+        loadThumbs();
     }
     $('bg-tabs').addEventListener('click', e => {
         const b = e.target.closest('.bg-tab'); if (!b) return;

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#141414">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; connect-src 'self' https://www.youtube.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="מחול ישראלי">
     <link rel="apple-touch-icon" href="icon-192.png">
@@ -262,9 +262,13 @@
         .bg-h { font-size: 1.25rem; margin: 24px 4px 8px; }
         .bg-good span { width: auto; }
         .bg-good b { font-weight: 600; }
-        .bg-vid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
-        .bg-vid span { color: var(--muted); font-size: .9rem; }
-        .bg-vid a { background: #f1ece3; color: var(--ink); text-decoration: none; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: .9rem; }
+        .vid-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .vid { display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; color: var(--ink); text-decoration: none; padding-bottom: 10px; }
+        .vid:only-child { grid-column: 1 / -1; }
+        .vid-thumb { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; background: linear-gradient(135deg, #2a2522, #0d0d0d) center/cover; margin-bottom: 6px; }
+        .vid-thumb i { width: 46px; height: 46px; border-radius: 50%; background: var(--red); color: #fff; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 1.1rem; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+        .vid b { padding: 0 12px; font-size: 1.05rem; }
+        .vid small { padding: 0 12px; color: var(--muted); font-size: .8rem; }
         #bg-detail .ev-btn:last-child { grid-column: auto; }
         .ev-btn.wa { grid-column: 1 / -1; background: #1fa855; border-color: #1fa855; color: #fff; font-size: 1.05rem; }
         .wa-card { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
@@ -590,6 +594,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
-    <script src="home.js?v=31"></script>
+    <script src="home.js?v=32"></script>
 </body>
 </html>
