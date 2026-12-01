@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#141414">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="הכרטיסיה שלי">
     <link rel="apple-touch-icon" href="icon-192.png">
     <title>הכרטיסיה שלי</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=14">
     <!-- open the connections to Google now, in parallel with the scripts - the card opens faster after an NFC tap -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -192,7 +193,7 @@
         .u-hero { color: #fff; padding: 18px 18px 80px; padding-top: max(18px, env(safe-area-inset-top));
             background: linear-gradient(180deg, rgba(0,0,0,.7), rgba(0,0,0,.25) 40%, rgba(0,0,0,.85)), url("hero-hall.jpg") center 40%/cover; }
         .u-hero, .u-hero h1 { text-shadow: 0 2px 10px rgba(0,0,0,.85); }
-        .u-brand { padding-right: 50px; }
+        .u-logo { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; margin-right: 50px; box-shadow: 0 0 0 3px var(--gold), 0 4px 14px rgba(0,0,0,.5); display: block; }
         .u-brand b { display: block; font-size: 1.35rem; font-weight: 800; line-height: 1.1; }
         .u-brand span { color: var(--gold); font-weight: 600; }
         .u-who { display: flex; align-items: center; gap: 14px; margin-top: 26px; }
@@ -566,7 +567,7 @@
                 content.innerHTML = `
                     <div class="user-page">
                         <header class="u-hero">
-                            <div class="u-brand"><b>גדי ביטון</b><span>מחול ישראלי</span></div>
+                            <img class="u-logo" src="LOGO.jpg" alt="גדי ביטון · מחול ישראלי">
                             <div class="u-who">
                                 ${isSafeImageDataUrl(_member.photo) ? `<img src="${_member.photo}" class="u-avatar" alt="">` : '<div class="u-avatar u-avatar-empty">👤</div>'}
                                 <div>
@@ -584,9 +585,6 @@
                             ${dots}
                             <button id="btn-qr" class="u-qr-btn"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>הצגת קוד לכניסה</button>
                         </section>
-                        ${uCanInstall() ? `<button id="btn-install" class="u-install">📲 הוספה למסך הבית</button>` : ''}
-                        <h2 class="section-title">היסטוריית כניסות</h2>
-                        <div class="recent-list">${historyHtml}</div>
                         <div style="margin-top:28px;text-align:center">
                             <button id="btn-delete-account" class="u-delete">מחיקת הכרטיס שלי</button>
                         </div>

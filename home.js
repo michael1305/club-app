@@ -16,15 +16,17 @@
     // Every screen is a history entry, so the phone's Back button / swipe steps back to the
     // previous screen (menu, welcome) instead of leaving the app, and "index.html#menu" lets
     // other pages (e.g. the card) return straight to the menu.
-    const SCREENS = ['welcome', 'menu', 'promos', 'dances', 'karmiel', 'camp', 'beginners'];
+    const SCREENS = ['welcome', 'menu', 'promos', 'dances', 'karmiel', 'camp', 'beginners', 'calendar'];
+    const ON_SHOW = {}; // screen name -> function run when that screen opens (filled in below)
     function screenFromHash() {
         const h = location.hash.replace('#', '');
-        return SCREENS.indexOf(h) >= 0 ? h : 'welcome';
+        return SCREENS.indexOf(h) >= 0 ? h : 'menu'; // no welcome screen any more: the app opens on the home screen
     }
     function show(name, fromHistory) {
-        if (SCREENS.indexOf(name) < 0) name = 'welcome';
+        if (SCREENS.indexOf(name) < 0) name = 'menu';
         document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
         window.scrollTo(0, 0);
+        if (ON_SHOW[name]) setTimeout(ON_SHOW[name], 0);
         if (!fromHistory) {
             try { history.pushState({ screen: name }, '', name === 'welcome' ? location.pathname + location.search : '#' + name); } catch (e) { /* ignore */ }
         }
@@ -59,11 +61,10 @@
     // Each step points a bubble at one menu button (target: null = centered welcome card)
     const ONB = [
         { target: null, ico: '💃', title: 'ברוכים הבאים!', text: 'סיור קצר של חצי דקה באפליקציה של מועדון מחול ישראלי.' },
-        { target: '#btn-card', ico: '🎫', title: 'הכרטיסיה שלי', text: 'כמה כניסות נשארו והיסטוריית ההגעה. מזדהים פעם אחת עם כרטיס ה-NFC או ה-QR האישי, והטלפון זוכר אתכם.' },
-        { target: '#screen-menu .hint', ico: '📱', title: 'כניסה מהירה עם כרטיס', text: 'מצמידים את כרטיס המועדון לגב הטלפון והכרטיסיה נפתחת מיד. בכניסה להרקדה הצוות סורק את אותו כרטיס.' },
-        { target: '#btn-dances', ico: '🗓️', title: 'הרקדות', text: 'ימים, שעות ומקומות של כל ההרקדות, בעמוד ההרקדות של גדי ביטון.' },
-        { target: '#btn-promos', ico: '🎁', title: 'מבצעים', text: 'ההטבות העדכניות לחברי המועדון.' },
-        { target: '#btn-contact', ico: '💬', title: 'צור קשר', text: 'שאלה? כתבו לנו בוואטסאפ או במייל, ישר מכאן.' }
+        { target: '#btn-card', ico: '🎫', title: 'הכרטיסייה שלי', text: 'כמה כניסות נשארו, וכפתור כניסה להרקדה עם QR אישי. מזדהים פעם אחת והטלפון זוכר אתכם.' },
+        { target: '#btn-dances', ico: '🗓️', title: 'ההרקדות השבוע', text: 'לחיצה על יום פותחת מקום, ניווט ולוח הזמנים של הערב.' },
+        { target: '.acts', ico: '💃', title: 'כל הפעילויות', text: 'המועדון, חוג מתחילים, הריקודים שלי, מצעד הריקודים ועוד.' },
+        { target: '.tab-join', ico: '👑', title: 'הצטרפות למועדון', text: 'עוד לא חברים? כאן נרשמים ומקבלים כרטיסייה דיגיטלית.' }
     ];
     let onbStep = 0;
     function placeOnb() {
@@ -128,6 +129,15 @@
         show('menu');
         if (!onbSeen()) openOnb();
     });
+    // The app now opens straight on the home screen (no welcome/"כניסה" step):
+    // a staff device still goes to the back office, and first-timers get the short walkthrough.
+    if (isAdminDevice() && !location.hash) { location.replace('admin.html'); return; }
+    if ($('screen-menu').classList.contains('active') && !onbSeen()) setTimeout(openOnb, 600);
+
+    // "מועדון" tile and the gold tab: members open their card, everyone else joins
+    function openClub() { if (getStored()) openCard(); else location.href = 'register.html'; }
+    document.querySelectorAll('[data-club]').forEach(b => b.addEventListener('click', openClub));
+    if (getStored()) { $('act-club-text').textContent = 'המועדון שלי'; $('tab-join-text').textContent = 'המועדון'; }
     // "הרקדות" opens the landing page (dance.gadibitton.co.il/harkadot.html, kept up to date from site-admin)
     $('btn-contact').addEventListener('click', () => $('contact').classList.add('open'));
     $('btn-close-contact').addEventListener('click', () => $('contact').classList.remove('open'));
@@ -222,6 +232,8 @@
         qr: '<svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>',
         nav: '<svg viewBox="0 0 24 24"><path d="M12 3l7 18-7-4-7 4z"/></svg>',
         cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+        ticket: '<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3zM14 4v16" stroke-dasharray="2 2"/></svg>',
+        list: '<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>',
         team: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4.5 4.5 0 0 1 7.5-3.3"/></svg>'
     };
     // Each session's next date (tonight's counts until it ends)
@@ -250,10 +262,10 @@
     function scheduleHtml(halls) {
         const hs = (halls || []).filter(h => h && (h.slots || []).length);
         if (!hs.length) return '';
-        return '<details class="dd-sched"><summary>📋 לוח זמנים לפי אולמות</summary>' + hs.map(h =>
+        return '<div class="dd-sched" id="dd-sched" hidden>' + hs.map(h =>
             '<div class="sch-hall"><div class="sch-name">' + esc(h.name || 'אולם') + (h.who ? '<small>' + esc(h.who) + '</small>' : '') + '</div>' +
             h.slots.map(x => '<div class="sch-row"><b>' + esc(String(x.time || '').trim()) + '</b><span>' + esc(String(x.what || '').trim()) + '</span></div>').join('') +
-            '</div>').join('') + '</details>';
+            '</div>').join('') + '</div>';
     }
     let openDay = null;
     function renderDays() {
@@ -273,8 +285,8 @@
             '<div class="dd-row">' + ICO.pin + '<span>' + esc(s.place) + '</span></div>' +
             (s.parking ? '<div class="dd-row">' + ICO.car + '<span>' + esc(s.parking) + '</span></div>' : '') +
             (s.team ? '<div class="dd-row">' + ICO.team + '<span>מרקידים: ' + esc(s.team) + '</span></div>' : '') +
-            '<div class="dd-tags"><span>' + esc(s.price || '40 ₪') + ' · כרטיסיות מכובדות</span>' + PERKS.map(p => '<span>' + esc((p.icon ? p.icon + ' ' : '') + p.text) + '</span>').join('') + '</div>' +
-            '<div class="dd-btns"><button class="primary" data-enter>' + ICO.qr + 'כניסה</button>' +
+            '<div class="dd-row">' + ICO.ticket + '<span>' + esc(s.price || '40 ₪') + ' · כרטיסיות מכובדות</span></div>' +
+            '<div class="dd-btns">' + (scheduleHtml(s.halls) ? '<button class="primary" id="dd-sched-btn" aria-expanded="false">' + ICO.list + 'לוח זמנים</button>' : '') +
             '<a href="' + esc(s.waze) + '" target="_blank" rel="noopener">' + ICO.nav + 'ניווט</a>' +
             '<a href="' + esc(calLink('הרקדה עם גדי ביטון — יום ' + s.day, s, s.date)) + '" target="_blank" rel="noopener">' + ICO.cal + 'ליומן</a></div>' +
             scheduleHtml(s.halls) +
@@ -283,7 +295,12 @@
             (s.partner ? '<a href="' + esc(s.partner) + '" target="_blank" rel="noopener">מציאת בן / בת זוג להרקדה</a>' : '') +
             '</div>';
         box.querySelector('.dd-close').addEventListener('click', () => { openDay = null; renderDays(); });
-        box.querySelector('[data-enter]').addEventListener('click', openEntry);
+        const sb = box.querySelector('#dd-sched-btn');
+        if (sb) sb.addEventListener('click', () => {
+            const sc = $('dd-sched'); sc.hidden = !sc.hidden;
+            sb.setAttribute('aria-expanded', String(!sc.hidden)); sb.classList.toggle('on', !sc.hidden);
+            if (!sc.hidden) sc.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
     }
     $('btn-dances').addEventListener('click', e => {
         const b = e.target.closest('.day'); if (!b) return;
@@ -358,6 +375,117 @@
     });
     renderBeginners();
 
+    // ---------- "הריקודים שלי": catalog from dance.gadibitton.co.il/data/dances.json ----------
+    const DANCE_SITE = 'https://dance.gadibitton.co.il/';
+    let _dances = null, dnForm = '', dnOpen = null;
+    async function loadDances() {
+        if (_dances) { renderDances(); return; }
+        try {
+            const r = await fetch(DANCE_SITE + 'data/dances.json', { cache: 'no-cache' });
+            const a = await r.json();
+            _dances = (Array.isArray(a) ? a : []).filter(d => d && d.nameHe)
+                .sort((x, y) => String(x.nameHe).localeCompare(String(y.nameHe), 'he'));
+            $('dn-count').textContent = _dances.length + ' ריקודי עם שחיבר גדי ביטון';
+            renderDances();
+        } catch (e) {
+            $('dn-list').innerHTML = '<div class="empty">לא ניתן לטעון את הריקודים כרגע.<br><a href="' + DANCE_SITE + 'dances.html" target="_blank" rel="noopener">לקטלוג באתר</a></div>';
+        }
+    }
+    const ytId = v => (/^[A-Za-z0-9_-]{6,20}$/.test(String(v || '')) ? String(v) : '');
+    function renderDances() {
+        if (!_dances) return;
+        const q = $('dn-q').value.trim().toLowerCase();
+        const list = _dances.filter(d => (!dnForm || String(d.form || '').includes(dnForm)) &&
+            (!q || [d.nameHe, d.nameEn, d.performer, d.year].some(v => String(v || '').toLowerCase().includes(q))));
+        const shown = list.slice(0, 120);
+        $('dn-list').innerHTML = shown.map(d => {
+            const id = String(d.id || '');
+            const photo = /^images\/dances\/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/.test(String(d.photo || '')) ? DANCE_SITE + d.photo : '';
+            const open = dnOpen === id;
+            const v = ytId(d.videoYoutube), c = ytId(d.clipYoutube);
+            return '<div class="dn"><button class="dn-row" data-id="' + esc(id) + '" aria-expanded="' + open + '">' +
+                (photo ? '<img src="' + esc(photo) + '" alt="" loading="lazy">' : '<span class="dn-ph">🎵</span>') +
+                '<span><b>' + esc(d.nameHe) + '</b><small>' + esc([d.form, d.year, d.performer].filter(Boolean).join(' · ')) + '</small></span></button>' +
+                (open ? '<div class="dn-more">' +
+                    (v ? '<a href="https://www.youtube.com/watch?v=' + v + '" target="_blank" rel="noopener">▶ הריקוד</a>' : '') +
+                    (c ? '<a class="alt" href="https://www.youtube.com/watch?v=' + c + '" target="_blank" rel="noopener">▶ הקליפ</a>' : '') +
+                    '<p>' + esc([d.lyricist && 'מילים: ' + d.lyricist, d.composer && 'לחן: ' + d.composer].filter(Boolean).join(' · ')) + '</p></div>' : '') +
+                '</div>';
+        }).join('') + (list.length > shown.length ? '<div class="empty">מוצגים ' + shown.length + ' מתוך ' + list.length + ' — חפשו כדי לצמצם</div>' : '') +
+            (list.length ? '' : '<div class="empty">לא נמצאו ריקודים</div>');
+    }
+    $('dn-q').addEventListener('input', renderDances);
+    $('dn-forms').addEventListener('click', e => {
+        const b = e.target.closest('.bg-tab'); if (!b) return;
+        dnForm = b.dataset.form;
+        $('dn-forms').querySelectorAll('.bg-tab').forEach(x => x.classList.toggle('on', x === b));
+        renderDances();
+    });
+    $('dn-list').addEventListener('click', e => {
+        const b = e.target.closest('.dn-row'); if (!b) return;
+        dnOpen = dnOpen === b.dataset.id ? null : b.dataset.id;
+        renderDances();
+    });
+    ON_SHOW.dances = loadDances;
+
+    // ---------- "לוח": yearly calendar (dance nights, events, Jewish holidays) ----------
+    // Events with fixed dates; add new ones here (later: from the back office).
+    const CAL_EVENTS = [
+        { from: '2027-07-06', to: '2027-07-08', title: 'פסטיבל כרמיאל 2027', note: 'כרמיאל', screen: 'karmiel' },
+        { from: '2027-09-22', to: '2027-09-25', title: 'קמפ בתנועה 2027', note: 'קלאב הוטל אילת', screen: 'camp' }
+    ];
+    // Holidays by Hebrew date (Intl's Hebrew calendar). yt = a festival day (dance night may change).
+    const HOLIDAYS = [
+        ['Tishri', 1, 'ראש השנה', 1], ['Tishri', 2, 'ראש השנה (יום ב׳)', 1], ['Tishri', 10, 'יום כיפור', 1],
+        ['Tishri', 15, 'סוכות', 1], ['Tishri', 22, 'שמחת תורה', 1], ['Kislev', 25, 'חנוכה (נר ראשון)', 0],
+        ['Shevat', 15, 'ט״ו בשבט', 0], ['Adar', 14, 'פורים', 0], ['Adar II', 14, 'פורים', 0],
+        ['Nisan', 15, 'פסח', 1], ['Nisan', 21, 'שביעי של פסח', 1], ['Iyar', 18, 'ל״ג בעומר', 0], ['Sivan', 6, 'שבועות', 1],
+        ['Av', 15, 'ט״ו באב — חג האהבה', 0]
+    ];
+    const hebFmt = (() => { try { return new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long' }); } catch (e) { return null; } })();
+    function hebDate(d) {
+        if (!hebFmt) return null;
+        const p = hebFmt.formatToParts(d);
+        return { m: (p.find(x => x.type === 'month') || {}).value, d: Number((p.find(x => x.type === 'day') || {}).value) };
+    }
+    // Yom HaAtzmaut: 5 Iyar, moved so it never touches Shabbat (Fri→Thu, Sat→Thu, Mon→Tue)
+    function atzmautShift(day, h) {
+        if (!h || h.m !== 'Iyar') return false;
+        const wd = day.getDay();
+        return (h.d === 5 && [0, 2, 3, 4].includes(wd)) || (h.d === 4 && wd === 4) || (h.d === 3 && wd === 4) || (h.d === 6 && wd === 2);
+    }
+    const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+    const WD = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+    function renderCalendar() {
+        const now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), 1);
+        const danceDays = SESSIONS.map(s => s.dow);
+        const months = [];
+        for (let i = 0; i < 12; i++) months.push({ y: start.getFullYear(), m: (start.getMonth() + i) % 12, yy: start.getFullYear() + Math.floor((start.getMonth() + i) / 12), items: [] });
+        const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        const end = new Date(start.getFullYear(), start.getMonth() + 12, 1);
+        for (let d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
+            const mo = months.find(x => x.yy === d.getFullYear() && x.m === d.getMonth());
+            const h = hebDate(d);
+            HOLIDAYS.forEach(([hm, hd, name, yt]) => {
+                if (h && h.m === hm && h.d === hd) mo.items.push({ k: 'hol', day: new Date(d), title: name, warn: yt && danceDays.includes(d.getDay()) });
+            });
+            if (atzmautShift(d, h)) mo.items.push({ k: 'hol', day: new Date(d), title: 'יום העצמאות', warn: false });
+            CAL_EVENTS.forEach(ev => { if (ev.from === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: ev.title, note: ev.note + ' · עד ' + Number(ev.to.slice(8)) + '.' + Number(ev.to.slice(5, 7)), screen: ev.screen }); });
+        }
+        const sNames = SESSIONS.map(s => s.day + ' ' + s.short).join(' · ');
+        $('cal-list').innerHTML = '<div class="cal-box" style="margin-top:12px"><div class="cal-ev"><span class="cd"><i class="k-dance"></i>כל שבוע</span><span><b>הרקדות קבועות</b><small>' + esc(sNames) + '</small></span></div></div>' + months.map(mo => {
+            mo.items.sort((a, b) => a.day - b.day);
+            if (!mo.items.length) return '';
+            return '<section class="cal-month"><h2>' + MONTHS[mo.m] + ' ' + mo.yy + '</h2><div class="cal-box">' +
+                mo.items.map(it => '<div class="cal-ev' + (it.warn ? ' warn' : '') + '"' + (it.screen ? ' data-cal-screen="' + it.screen + '" style="cursor:pointer"' : '') + '>' +
+                    '<span class="cd"><i class="k-' + it.k + '"></i>' + WD[it.day.getDay()] + ' ' + it.day.getDate() + '.' + (it.day.getMonth() + 1) + '</span>' +
+                    '<span><b>' + esc(it.title) + '</b>' + (it.note ? '<small>' + esc(it.note) + '</small>' : '') + (it.warn ? '<small>ייתכן שינוי בהרקדה — נעדכן</small>' : '') + '</span></div>').join('') +
+                '</div></section>';
+        }).join('');
+    }
+    $('cal-list').addEventListener('click', e => { const r = e.target.closest('[data-cal-screen]'); if (r) show(r.dataset.calScreen); });
+    ON_SHOW.calendar = renderCalendar;
+
     // ---------- live details from the dance site's editor (sitePages, public read over REST) ----------
     const SITE_PAGES = 'https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/sitePages/';
     async function sitePage(id) {
@@ -420,6 +548,8 @@
             const m = doc.data();
             const first = String(m.name || '').trim().split(/\s+/)[0];
             if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
+            // member photo (only a real image data URL, like user.html checks)
+            if (typeof m.photo === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(m.photo)) { $('greet-photo').src = m.photo; $('greet-photo').hidden = false; }
             // Identified member: the chip says so and opens the card (instead of "join the club")
             $('club-chip-text').textContent = 'חבר/ת מועדון';
             $('club-chip').setAttribute('href', 'user.html?id=' + encodeURIComponent(id));
