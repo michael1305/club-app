@@ -37,6 +37,8 @@
   tr.fin { background: #fffaf0; }
   .muted { color: var(--soft); font-size: 13px; }
   .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  tr.noclip td { background: #ffe1e1; }
+  tr.noclip td:first-child b::after { content: " — אין קטע סאונד"; color: #b42318; font-size: 12px; font-weight: normal; }
   .tools input { font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; min-width: 120px; }
   .tools button, .tools select { font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; background: #fff; cursor: pointer; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); }
@@ -253,7 +255,8 @@ function renderVote() {
       const c = clips[d.id] || (d.yt && !d.audio ? { yt: d.yt, s: d.s } : {});
       const up = c.file ? `<div class="muted" style="margin-bottom:4px">📁 קובץ שהועלה <a href="#" class="clip-up-play">▶ השמעה</a> · <a href="#" class="clip-up-del">הסרה</a></div>` : '';
       const file = up || (!clips[d.id] && d.audio ? `<div class="muted" style="margin-bottom:4px">🎵 קובץ שמע מוכן <a href="${esc(d.audio)}" target="_blank">▶ השמעה</a> — אפשר להדביק כאן קישור יוטיוב במקומו</div>` : '');
-      return `<tr data-id="${d.id}"><td><b>${esc(d.name)}</b><div class="muted">${esc(d.singer)} · ${esc(d.style)}</div></td>
+      const has = !!(c.yt || c.file || (!clips[d.id] && d.audio));
+      return `<tr data-id="${d.id}" class="${has ? '' : 'noclip'}"><td><b>${esc(d.name)}</b><div class="muted">${esc(d.singer)} · ${esc(d.style)}</div></td>
         <td>${file}<input class="clip-in clip-yt" placeholder="https://youtu.be/..." value="${c.yt ? 'https://youtu.be/' + esc(c.yt) : ''}"></td>
         <td><input class="clip-in clip-s" type="number" min="0" max="900" placeholder="0" value="${c.s != null ? esc(c.s) : ''}"></td>
         <td style="white-space:nowrap"><a class="clip-test" href="#" title="בדיקה ביוטיוב">▶</a> <a class="clip-up" href="#" title="העלאת קובץ שמע">📁</a></td></tr>`;
@@ -263,6 +266,12 @@ function renderVote() {
   $('vote-rows').innerHTML = ds.map(d => ({ d, n: n[d.id] || 0 })).sort((a, b) => b.n - a.n || a.d.name.localeCompare(b.d.name, 'he'))
     .map(({ d, n }) => `<tr><td class="n">${n || ''}</td><td><b>${esc(d.name)}</b><div class="muted">${esc(d.by)}</div></td><td>${esc(d.style)}</td></tr>`).join('');
 }
+// Row turns red while it has no sound (no YouTube link, no uploaded/ready file)
+$('clip-rows').addEventListener('input', e => {
+  const tr = e.target.closest('tr'); if (!tr || !e.target.classList.contains('clip-yt')) return;
+  const d = CONTEST_DANCES.find(x => x.id === tr.dataset.id) || {}, c = (voteCfg.clips || {})[tr.dataset.id] || {};
+  tr.classList.toggle('noclip', !e.target.value.trim() && !c.file && !(!(voteCfg.clips || {})[tr.dataset.id] && d.audio));
+});
 $('clip-rows').addEventListener('click', e => {
   const tr0 = e.target.closest('tr');
   if (e.target.closest('.clip-up')) { e.preventDefault(); pickClipFile(tr0.dataset.id); return; }
