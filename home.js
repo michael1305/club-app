@@ -202,18 +202,27 @@
     }
 
     // ---------- home: this week's dances (same details as dance.gadibitton.co.il/harkadot.html) ----------
+    // Built-in copy = fallback. The live details (times, schedule per hall, team, links) are loaded
+    // from Firestore sitePages/harkadot + sitePages/beginners — the same data site-admin.html edits
+    // for dance.gadibitton.co.il — so an edit there shows up here too (loadSitePages below).
+    const DANCE_WA = 'https://chat.whatsapp.com/BCYU5z8vwCcL4H38ai8HNM';
+    const PARTNER = 'https://www.facebook.com/groups/315210246628021';
     const SESSIONS = [
-        { dow: 0, day: 'ראשון', time: '19:15', end: '23:00', short: 'רעננה', place: 'אולם לב הפארק, יאיר שטרן 3, רעננה', parking: 'חניה בשפע', waze: 'https://waze.com/ul?ll=32.19350049,34.84822512&navigate=yes' },
-        { dow: 2, day: 'שלישי', time: '19:30', end: '23:15', short: 'כפר המכביה', place: 'מרכז הספורט, כפר המכביה, רמת גן', parking: 'חניה חינם במלון הכפר ובחניון מרכז הספורט · יש להביא את פתק החניה לקופה', waze: 'https://waze.com/ul/hsv8y2e8ku' },
-        { dow: 4, day: 'חמישי', time: '20:00', end: '23:30', short: 'אונ׳ ת״א', place: 'מרכז הספורט, אוניברסיטת תל אביב', parking: 'חניה חינם · חניון חיצוני שער 9 | חניון פנימי דרך שער 4', waze: 'https://ul.waze.com/ul?ll=32.11526595%2C34.80205446&navigate=yes&zoom=17' }
+        { dow: 0, day: 'ראשון', time: '19:15', durationMin: 225, short: 'רעננה', place: 'אולם לב הפארק, יאיר שטרן 3, רעננה', parking: 'חניה בשפע', price: '40 ₪', waze: 'https://waze.com/ul?ll=32.19350049,34.84822512&navigate=yes', whatsapp: DANCE_WA, partner: PARTNER, team: 'גדי ביטון · ורדית חדד · הילה בר · גלית שם טוב', halls: [] },
+        { dow: 2, day: 'שלישי', time: '19:30', durationMin: 225, short: 'כפר המכביה', place: 'מרכז הספורט, כפר המכביה', parking: 'חניה חינם במלון הכפר ובחניון מרכז הספורט · יש להביא את פתק החניה לקופה', price: '40 ₪', waze: 'https://waze.com/ul/hsv8y2e8ku', whatsapp: DANCE_WA, partner: PARTNER, team: '', halls: [] },
+        { dow: 4, day: 'חמישי', time: '20:00', durationMin: 315, short: 'אונ׳ ת״א', place: 'מרכז הספורט, אוניברסיטת תל אביב', parking: 'חניה חינם · חניון חיצוני שער 9 | חניון פנימי דרך שער 4', price: '40 ₪', waze: 'https://ul.waze.com/ul?ll=32.11526595%2C34.80205446&navigate=yes&zoom=17', whatsapp: DANCE_WA, partner: PARTNER, team: '', halls: [] }
     ];
+    let PERKS = [{ icon: '📝', text: 'אין צורך ברישום מוקדם' }, { icon: '☕', text: 'פינת קפה איכותית' }, { icon: '👟', text: 'מומלץ להגיע בנעלי ספורט נוחות' }, { icon: '🎶', text: 'מוזיקה ישראלית משובחת כל הערב' }];
+    const DAY_DOW = { 'ראשון': 0, 'שני': 1, 'שלישי': 2, 'רביעי': 3, 'חמישי': 4, 'שישי': 5, 'שבת': 6 };
+    const minutesOf = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
     const ICO = {
         clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
         pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
         car: '<svg viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M3 16h18v3H3zM7 19v2M17 19v2"/></svg>',
         qr: '<svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>',
         nav: '<svg viewBox="0 0 24 24"><path d="M12 3l7 18-7-4-7 4z"/></svg>',
-        cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'
+        cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+        team: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4.5 4.5 0 0 1 7.5-3.3"/></svg>'
     };
     // Each session's next date (tonight's counts until it ends)
     function upcoming() {
@@ -221,20 +230,30 @@
         return SESSIONS.map(s => {
             const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
             let add = (s.dow - now.getDay() + 7) % 7;
-            const [eh, em] = s.end.split(':').map(Number);
-            if (add === 0 && now.getHours() * 60 + now.getMinutes() > eh * 60 + em) add = 7;
+            const endMin = Math.min(minutesOf(s.time) + (Number(s.durationMin) || 180), 24 * 60 - 1);
+            if (add === 0 && now.getHours() * 60 + now.getMinutes() > endMin) add = 7;
             d.setDate(d.getDate() + add);
             return Object.assign({ date: d, inDays: add }, s);
         }).sort((a, b) => a.date - b.date);
     }
     const pad = n => (n < 10 ? '0' : '') + n;
-    function calLink(s) {
-        const ymd = s.date.getFullYear() + pad(s.date.getMonth() + 1) + pad(s.date.getDate());
-        const hm = x => x.replace(':', '') + '00';
-        const byday = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][s.dow];
-        return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('הרקדה עם גדי ביטון — יום ' + s.day) +
-            '&dates=' + ymd + 'T' + hm(s.time) + '/' + ymd + 'T' + hm(s.end) + '&ctz=Asia/Jerusalem&recur=' +
-            encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + byday) + '&location=' + encodeURIComponent(s.place);
+    // Weekly Google Calendar event for a group on its next date (end may pass midnight)
+    function calLink(title, s, date) {
+        const st = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, minutesOf(s.time));
+        const en = new Date(st.getTime() + (Number(s.durationMin) || 120) * 60e3);
+        const f = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
+        return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) +
+            '&dates=' + f(st) + '/' + f(en) + '&ctz=Asia/Jerusalem&recur=' +
+            encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][s.dow]) + '&location=' + encodeURIComponent(s.place);
+    }
+    // Schedule per hall (from site-admin): name, who, time → what
+    function scheduleHtml(halls) {
+        const hs = (halls || []).filter(h => h && (h.slots || []).length);
+        if (!hs.length) return '';
+        return '<details class="dd-sched"><summary>📋 לוח זמנים לפי אולמות</summary>' + hs.map(h =>
+            '<div class="sch-hall"><div class="sch-name">' + esc(h.name || 'אולם') + (h.who ? '<small>' + esc(h.who) + '</small>' : '') + '</div>' +
+            h.slots.map(x => '<div class="sch-row"><b>' + esc(String(x.time || '').trim()) + '</b><span>' + esc(String(x.what || '').trim()) + '</span></div>').join('') +
+            '</div>').join('') + '</details>';
     }
     let openDay = null;
     function renderDays() {
@@ -252,11 +271,17 @@
             '<div class="dd-head"><h3>הרקדת ' + s.day + '</h3><button class="dd-close" aria-label="סגירה">×</button></div>' +
             '<div class="dd-row">' + ICO.clock + '<span>' + s.date.getDate() + '.' + (s.date.getMonth() + 1) + ' · החל מ-' + s.time + ' · כל שבוע</span></div>' +
             '<div class="dd-row">' + ICO.pin + '<span>' + esc(s.place) + '</span></div>' +
-            '<div class="dd-row">' + ICO.car + '<span>' + esc(s.parking) + '</span></div>' +
-            '<div class="dd-tags"><span>40 ₪ / כרטיסייה</span><span>אין צורך ברישום</span><span>פינת קפה</span></div>' +
+            (s.parking ? '<div class="dd-row">' + ICO.car + '<span>' + esc(s.parking) + '</span></div>' : '') +
+            (s.team ? '<div class="dd-row">' + ICO.team + '<span>מרקידים: ' + esc(s.team) + '</span></div>' : '') +
+            '<div class="dd-tags"><span>' + esc(s.price || '40 ₪') + ' · כרטיסיות מכובדות</span>' + PERKS.map(p => '<span>' + esc((p.icon ? p.icon + ' ' : '') + p.text) + '</span>').join('') + '</div>' +
             '<div class="dd-btns"><button class="primary" data-enter>' + ICO.qr + 'כניסה</button>' +
             '<a href="' + esc(s.waze) + '" target="_blank" rel="noopener">' + ICO.nav + 'ניווט</a>' +
-            '<a href="' + esc(calLink(s)) + '" target="_blank" rel="noopener">' + ICO.cal + 'ליומן</a></div>';
+            '<a href="' + esc(calLink('הרקדה עם גדי ביטון — יום ' + s.day, s, s.date)) + '" target="_blank" rel="noopener">' + ICO.cal + 'ליומן</a></div>' +
+            scheduleHtml(s.halls) +
+            '<div class="dd-more">' +
+            (s.whatsapp ? '<a class="wa" href="' + esc(s.whatsapp) + '" target="_blank" rel="noopener">קהילת ההרקדה בוואטסאפ</a>' : '') +
+            (s.partner ? '<a href="' + esc(s.partner) + '" target="_blank" rel="noopener">מציאת בן / בת זוג להרקדה</a>' : '') +
+            '</div>';
         box.querySelector('.dd-close').addEventListener('click', () => { openDay = null; renderDays(); });
         box.querySelector('[data-enter]').addEventListener('click', openEntry);
     }
@@ -277,13 +302,13 @@
 
     // ---------- beginners class page (same details as dance.gadibitton.co.il/beginners.html) ----------
     const BEGINNERS = [
-        { dow: 0, day: 'ראשון', short: 'רעננה', time: '19:00', end: '21:00', place: 'לב הפארק, יאיר שטרן 3, רעננה', parking: 'חניה חינם', price: '40 ₪',
+        { dow: 0, day: 'ראשון', short: 'רעננה', time: '19:00', durationMin: 120, place: 'לב הפארק, יאיר שטרן 3, רעננה', parking: 'חניה חינם', price: '40 ₪',
           wa: 'https://chat.whatsapp.com/IefeSq7Fv2jA0nJXpXyS4p', waze: 'https://waze.com/ul?ll=32.19350049,34.84822512&navigate=yes',
           videos: [['מעגלים', 'https://www.youtube.com/playlist?list=PLHguNqj8th5I'], ['זוגות', 'https://www.youtube.com/playlist?list=PLNa5Wx1atpGg']] },
-        { dow: 2, day: 'שלישי', short: 'כפר המכביה', time: '19:30', end: '21:30', place: 'מרכז הספורט, כפר המכביה', parking: 'חניה חינם בחניון מרכז הספורט ובחניון המלון · יש להביא את פתק החניה לקופה', price: '40 ₪ למפגש',
+        { dow: 2, day: 'שלישי', short: 'כפר המכביה', time: '19:30', durationMin: 120, place: 'מרכז הספורט, כפר המכביה', parking: 'חניה חינם בחניון מרכז הספורט ובחניון המלון · יש להביא את פתק החניה לקופה', price: '40 ₪ למפגש',
           wa: 'https://chat.whatsapp.com/JaqRFRweupeDl6DxsIDOIM', waze: 'https://waze.com/ul/hsv8y2e8ku',
           videos: [['מעגלים', 'https://www.youtube.com/playlist?list=PLIe-g7A2kppc'], ['זוגות', 'https://www.youtube.com/playlist?list=PLIfaHwHMAGuw']] },
-        { dow: 4, day: 'חמישי', short: 'אונ׳ ת״א', time: '20:00', end: '22:00', place: 'מרכז הספורט, אוניברסיטת תל אביב', parking: 'חניה חינם · חניון חיצוני שער 9 | חניון פנימי דרך שער 4', price: '40 ₪ למפגש',
+        { dow: 4, day: 'חמישי', short: 'אונ׳ ת״א', time: '20:00', durationMin: 120, place: 'מרכז הספורט, אוניברסיטת תל אביב', parking: 'חניה חינם · חניון חיצוני שער 9 | חניון פנימי דרך שער 4', price: '40 ₪ למפגש',
           wa: 'https://chat.whatsapp.com/HavD03JZoxA72E73dVvhkr', waze: 'https://ul.waze.com/ul?ll=32.11526595%2C34.80205446&navigate=yes&zoom=17',
           videos: [['מעגלים ושורות', 'https://www.youtube.com/playlist?list=PLVDr3pj_60jI']] }
     ];
@@ -295,10 +320,7 @@
         const g = BEGINNERS.find(x => x.dow === bgDow);
         const next = upcoming().find(x => x.dow === g.dow);
         const d = new Date(); d.setDate(d.getDate() + ((g.dow - d.getDay() + 7) % 7));
-        const ymd = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
-        const cal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('חוג ריקודי עם למתחילים — יום ' + g.day) +
-            '&dates=' + ymd + 'T' + g.time.replace(':', '') + '00/' + ymd + 'T' + g.end.replace(':', '') + '00&ctz=Asia/Jerusalem&recur=' +
-            encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][g.dow]) + '&location=' + encodeURIComponent(g.place);
+        const cal = calLink('חוג ריקודי עם למתחילים — יום ' + g.day, g, d);
         $('bg-detail').innerHTML =
             '<div class="ev-info">' +
             '<div><span>מתי</span><b>כל יום ' + g.day + ' בשעה ' + g.time + '</b></div>' +
@@ -319,6 +341,52 @@
         renderBeginners();
     });
     renderBeginners();
+
+    // ---------- live details from the dance site's editor (sitePages, public read over REST) ----------
+    const SITE_PAGES = 'https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/sitePages/';
+    async function sitePage(id) {
+        const r = await fetch(SITE_PAGES + id, { cache: 'no-store' });
+        if (!r.ok) return null;
+        const j = await r.json();
+        return JSON.parse((j.fields && j.fields.data && j.fields.data.stringValue) || 'null');
+    }
+    const str = v => (typeof v === 'string' ? v.trim() : '');
+    // Copy the non-empty site values onto the built-in group of the same weekday
+    function mergeGroups(list, groups, isBeginners) {
+        (groups || []).forEach(g => {
+            const t = list.find(x => x.dow === DAY_DOW[str(g.day)]);
+            if (!t) return;
+            if (/^\d{1,2}:\d{2}$/.test(str(g.time))) t.time = str(g.time);
+            if (Number(g.durationMin) > 0) t.durationMin = Number(g.durationMin);
+            if (str(g.place)) t.short = str(g.place);
+            if (str(g.where)) t.place = str(g.where);
+            if (str(g.parking)) t.parking = str(g.parking);
+            if (str(g.price)) t.price = str(g.price);
+            if (/^https:\/\//.test(str(g.waze))) t.waze = str(g.waze);
+            if (/^https:\/\//.test(str(g.whatsapp))) { if (isBeginners) t.wa = str(g.whatsapp); else t.whatsapp = str(g.whatsapp); }
+            if (!isBeginners) {
+                if (/^https:\/\//.test(str(g.partnerLink))) t.partner = str(g.partnerLink);
+                if ('team' in g) t.team = str(g.team);
+                if (Array.isArray(g.halls)) t.halls = g.halls;
+            } else {
+                const v = /^https:\/\//.test(str(g.ytAll)) ? [['מעגלים ושורות', str(g.ytAll)]]
+                    : [['מעגלים', str(g.ytCircles)], ['זוגות', str(g.ytCouples)]].filter(x => /^https:\/\//.test(x[1]));
+                if (v.length) t.videos = v;
+            }
+        });
+    }
+    (async () => {
+        try {
+            const [h, b] = await Promise.all([sitePage('harkadot').catch(() => null), sitePage('beginners').catch(() => null)]);
+            if (h) {
+                mergeGroups(SESSIONS, h.groups, false);
+                const items = h.perks && Array.isArray(h.perks.items) ? h.perks.items.filter(p => str(p.text)) : [];
+                if (items.length) PERKS = items.map(p => ({ icon: str(p.icon), text: str(p.text) }));
+                renderDays();
+            }
+            if (b) { mergeGroups(BEGINNERS, b.groups, true); renderBeginners(); }
+        } catch (e) { /* keep the built-in copy */ }
+    })();
 
     // ---------- home: greeting + punch-card widget for an identified member ----------
     function greeting() {

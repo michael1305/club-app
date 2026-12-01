@@ -202,6 +202,20 @@
         .dd-btns a, .dd-btns button { display: flex; align-items: center; justify-content: center; gap: 6px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); border-radius: 14px; padding: 11px 4px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
         .dd-btns .primary { background: var(--ink); color: #fff; border-color: var(--ink); }
         .dd-btns svg { width: 18px; height: 18px; }
+        .dd-sched { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+        .dd-sched summary { cursor: pointer; font-weight: 700; padding: 4px 0; list-style: none; }
+        .dd-sched summary::-webkit-details-marker { display: none; }
+        .dd-sched summary::after { content: " ⌄"; color: var(--muted); }
+        .dd-sched[open] summary::after { content: " ⌃"; }
+        .sch-hall { background: #faf7f1; border-radius: 14px; padding: 10px 12px; margin-top: 8px; }
+        .sch-name { font-weight: 800; margin-bottom: 4px; }
+        .sch-name small { display: block; font-weight: 500; color: var(--muted); font-size: .82rem; }
+        .sch-row { display: flex; gap: 12px; padding: 4px 0; border-top: 1px dashed var(--line); }
+        .sch-row b { flex: none; width: 46px; font-variant-numeric: tabular-nums; }
+        .dd-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+        .dd-more a { text-align: center; text-decoration: none; color: var(--ink); background: #f1ece3; border-radius: 12px; padding: 10px 6px; font-weight: 700; font-size: .88rem; }
+        .dd-more a.wa { background: #1fa855; color: #fff; }
+        .dd-more a:only-child { grid-column: 1 / -1; }
         .days-hint { text-align: center; color: var(--muted); font-size: .85rem; margin: 10px 0 0; }
         .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
         .act { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 100px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 4px; color: var(--ink); text-decoration: none; font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer; text-align: center; }
@@ -230,10 +244,10 @@
         .ev-body { padding: 0 14px; }
         .ev-about { line-height: 1.6; margin: 20px 4px; font-size: 1.02rem; }
         .ev-info { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 4px 16px; }
-        .ev-info div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+        .ev-info div { display: flex; justify-content: flex-start; align-items: baseline; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
         .ev-info div:last-child { border-bottom: none; }
-        .ev-info span { color: var(--muted); flex: none; }
-        .ev-info b { text-align: left; }
+        .ev-info span { color: var(--muted); flex: none; width: 58px; }
+        .ev-info b { text-align: right; flex: 1; }
         .ev-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
         .ev-btn { display: flex; align-items: center; justify-content: center; gap: 8px; background: #fff; border: 1.5px solid var(--line); color: var(--ink); text-decoration: none; border-radius: 16px; padding: 14px 8px; font-weight: 700; }
         .ev-btn.primary { grid-column: 1 / -1; background: var(--red); border-color: var(--red); color: #fff; font-size: 1.08rem; }
@@ -246,8 +260,8 @@
         .bg-tab.on { background: var(--ink); color: #fff; border-color: var(--ink); }
         .bg-tab.on small { color: var(--gold); }
         .bg-h { font-size: 1.25rem; margin: 24px 4px 8px; }
-        .bg-good div { justify-content: flex-start; }
-        .bg-good b { text-align: right; font-weight: 600; }
+        .bg-good span { width: auto; }
+        .bg-good b { font-weight: 600; }
         .bg-vid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
         .bg-vid span { color: var(--muted); font-size: .9rem; }
         .bg-vid a { background: #f1ece3; color: var(--ink); text-decoration: none; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: .9rem; }
@@ -576,6 +590,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
-    <script src="home.js?v=30"></script>
+    <script src="home.js?v=31"></script>
 </body>
 </html>
