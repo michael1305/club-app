@@ -16,7 +16,7 @@
     // Every screen is a history entry, so the phone's Back button / swipe steps back to the
     // previous screen (menu, welcome) instead of leaving the app, and "index.html#menu" lets
     // other pages (e.g. the card) return straight to the menu.
-    const SCREENS = ['welcome', 'menu', 'promos', 'dances', 'karmiel', 'camp'];
+    const SCREENS = ['welcome', 'menu', 'promos', 'dances', 'karmiel', 'camp', 'beginners'];
     function screenFromHash() {
         const h = location.hash.replace('#', '');
         return SCREENS.indexOf(h) >= 0 ? h : 'welcome';
@@ -268,11 +268,57 @@
     });
     // A tap anywhere outside the days and their details closes the open day
     document.addEventListener('click', e => {
-        if (openDay === null || e.target.closest('#btn-dances, #day-detail')) return;
+        // (a tap on a day re-renders the days first, so its target is already detached: skip those)
+        if (openDay === null || !e.target.isConnected || e.target.closest('#btn-dances, #day-detail')) return;
         openDay = null;
         renderDays();
     });
     renderDays();
+
+    // ---------- beginners class page (same details as dance.gadibitton.co.il/beginners.html) ----------
+    const BEGINNERS = [
+        { dow: 0, day: 'ראשון', short: 'רעננה', time: '19:00', end: '21:00', place: 'לב הפארק, יאיר שטרן 3, רעננה', parking: 'חניה חינם', price: '40 ₪',
+          wa: 'https://chat.whatsapp.com/IefeSq7Fv2jA0nJXpXyS4p', waze: 'https://waze.com/ul?ll=32.19350049,34.84822512&navigate=yes',
+          videos: [['מעגלים', 'https://www.youtube.com/playlist?list=PLHguNqj8th5I'], ['זוגות', 'https://www.youtube.com/playlist?list=PLNa5Wx1atpGg']] },
+        { dow: 2, day: 'שלישי', short: 'כפר המכביה', time: '19:30', end: '21:30', place: 'מרכז הספורט, כפר המכביה', parking: 'חניה חינם בחניון מרכז הספורט ובחניון המלון · יש להביא את פתק החניה לקופה', price: '40 ₪ למפגש',
+          wa: 'https://chat.whatsapp.com/JaqRFRweupeDl6DxsIDOIM', waze: 'https://waze.com/ul/hsv8y2e8ku',
+          videos: [['מעגלים', 'https://www.youtube.com/playlist?list=PLIe-g7A2kppc'], ['זוגות', 'https://www.youtube.com/playlist?list=PLIfaHwHMAGuw']] },
+        { dow: 4, day: 'חמישי', short: 'אונ׳ ת״א', time: '20:00', end: '22:00', place: 'מרכז הספורט, אוניברסיטת תל אביב', parking: 'חניה חינם · חניון חיצוני שער 9 | חניון פנימי דרך שער 4', price: '40 ₪ למפגש',
+          wa: 'https://chat.whatsapp.com/HavD03JZoxA72E73dVvhkr', waze: 'https://ul.waze.com/ul?ll=32.11526595%2C34.80205446&navigate=yes&zoom=17',
+          videos: [['מעגלים ושורות', 'https://www.youtube.com/playlist?list=PLVDr3pj_60jI']] }
+    ];
+    // Start on the group that meets next
+    let bgDow = (() => { const d = new Date().getDay(); const g = BEGINNERS.find(x => x.dow >= d); return (g || BEGINNERS[0]).dow; })();
+    function renderBeginners() {
+        $('bg-tabs').innerHTML = BEGINNERS.map(g =>
+            '<button class="bg-tab' + (g.dow === bgDow ? ' on' : '') + '" role="tab" aria-selected="' + (g.dow === bgDow) + '" data-dow="' + g.dow + '"><b>' + g.day + '</b><small>' + esc(g.short) + '</small></button>').join('');
+        const g = BEGINNERS.find(x => x.dow === bgDow);
+        const next = upcoming().find(x => x.dow === g.dow);
+        const d = new Date(); d.setDate(d.getDate() + ((g.dow - d.getDay() + 7) % 7));
+        const ymd = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+        const cal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('חוג ריקודי עם למתחילים — יום ' + g.day) +
+            '&dates=' + ymd + 'T' + g.time.replace(':', '') + '00/' + ymd + 'T' + g.end.replace(':', '') + '00&ctz=Asia/Jerusalem&recur=' +
+            encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][g.dow]) + '&location=' + encodeURIComponent(g.place);
+        $('bg-detail').innerHTML =
+            '<div class="ev-info">' +
+            '<div><span>מתי</span><b>כל יום ' + g.day + ' בשעה ' + g.time + '</b></div>' +
+            '<div><span>איפה</span><b>' + esc(g.place) + '</b></div>' +
+            '<div><span>חניה</span><b>' + esc(g.parking) + '</b></div>' +
+            '<div><span>עלות</span><b>' + esc(g.price) + ' · אשראי או מזומן</b></div>' +
+            '</div><p class="days-hint" style="text-align:right;margin:8px 4px 0">החוג כבר פעיל — מצטרפים בכל שבוע' + (next ? ' · המפגש הקרוב: ' + next.date.getDate() + '.' + (next.date.getMonth() + 1) : '') + '</p>' +
+            '<div class="ev-links">' +
+            '<a class="ev-btn wa" href="' + esc(g.wa) + '" target="_blank" rel="noopener">הצטרפות לקבוצת הוואטסאפ של החוג</a>' +
+            '<a class="ev-btn" href="' + esc(g.waze) + '" target="_blank" rel="noopener">' + ICO.nav + 'ניווט בוויז</a>' +
+            '<a class="ev-btn" href="' + esc(cal) + '" target="_blank" rel="noopener">' + ICO.cal + 'הוספה ליומן</a>' +
+            '</div>' +
+            '<div class="bg-vid"><span>🎬 ריקודים שנלמדו:</span>' + g.videos.map(v => '<a href="' + esc(v[1]) + '" target="_blank" rel="noopener">▶ ' + esc(v[0]) + '</a>').join('') + '</div>';
+    }
+    $('bg-tabs').addEventListener('click', e => {
+        const b = e.target.closest('.bg-tab'); if (!b) return;
+        bgDow = Number(b.dataset.dow);
+        renderBeginners();
+    });
+    renderBeginners();
 
     // ---------- home: greeting + punch-card widget for an identified member ----------
     function greeting() {

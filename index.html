@@ -239,6 +239,20 @@
         .ev-btn.primary { grid-column: 1 / -1; background: var(--red); border-color: var(--red); color: #fff; font-size: 1.08rem; }
         .ev-btn:active { transform: scale(.97); }
         .ev-btn:last-child { grid-column: 1 / -1; }
+        .bg-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 18px 0 12px; }
+        .bg-tab { background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 10px 4px; font: inherit; color: var(--ink); cursor: pointer; text-align: center; touch-action: manipulation; }
+        .bg-tab b { display: block; font-size: 1.02rem; }
+        .bg-tab small { color: var(--muted); font-size: .8rem; }
+        .bg-tab.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+        .bg-tab.on small { color: var(--gold); }
+        .bg-h { font-size: 1.25rem; margin: 24px 4px 8px; }
+        .bg-good div { justify-content: flex-start; }
+        .bg-good b { text-align: right; font-weight: 600; }
+        .bg-vid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+        .bg-vid span { color: var(--muted); font-size: .9rem; }
+        .bg-vid a { background: #f1ece3; color: var(--ink); text-decoration: none; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: .9rem; }
+        #bg-detail .ev-btn:last-child { grid-column: auto; }
+        .ev-btn.wa { grid-column: 1 / -1; background: #1fa855; border-color: #1fa855; color: #fff; font-size: 1.05rem; }
         .wa-card { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
         .wa-card svg { color: #25a85a; flex: none; width: 28px; height: 28px; }
         .wa-card span { flex: 1; font-weight: 600; line-height: 1.35; }
@@ -331,7 +345,7 @@
                     <svg viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8M10 17h4"/></svg>מצעד הריקודים</a>
                 <a class="act" href="https://dance.gadibitton.co.il/harkadot.html" target="_blank" rel="noopener">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="2.2"/><circle cx="5.5" cy="9" r="2"/><circle cx="18.5" cy="9" r="2"/><path d="M8 20v-3a4 4 0 0 1 8 0v3M2.5 17a3 3 0 0 1 5-2.2M21.5 17a3 3 0 0 0-5-2.2"/></svg>הרקדות</a>
-                <a class="act" href="https://dance.gadibitton.co.il/beginners.html" target="_blank" rel="noopener">
+                <a class="act" href="#beginners" data-screen="beginners">
                     <svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/></svg>חוג מתחילים</a>
                 <button class="act" id="btn-promos">
                     <svg viewBox="0 0 24 24"><path d="M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 1 6-1.5S14 5 12 9"/></svg>מבצעים</button>
@@ -483,6 +497,28 @@
         </div>
     </main>
 
+    <main id="screen-beginners" class="screen ev">
+        <header class="ev-head">
+            <button class="ev-back" data-go="menu" aria-label="חזרה">→</button>
+            <span class="soon-tag gold">חוג חדש למתחילים</span>
+            <h1>ריקודי עם מהצעד הראשון</h1>
+            <div class="ev-date">בחרו את הקבוצה שהכי נוחה לכם — וניפגש במעגל</div>
+        </header>
+        <div class="ev-body">
+            <div class="bg-tabs" id="bg-tabs" role="tablist"></div>
+            <div id="bg-detail"></div>
+            <h2 class="bg-h">קצת על החוג</h2>
+            <p class="ev-about" style="margin-top:0">החוג מיועד למי שרוצה להתחיל לרקוד, וגם למי שרקד בעבר ורוצה לחזור. ממפגש למפגש לומדים מגוון רחב של ריקודי עם, בלימוד יסודי וחווייתי — עם מוזיקה ישראלית משובחת.</p>
+            <div class="ev-info bg-good">
+                <div><span>📝</span><b>אין צורך ברישום מוקדם</b></div>
+                <div><span>🤝</span><b>אפשר להגיע לבד — כולם מתחילים יחד</b></div>
+                <div><span>☕</span><b>פינת קפה וכיבוד קל, חופשי כל הערב</b></div>
+                <div><span>👟</span><b>מומלץ להגיע בנעלי ספורט נוחות</b></div>
+            </div>
+            <a class="ev-btn" style="margin-top:14px" href="https://wa.me/972524444700" target="_blank" rel="noopener">שאלות? כתבו לנו בוואטסאפ</a>
+        </div>
+    </main>
+
     <!-- Contact sheet -->
     <!-- First-run walkthrough (shown once, reopened from "איך משתמשים באפליקציה?") -->
     <div class="coach" id="onboarding" role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -540,6 +576,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
-    <script src="home.js?v=29"></script>
+    <script src="home.js?v=30"></script>
 </body>
 </html>
