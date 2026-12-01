@@ -394,6 +394,8 @@ async function loadSettings() {
   try {
     const [main, vote, added] = await Promise.all([fsDoc('main'), fsDoc('vote'), fsDoc('dances')]);
     (added.list || []).forEach(d => { if (d && d.id && !CONTEST_DANCES.some(x => x.id === d.id)) CONTEST_DANCES.push(d); });
+    const ed = added.edits || {};   // singer names fixed in the back office
+    CONTEST_DANCES.forEach(d => { if (ed[d.id] && typeof ed[d.id].singer === 'string') d.singer = ed[d.id].singer; });
     dances = CONTEST_DANCES;
     const fin = new Set(main.finalists || []);
     if (fin.size) dances = CONTEST_DANCES.filter(d => fin.has(d.id));

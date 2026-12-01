@@ -439,8 +439,9 @@ service cloud.firestore {
         && (!('updatedAt' in request.resource.data) || isDateishBounded(request.resource.data.updatedAt, 40));
       // 'dances': dances added by hand in the back office (not in contest-dances.js), ids d500+
       allow write: if contestAdmin() && docId == 'dances'
-        && request.resource.data.keys().hasOnly(['list', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['list', 'edits', 'updatedAt'])
         && request.resource.data.list is list && request.resource.data.list.size() <= 100
+        && (!('edits' in request.resource.data) || (request.resource.data.edits is map && request.resource.data.edits.size() <= 300))
         && (!('updatedAt' in request.resource.data) || isDateishBounded(request.resource.data.updatedAt, 40));
       allow write: if contestAdmin() && docId == 'main'
         && request.resource.data.keys().hasOnly(['stage1Open', 'finalists', 'updatedAt'])

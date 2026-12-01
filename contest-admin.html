@@ -138,7 +138,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let addedDances = [];
+let addedDances = [], danceEdits = {};   // danceEdits: {id: {singer}} — names fixed in the back office
 let db, instructors = [], picksBy = {}, finalists = new Set(), stage1Open = true, dirty = false;
 let voters = [], allVoters = [], voteCfg = { open: false, clips: {} };
 const status = t => $('status').textContent = t;
@@ -164,7 +164,9 @@ requireAdmin(async d => {
     stage1Open = c.stage1Open !== false;
     finalists = new Set(c.finalists || []);
     addedDances = (added.exists && added.data().list) || [];
+    danceEdits = (added.exists && added.data().edits) || {};
     CONTEST_DANCES.push(...addedDances.map(d => ({ ...d, added: true })));
+    applyEdits();
     status('');
     render();
   } catch (e) { status('שגיאה בטעינה: ' + e.message); }
@@ -207,7 +209,7 @@ function render() {
     <tr class="${finalists.has(d.id) ? 'fin' : ''}">
       <td><input type="checkbox" data-id="${d.id}" ${finalists.has(d.id) ? 'checked' : ''} aria-label="עולה לתחרות"></td>
       <td class="n">${who.length || ''}</td>
-      <td><b>${esc(d.name)}</b>${d.added ? ' <span class="pill done" style="cursor:default">נוסף ידנית</span>' : ''}<div class="muted">${esc(d.singer)} · ${esc(d.style)}</div></td>
+      <td><b>${esc(d.name)}</b>${d.added ? ' <span class="pill done" style="cursor:default">נוסף ידנית</span>' : ''}<div class="muted">${esc(d.singer)} <a href="#" data-edit-singer="${d.id}" title="שינוי שם המבצע">✏️</a> · ${esc(d.style)}</div></td>
       <td>${esc(d.by)}</td>
       <td class="who">${esc(who.join(', '))}</td>
     </tr>`).join('');
@@ -256,7 +258,7 @@ function renderVote() {
       const up = c.file ? `<div class="muted" style="margin-bottom:4px">📁 קובץ שהועלה <a href="#" class="clip-up-play">▶ השמעה</a> · <a href="#" class="clip-up-del">הסרה</a></div>` : '';
       const file = up || (!clips[d.id] && d.audio ? `<div class="muted" style="margin-bottom:4px">🎵 קובץ שמע מוכן <a href="${esc(d.audio)}" target="_blank">▶ השמעה</a> — אפשר להדביק כאן קישור יוטיוב במקומו</div>` : '');
       const has = !!(c.yt || c.file || (!clips[d.id] && d.audio));
-      return `<tr data-id="${d.id}" class="${has ? '' : 'noclip'}"><td><b>${esc(d.name)}</b><div class="muted">${esc(d.singer)} · ${esc(d.style)}</div></td>
+      return `<tr data-id="${d.id}" class="${has ? '' : 'noclip'}"><td><b>${esc(d.name)}</b><div class="muted">${esc(d.singer)} <a href="#" data-edit-singer="${d.id}" title="שינוי שם המבצע">✏️</a> · ${esc(d.style)}</div></td>
         <td>${file}<input class="clip-in clip-yt" placeholder="https://youtu.be/..." value="${c.yt ? 'https://youtu.be/' + esc(c.yt) : ''}"></td>
         <td><input class="clip-in clip-s" type="number" min="0" max="900" placeholder="0" value="${c.s != null ? esc(c.s) : ''}"></td>
         <td style="white-space:nowrap"><a class="clip-test" href="#" title="בדיקה ביוטיוב">▶</a> <a class="clip-up" href="#" title="העלאת קובץ שמע">📁</a></td></tr>`;
@@ -401,12 +403,35 @@ $('rows').addEventListener('change', e => {
 $('sort').onchange = render;
 $('style-f').onchange = render;
 // Dances added by hand: stored in contestConfig/dances, ids d501, d502… (never reused)
+function applyEdits() { CONTEST_DANCES.forEach(d => { const e = danceEdits[d.id]; if (e && typeof e.singer === 'string') d.singer = e.singer; }); }
 async function saveAdded(list) {
-  await db.collection('contestConfig').doc('dances').set({ list, updatedAt: new Date().toISOString() });
+  await db.collection('contestConfig').doc('dances').set({ list, edits: danceEdits, updatedAt: new Date().toISOString() });
   addedDances = list;
   for (let k = CONTEST_DANCES.length - 1; k >= 0; k--) if (CONTEST_DANCES[k].added) CONTEST_DANCES.splice(k, 1);
   CONTEST_DANCES.push(...list.map(d => ({ ...d, added: true })));
+  applyEdits();
 }
+// ✏️ next to a singer → change the name (shown everywhere, incl. the voting page)
+async function editSinger(id) {
+  const d = CONTEST_DANCES.find(x => x.id === id); if (!d) return;
+  const v = prompt('שם המבצע של "' + d.name + '":', d.singer || '');
+  if (v === null) return;
+  const singer = v.trim().slice(0, 120);
+  if (singer === (d.singer || '')) return;
+  const prev = danceEdits[id];
+  danceEdits = { ...danceEdits, [id]: { singer } };
+  status('שומר…');
+  try {
+    await saveAdded(addedDances);
+    $('clip-rows').dataset.built = '';
+    status('✓ שם המבצע עודכן: ' + (singer || '(ריק)'));
+  } catch (e) { if (prev) danceEdits[id] = prev; else delete danceEdits[id]; status('שגיאה: ' + e.message); }
+  render();
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-edit-singer]'); if (!a) return;
+  e.preventDefault(); editSinger(a.dataset.editSinger);
+});
 $('nd-add').onclick = async () => {
   const name = $('nd-name').value.trim(), singer = $('nd-singer').value.trim(), by = $('nd-by').value.trim(), style = $('nd-style').value;
   if (name.length < 2) { status('נא למלא שם ריקוד'); return; }
