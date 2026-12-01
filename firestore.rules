@@ -488,6 +488,38 @@ service cloud.firestore {
       allow read, write: if contestBot();
     }
 
+    // ---------------- push notifications (the bell on the home page) ----------------
+    // pushSubs/{sha256 hex of the endpoint}: one browser that turned notifications on.
+    // The public page (anonymous session) may create/overwrite/delete ITS OWN doc — it can do
+    // that only because it knows the endpoint's hash; nobody but the bot/admins can read or list.
+    match /pushSubs/{subId} {
+      allow create, update: if signedIn() && subId.matches('^[0-9a-f]{64}$')
+        && request.resource.data.keys().hasOnly(['endpoint','createdAt','ua','memberId'])
+        && request.resource.data.endpoint is string
+        && request.resource.data.endpoint.matches('^https://[^\\s]{10,1000}$')
+        && (!('createdAt' in request.resource.data) || isDateishBounded(request.resource.data.createdAt, 40))
+        && (!('ua' in request.resource.data) || (request.resource.data.ua is string && request.resource.data.ua.size() < 300))
+        && (!('memberId' in request.resource.data) || request.resource.data.memberId == null || safeId(request.resource.data.memberId));
+      allow delete: if signedIn();
+      allow read: if contestBot() || isAdmin();
+    }
+    // pushMessages/{id}: what was sent. Public read: sw.js shows the newest one when a push arrives.
+    // Admins create it ('pending'); the Worker (bot user) marks progress/sent.
+    match /pushMessages/{msgId} {
+      allow read: if true;
+      allow create: if isAdmin() && safeId(msgId)
+        && request.resource.data.keys().hasOnly(['id','title','body','url','createdAt','status','sentBy'])
+        && request.resource.data.id == msgId
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+        && (!('body' in request.resource.data) || (request.resource.data.body is string && request.resource.data.body.size() <= 300))
+        && (!('url' in request.resource.data) || (request.resource.data.url is string && request.resource.data.url.size() <= 500))
+        && request.resource.data.status == 'pending'
+        && isDateishBounded(request.resource.data.createdAt, 40);
+      allow update: if contestBot()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sent','failed','cursor','status','sentAt']);
+      allow delete: if isAdmin();
+    }
+
     // ---------------- settings (single 'main' doc: prices, days, terminals) ----------------
     function settingsWriteOk(d) {
       return d.keys().hasOnly(['eventName','singlePrice','couplePrice','activeDays','knownTerminals'])

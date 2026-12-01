@@ -36,6 +36,7 @@
     }));
     window.addEventListener('popstate', e => {
         $('contact').classList.remove('open');
+        $('notif').classList.remove('open');
         closeIdentify();
         show((e.state && e.state.screen) || screenFromHash(), true);
     });
@@ -109,7 +110,7 @@
     $('onb-next').addEventListener('click', () => { if (onbStep < ONB.length - 1) { onbStep++; renderOnb(); } else closeOnb(); });
     $('onb-skip').addEventListener('click', closeOnb);
     $('btn-help').addEventListener('click', openOnb);
-    $('btn-bell').addEventListener('click', () => { show('promos'); loadPromos(); });
+    $('btn-bell').addEventListener('click', openNotif);
     // "בקרוב" cards open an event page inside the app
     document.querySelectorAll('[data-screen]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.dataset.screen); }));
     document.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', openCard));
@@ -302,6 +303,87 @@
         }
     }
     setTimeout(loadMember, 0); // after getDb's state below is initialised
+
+    // ---------- notifications (the bell) ----------
+    // Web Push: the subscription goes to pushSubs/{sha256(endpoint)}; admins send from admin.html
+    // through the Worker (contest-api /api/push/send); sw.js shows the message.
+    const VAPID_PUBLIC = 'BMIVLhTu55hmYIont52kqBHtkqYQDZi3l_5z2FkL-O72Azqb8BpXnSeg2318CTlzr1dXtZKD0ha6laqZOs2w2aY';
+    const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isStandalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    const inNativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    function b64ToBytes(s) {
+        const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+        return Uint8Array.from(b, c => c.charCodeAt(0));
+    }
+    async function subId(endpoint) {
+        const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+        return Array.from(new Uint8Array(h), x => x.toString(16).padStart(2, '0')).join('');
+    }
+    async function currentSub() {
+        if (!pushSupported) return null;
+        try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch (e) { return null; }
+    }
+    function notifStatus(msg, isErr) { $('notif-status').textContent = msg || ''; $('notif-status').classList.toggle('err', !!isErr); }
+    async function refreshNotif() {
+        const on = !!(await currentSub()) && Notification.permission === 'granted';
+        $('btn-bell').classList.toggle('on', on);
+        $('notif-on').hidden = on;
+        $('notif-off').hidden = !on;
+        $('notif-text').textContent = on
+            ? 'ההתראות פעילות ✓ נעדכן אתכם על הרקדות מיוחדות, שינויים ומבצעים.'
+            : 'קבלו הודעה על הרקדות מיוחדות, שינויים ומבצעים — ישר לטלפון.';
+        return on;
+    }
+    async function openNotif() {
+        notifStatus('');
+        $('notif').classList.add('open');
+        if (!pushSupported) {
+            $('notif-on').hidden = true; $('notif-off').hidden = true;
+            if (isIos && !isStandalone && !inNativeApp) $('notif-text').textContent = 'באייפון, התראות עובדות רק כשהאתר מותקן במסך הבית: לחצו על כפתור השיתוף ⬆️ ובחרו "הוספה למסך הבית", פתחו משם ולחצו שוב על הפעמון.';
+            else if (inNativeApp) $('notif-text').textContent = 'התראות באפליקציה יגיעו בעדכון הקרוב. בינתיים אפשר להצטרף לקבוצת ההודעות בוואטסאפ.';
+            else $('notif-text').textContent = 'הדפדפן הזה לא תומך בהתראות. אפשר להצטרף לקבוצת ההודעות בוואטסאפ.';
+            return;
+        }
+        await refreshNotif();
+    }
+    $('notif-on').addEventListener('click', async () => {
+        notifStatus('רגע...');
+        try {
+            const perm = await Notification.requestPermission();
+            if (perm !== 'granted') { notifStatus('ההתראות לא אושרו. אפשר לאשר אותן בהגדרות האתר בדפדפן.', true); return; }
+            const reg = await navigator.serviceWorker.ready;
+            const sub = (await reg.pushManager.getSubscription()) ||
+                await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+            const db = await getDb();
+            const mid = getStored();
+            await db.collection('pushSubs').doc(await subId(sub.endpoint)).set({
+                endpoint: sub.endpoint,
+                createdAt: new Date().toISOString(),
+                ua: navigator.userAgent.slice(0, 290),
+                memberId: mid && /^[A-Za-z0-9_.-]{1,100}$/.test(mid) ? mid : null
+            });
+            await refreshNotif();
+            notifStatus('מעולה! ההתראות הופעלו 🎉');
+        } catch (e) {
+            notifStatus('לא הצלחנו להפעיל התראות. נסו שוב מאוחר יותר.', true);
+        }
+    });
+    $('notif-off').addEventListener('click', async () => {
+        try {
+            const sub = await currentSub();
+            if (sub) {
+                const id = await subId(sub.endpoint);
+                await sub.unsubscribe();
+                try { const db = await getDb(); await db.collection('pushSubs').doc(id).delete(); } catch (e) { /* the server drops it on the next send */ }
+            }
+            await refreshNotif();
+            notifStatus('ההתראות הושתקו.');
+        } catch (e) { notifStatus('שגיאה — נסו שוב.', true); }
+    });
+    $('notif-close').addEventListener('click', () => $('notif').classList.remove('open'));
+    $('notif').addEventListener('click', e => { if (e.target === $('notif')) $('notif').classList.remove('open'); });
+    if (pushSupported) setTimeout(refreshNotif, 0);
 
     // ---------- identify (NFC card / personal QR) ----------
     let nfcAbort = null, camStream = null, scanning = false;

@@ -66,6 +66,7 @@ export default {
       if (path === '/api/vote/submit' && req.method === 'POST') return json(200, await voteSubmit(ctx, req, await body(req)));
       if (path === '/api/fb-login' && req.method === 'POST') return json(200, await fbLogin(ctx, req));
       if (path === '/api/picks' && req.method === 'POST') return json(200, await savePicks(ctx, req, await body(req)));
+      if (path === '/api/push/send' && req.method === 'POST') return json(200, await pushSend(ctx, await body(req)));
       return json(404, { error: 'not found' });
     } catch (e) {
       if (e instanceof HttpError) return json(e.status, { error: e.message });
@@ -328,6 +329,79 @@ async function savePicks(ctx, req, b) {
 
 // ---------------- crypto + Firestore ----------------
 
+// ---------------- Club push notifications (the bell on the home page) ----------------
+// Members subscribe in the browser; home.js stores the subscription in pushSubs/{sha256(endpoint)}.
+// An admin writes pushMessages/{id} (status 'pending') in admin.html and then calls
+//   POST /api/push/send {id}            → sends to the first page of subscribers
+//   POST /api/push/send {id, page}      → next page (page = the `next` value it got back)
+// The free Workers plan allows 50 outgoing requests per call, so each call sends to PUSH_PAGE
+// subscribers and the admin page keeps calling until `done`. Only the page the message doc
+// itself points at (`cursor`) is accepted, so a stranger calling this cannot resend anything:
+// it can only advance a send an admin already started.
+// The push carries NO payload (no encryption needed): sw.js fetches the newest pushMessages doc
+// (public read) and shows it. VAPID private key = secret VAPID_PRIVATE_JWK; public key is in home.js.
+const PUSH_PAGE = 40;
+const VAPID_SUBJECT = 'mailto:info@gadibitton.co.il';
+
+async function pushSend(ctx, b) {
+  const id = String(b.id || '');
+  if (!/^[A-Za-z0-9_-]{6,60}$/.test(id)) throw new HttpError(400, 'bad id');
+  const msg = await ctx.fsGet('pushMessages/' + id);
+  if (!msg) throw new HttpError(404, 'ההודעה לא נמצאה');
+  if (msg.status === 'sent') return { done: true, sent: msg.sent || 0, failed: msg.failed || 0 };
+  if (Date.now() - new Date(msg.createdAt).getTime() > 30 * 60e3) throw new HttpError(410, 'ההודעה ישנה מדי לשליחה');
+  const page = String(b.page || '');
+  if (page !== String(msg.cursor || '')) throw new HttpError(409, 'שליחה כפולה נחסמה');
+
+  const list = await ctx.fsList('pushSubs', PUSH_PAGE, page);
+  const jwtCache = {};
+  let sent = 0, failed = 0;
+  const gone = [];
+  await Promise.all(list.docs.map(async d => {
+    const sub = docData(d);
+    try {
+      const st = await webPush(ctx, sub.endpoint, jwtCache);
+      if (st >= 200 && st < 300) sent++;
+      else { failed++; if (st === 404 || st === 410) gone.push(d.name); }
+    } catch (e) { failed++; }
+  }));
+  if (gone.length) await ctx.fsDeleteMany(gone);
+  const total = { sent: (msg.sent || 0) + sent, failed: (msg.failed || 0) + failed };
+  const done = !list.next;
+  await ctx.fsUpdate('pushMessages/' + id, done
+    ? { ...total, cursor: '', status: 'sent', sentAt: new Date().toISOString() }
+    : { ...total, cursor: list.next, status: 'sending' });
+  return { done, next: list.next || '', ...total };
+}
+
+async function vapidKey(ctx) {
+  if (!ctx._vapid) {
+    const jwk = JSON.parse(ctx.env.VAPID_PRIVATE_JWK || '{}');
+    const priv = await crypto.subtle.importKey('jwk', { ...jwk, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    const pub = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify']);
+    ctx._vapid = { priv, pubB64: b64url(await crypto.subtle.exportKey('raw', pub)) };
+  }
+  return ctx._vapid;
+}
+
+// One empty push (TTL 1 day). Returns the push service's HTTP status.
+async function webPush(ctx, endpoint, jwtCache) {
+  const u = new URL(endpoint);
+  if (u.protocol !== 'https:') return 400;
+  const { priv, pubB64 } = await vapidKey(ctx);
+  if (!jwtCache[u.origin]) {
+    const head = b64urlText(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+    const claims = b64urlText(JSON.stringify({ aud: u.origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: VAPID_SUBJECT }));
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, priv, new TextEncoder().encode(head + '.' + claims));
+    jwtCache[u.origin] = head + '.' + claims + '.' + b64url(sig);
+  }
+  const r = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `vapid t=${jwtCache[u.origin]}, k=${pubB64}`, TTL: '86400', Urgency: 'normal', 'Content-Length': '0' }
+  });
+  return r.status;
+}
+
 function b64url(bytes) {
   let s = ''; for (const x of new Uint8Array(bytes)) s += String.fromCharCode(x);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -420,6 +494,33 @@ class Ctx {
       body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFs(v)])) })
     });
     if (!r.ok) throw new Error(`fsSet ${path}: ${r.status} ${await r.text()}`);
+  }
+  // Update only the given fields (fsSet replaces the whole document)
+  async fsUpdate(path, data) {
+    const mask = Object.keys(data).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+    const r = await fetch(`${FS_BASE}/${path}?${mask}`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFs(v)])) })
+    });
+    if (!r.ok) throw new Error(`fsUpdate ${path}: ${r.status} ${await r.text()}`);
+  }
+  // One page of a collection → {docs (raw REST docs), next (page token or '')}
+  async fsList(coll, pageSize, pageToken) {
+    const q = `pageSize=${pageSize}` + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+    const r = await fetch(`${FS_BASE}/${coll}?${q}`, { headers: { Authorization: 'Bearer ' + await this.botToken() } });
+    if (!r.ok) throw new Error(`fsList ${coll}: ${r.status} ${await r.text()}`);
+    const j = await r.json();
+    return { docs: j.documents || [], next: j.nextPageToken || '' };
+  }
+  // Delete several docs (full resource names) in one request
+  async fsDeleteMany(names) {
+    const r = await fetch(`${FS_BASE.replace(/\/documents$/, '/documents:commit')}`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes: names.map(n => ({ delete: n })) })
+    });
+    if (!r.ok) console.error('fsDeleteMany', r.status, await r.text());
   }
   // Stage 1 is open unless the admin closed it in contest-admin.html (contestConfig/main.stage1Open).
   async stage1Open() {

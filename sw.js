@@ -1,4 +1,4 @@
-const CACHE_NAME = 'club-v177';
+const CACHE_NAME = 'club-v178';
 const NEVER_CACHE = ['app.js', 'index.html', 'admin.html', 'home.js'];
 const ASSETS = ['./style.css', './user.html', './register.html', './guest.html', './admin-auth.js', './admin-promos.js', './admin-requests.js', './LOGO.jpg', './jsQR.js', './qrcode.min.js', './manifest.json'];
 
@@ -31,4 +31,31 @@ self.addEventListener('fetch', e => {
             })
             .catch(() => caches.match(e.request))
     );
+});
+
+// ---------------- Push notifications (the bell on the home page) ----------------
+// The push itself is empty (see contest-api pushSend): show the newest pushMessages doc.
+const PUSH_FEED = 'https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/pushMessages?orderBy=createdAt%20desc&pageSize=1';
+self.addEventListener('push', e => {
+    e.waitUntil((async () => {
+        let title = 'מחול ישראלי', body = 'יש עדכון חדש באפליקציה', url = './', tag = 'club';
+        try {
+            const j = await (await fetch(PUSH_FEED, { cache: 'no-store' })).json();
+            const f = (j.documents && j.documents[0] && j.documents[0].fields) || {};
+            const s = k => (f[k] && f[k].stringValue) || '';
+            if (s('title')) { title = s('title'); body = s('body'); url = s('url') || './'; tag = s('id') || tag; }
+        } catch (err) { /* offline: generic text */ }
+        await self.registration.showNotification(title, { body, icon: 'icon-192.png', badge: 'icon-192.png', dir: 'rtl', lang: 'he', tag, data: { url } });
+    })());
+});
+self.addEventListener('notificationclick', e => {
+    e.notification.close();
+    let url = (e.notification.data && e.notification.data.url) || './';
+    try { url = new URL(url, self.registration.scope).href; } catch (err) { url = self.registration.scope; }
+    e.waitUntil((async () => {
+        const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const same = url.startsWith(self.registration.scope);
+        for (const w of wins) if (same && 'navigate' in w) { await w.focus(); return w.navigate(url); }
+        return self.clients.openWindow(url);
+    })());
 });

@@ -151,6 +151,9 @@
         .club-chip { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--gold); color: var(--gold-soft); border-radius: 999px; padding: 6px 14px; font-size: .9rem; font-weight: 700; background: rgba(0,0,0,.45); text-decoration: none; }
         .hero-bell { width: 38px; height: 38px; border: none; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
         .hero-bell svg { width: 24px; height: 24px; }
+        .hero-bell.on { background: var(--gold); color: var(--ink); }
+        .sheet [hidden] { display: none !important; }
+        .hero-bell.on svg { fill: currentColor; }
         .club-chip svg { width: 16px; height: 16px; }
         .hero-greet { margin-top: 26px; }
         .greet-small { font-size: 1rem; opacity: .9; }
@@ -497,6 +500,18 @@
         </div>
     </div>
 
+    <!-- Notifications (the bell) -->
+    <div class="sheet-bg" id="notif">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="notif-title">
+            <h3 id="notif-title">התראות</h3>
+            <p id="notif-text">קבלו הודעה על הרקדות מיוחדות, שינויים ומבצעים — ישר לטלפון.</p>
+            <button class="btn" id="notif-on">🔔 הפעלת התראות</button>
+            <button class="btn btn-light" id="notif-off" hidden>השתקת ההתראות</button>
+            <div class="status" id="notif-status"></div>
+            <button class="btn btn-link" id="notif-close">סגירה</button>
+        </div>
+    </div>
+
     <div class="sheet-bg" id="contact">
         <div class="sheet" role="dialog" aria-modal="true">
             <h3>צור קשר</h3>
@@ -525,6 +540,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
-    <script src="home.js?v=27"></script>
+    <script src="home.js?v=29"></script>
 </body>
 </html>
