@@ -109,6 +109,7 @@
     $('onb-next').addEventListener('click', () => { if (onbStep < ONB.length - 1) { onbStep++; renderOnb(); } else closeOnb(); });
     $('onb-skip').addEventListener('click', closeOnb);
     $('btn-help').addEventListener('click', openOnb);
+    $('btn-bell').addEventListener('click', () => { show('promos'); loadPromos(); });
     // "בקרוב" cards open an event page inside the app
     document.querySelectorAll('[data-screen]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.dataset.screen); }));
     document.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', openCard));
@@ -264,6 +265,12 @@
         openDay = openDay === dow ? null : dow;
         renderDays();
     });
+    // A tap anywhere outside the days and their details closes the open day
+    document.addEventListener('click', e => {
+        if (openDay === null || e.target.closest('#btn-dances, #day-detail')) return;
+        openDay = null;
+        renderDays();
+    });
     renderDays();
 
     // ---------- home: greeting + punch-card widget for an identified member ----------
@@ -282,7 +289,9 @@
             const m = doc.data();
             const first = String(m.name || '').trim().split(/\s+/)[0];
             if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
-            $('club-chip').classList.add('on');
+            // Identified member: the chip says so and opens the card (instead of "join the club")
+            $('club-chip-text').textContent = 'חבר/ת מועדון';
+            $('club-chip').setAttribute('href', 'user.html?id=' + encodeURIComponent(id));
             const vip = Number(m.vipSlots) || 0, bal = Number(m.balance) || 0;
             if (vip > 0) { $('cw-main').textContent = '⭐ כניסה חופשית'; return; }
             $('cw-main').textContent = bal <= 0 ? 'אין כניסות בכרטיסייה' : bal === 1 ? 'נשארה כניסה אחת' : 'נשארו ' + bal + ' כניסות';

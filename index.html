@@ -131,6 +131,7 @@
         #screen-welcome .btn-link { background: none; color: var(--gold); }
         /* home */
         .home { padding: 0 0 150px; max-width: 480px; }
+        .home, .ev, .home button, .home a { touch-action: manipulation; } /* no double-tap zoom: a 2nd tap closes a day */
         .home svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
         .h-bar { position: fixed; top: 0; left: 50%; transform: translate(-50%, -100%); width: 100%; max-width: 480px; z-index: 8; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); transition: transform .25s ease; box-shadow: 0 2px 0 var(--red); }
         .h-bar.show { transform: translate(-50%, 0); }
@@ -146,8 +147,10 @@
         .brand { user-select: none; -webkit-touch-callout: none; }
         .brand-name { font-size: 1.55rem; font-weight: 800; line-height: 1.1; }
         .brand-sub { color: var(--gold); font-size: 1.05rem; font-weight: 600; }
-        .club-chip { display: none; align-items: center; gap: 6px; border: 1.5px solid var(--gold); color: var(--gold-soft); border-radius: 999px; padding: 5px 12px; font-size: .85rem; font-weight: 700; background: rgba(0,0,0,.35); }
-        .club-chip.on { display: inline-flex; }
+        .hero-actions { display: flex; align-items: center; gap: 10px; }
+        .club-chip { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--gold); color: var(--gold-soft); border-radius: 999px; padding: 6px 14px; font-size: .9rem; font-weight: 700; background: rgba(0,0,0,.45); text-decoration: none; }
+        .hero-bell { width: 38px; height: 38px; border: none; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+        .hero-bell svg { width: 24px; height: 24px; }
         .club-chip svg { width: 16px; height: 16px; }
         .hero-greet { margin-top: 26px; }
         .greet-small { font-size: 1rem; opacity: .9; }
@@ -275,9 +278,14 @@
                     <div class="brand-name">גדי ביטון</div>
                     <div class="brand-sub">מחול ישראלי</div>
                 </div>
-                <span class="club-chip" id="club-chip">
-                    <svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/></svg>חברת מועדון
-                </span>
+                <div class="hero-actions">
+                    <a class="club-chip" id="club-chip" href="register.html">
+                        <svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/></svg><span id="club-chip-text">הצטרפות למועדון</span>
+                    </a>
+                    <button class="hero-bell" id="btn-bell" aria-label="מבצעים ועדכונים">
+                        <svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>
+                    </button>
+                </div>
             </div>
             <div class="hero-greet">
                 <div class="greet-small" id="greet-small">ברוכים הבאים</div>
@@ -517,6 +525,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
-    <script src="home.js?v=26"></script>
+    <script src="home.js?v=27"></script>
 </body>
 </html>
