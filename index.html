@@ -294,6 +294,9 @@
         .ev-c-contest { background: linear-gradient(135deg, #c8202f, #7a0f19); }
         .ev-c-hanuka { background: linear-gradient(135deg, #1d3d8f, #0d1b45); }
         .ev-c-guests { background: linear-gradient(135deg, #2a2522, #0d0d0d); }
+        .ev-c-artists { background: linear-gradient(135deg, #c9a24a, #6b4f12); }
+        .ev-card { cursor: pointer; font: inherit; text-align: right; }
+        .d-badge.special { background: #1d3d8f; }
         .h-social { display: flex; justify-content: center; gap: 18px; margin-bottom: 6px; }
         .h-social a { color: var(--ink); }
         .h-link { background: none; border: none; color: var(--muted); font: inherit; padding: 0; cursor: pointer; }
@@ -431,20 +434,7 @@
 
         <section class="h-sec">
             <div class="h-sec-head"><h2>אירועים קרובים</h2></div>
-            <div class="strip">
-                <a class="ev-card" href="vote.html">
-                    <span class="ev-card-img ev-c-contest"><span>🏆</span></span>
-                    <span class="soon-tag">פתוח להצבעה</span><b>מצעד הריקודים</b><small>בחרו את הריקודים האהובים עליכם</small>
-                </a>
-                <div class="ev-card">
-                    <span class="ev-card-img ev-c-hanuka"><span>🕎</span></span>
-                    <span class="soon-tag gold">דצמבר</span><b>הרקדת חנוכה</b><small>פרטים בקרוב</small>
-                </div>
-                <div class="ev-card">
-                    <span class="ev-card-img ev-c-guests"><span>🎤</span></span>
-                    <span class="soon-tag gold">בקרוב</span><b>מרקידים אורחים</b><small>פרטים בקרוב</small>
-                </div>
-            </div>
+            <div class="strip" id="ev-strip"></div>
         </section>
 
         <section class="h-sec">
@@ -661,6 +651,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
-    <script src="home.js?v=34"></script>
+    <script src="home.js?v=35"></script>
 </body>
 </html>

@@ -236,6 +236,16 @@
         list: '<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>',
         team: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4.5 4.5 0 0 1 7.5-3.3"/></svg>'
     };
+    // Special evenings / events (upcoming-events strip, badges on the dance days, yearly calendar).
+    // dow = the regular dance night it replaces (tapping the card opens that day).
+    const SPECIALS = [
+        { date: '2026-12-03', dow: 4, title: 'הרקדת חנוכה', place: 'אוניברסיטת ת״א', kind: 'hanuka', ico: '🕎' },
+        { date: '2026-12-06', dow: 0, title: 'הרקדת חנוכה', place: 'רעננה', kind: 'hanuka', ico: '🕎' },
+        { date: '2026-12-08', dow: 2, title: 'הרקדת אומנים — חנוכה', place: 'כפר המכביה', kind: 'artists', ico: '🎤' },
+        { date: '2026-12-31', title: 'מצעד הריקודים', place: 'בחרו את הריקודים האהובים עליכם', kind: 'contest', ico: '🏆', url: 'vote.html' }
+    ];
+    const isoDay = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const specialOn = (d, dow) => SPECIALS.find(x => x.date === isoDay(d) && x.dow === dow);
     // Each session's next date (tonight's counts until it ends)
     function upcoming() {
         const now = new Date();
@@ -272,7 +282,7 @@
         const list = upcoming();
         $('btn-dances').innerHTML = list.map(s =>
             '<button class="day' + (s.inDays === 0 ? ' today' : '') + (openDay === s.dow ? ' open' : '') + '" data-dow="' + s.dow + '" aria-expanded="' + (openDay === s.dow) + '">' +
-            (s.inDays === 0 ? '<span class="d-badge">הערב</span>' : s.inDays === 1 ? '<span class="d-badge">מחר</span>' : '') +
+            (specialOn(s.date, s.dow) ? '<span class="d-badge special">' + specialOn(s.date, s.dow).ico + (s.inDays === 0 ? ' הערב' : ' חנוכה') + '</span>' : s.inDays === 0 ? '<span class="d-badge">הערב</span>' : s.inDays === 1 ? '<span class="d-badge">מחר</span>' : '') +
             '<div class="d-name">' + s.day + '</div><div class="d-num">' + s.date.getDate() + '</div>' +
             '<div class="d-time">' + s.time + '</div><div class="d-place">' + esc(s.short) + '</div><span class="d-chev">⌄</span></button>').join('');
         const box = $('day-detail');
@@ -280,7 +290,7 @@
         if (!s) { box.hidden = true; box.innerHTML = ''; return; }
         box.hidden = false;
         box.innerHTML =
-            '<div class="dd-head"><h3>הרקדת ' + s.day + '</h3><button class="dd-close" aria-label="סגירה">×</button></div>' +
+            '<div class="dd-head"><h3>' + (specialOn(s.date, s.dow) ? esc(specialOn(s.date, s.dow).title) + ' · ' + s.day : 'הרקדת ' + s.day) + '</h3><button class="dd-close" aria-label="סגירה">×</button></div>' +
             '<div class="dd-row">' + ICO.clock + '<span>' + s.date.getDate() + '.' + (s.date.getMonth() + 1) + ' · החל מ-' + s.time + ' · כל שבוע</span></div>' +
             '<div class="dd-row">' + ICO.pin + '<span>' + esc(s.place) + '</span></div>' +
             (s.parking ? '<div class="dd-row">' + ICO.car + '<span>' + esc(s.parking) + '</span></div>' : '') +
@@ -311,11 +321,34 @@
     // A tap anywhere outside the days and their details closes the open day
     document.addEventListener('click', e => {
         // (a tap on a day re-renders the days first, so its target is already detached: skip those)
-        if (openDay === null || !e.target.isConnected || e.target.closest('#btn-dances, #day-detail')) return;
+        if (openDay === null || !e.target.isConnected || e.target.closest('#btn-dances, #day-detail, #ev-strip')) return;
         openDay = null;
         renderDays();
     });
     renderDays();
+
+    // ---------- upcoming-events strip ----------
+    const WDN = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+    function renderStrip() {
+        const today = isoDay(new Date());
+        const list = SPECIALS.filter(x => x.date >= today).sort((a, b) => a.date < b.date ? -1 : 1);
+        $('ev-strip').closest('.h-sec').hidden = !list.length;
+        $('ev-strip').innerHTML = list.map((x, i) => {
+            const d = new Date(x.date + 'T12:00:00');
+            const when = (x.date === today ? 'הערב · ' : '') + WDN[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1);
+            const inner = '<span class="ev-card-img ev-c-' + x.kind + '"><span>' + x.ico + '</span></span>' +
+                '<span class="soon-tag' + (x.kind === 'contest' ? '' : ' gold') + '">' + when + '</span><b>' + esc(x.title) + '</b><small>' + esc(x.place) + '</small>';
+            return x.url ? '<a class="ev-card" href="' + esc(x.url) + '">' + inner + '</a>'
+                : '<button class="ev-card" data-sp="' + i + '">' + inner + '</button>';
+        }).join('');
+        $('ev-strip').onclick = e => {
+            const b = e.target.closest('[data-sp]'); if (!b) return;
+            const x = list[Number(b.dataset.sp)];
+            const s = upcoming().find(y => y.dow === x.dow);
+            if (s && isoDay(s.date) === x.date) { openDay = x.dow; renderDays(); $('btn-dances').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        };
+    }
+    renderStrip();
 
     // ---------- beginners class page (same details as dance.gadibitton.co.il/beginners.html) ----------
     const BEGINNERS = [
@@ -471,6 +504,7 @@
             });
             if (atzmautShift(d, h)) mo.items.push({ k: 'hol', day: new Date(d), title: 'יום העצמאות', warn: false });
             CAL_EVENTS.forEach(ev => { if (ev.from === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: ev.title, note: ev.note + ' · עד ' + Number(ev.to.slice(8)) + '.' + Number(ev.to.slice(5, 7)), screen: ev.screen }); });
+            SPECIALS.forEach(x => { if (x.date === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: x.ico + ' ' + x.title, note: x.url ? '' : x.place }); });
         }
         const sNames = SESSIONS.map(s => s.day + ' ' + s.short).join(' · ');
         $('cal-list').innerHTML = '<div class="cal-box" style="margin-top:12px"><div class="cal-ev"><span class="cd"><i class="k-dance"></i>כל שבוע</span><span><b>הרקדות קבועות</b><small>' + esc(sNames) + '</small></span></div></div>' + months.map(mo => {
