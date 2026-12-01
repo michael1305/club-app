@@ -131,7 +131,7 @@
     });
     // The app now opens straight on the home screen (no welcome/"כניסה" step):
     // a staff device still goes to the back office, and first-timers get the short walkthrough.
-    if (isAdminDevice() && !location.hash) { location.replace('admin.html'); return; }
+    if (isAdminDevice() && !location.hash) { location.replace('office.html'); return; }
     if ($('screen-menu').classList.contains('active') && !onbSeen()) setTimeout(openOnb, 600);
 
     // "מועדון" tile and the gold tab: members open their card, everyone else joins
@@ -148,7 +148,7 @@
     // Staff entry: long-press (1.2s) either logo to open the back office login (admin.html).
     document.querySelectorAll('#screen-welcome .logo, #brand-logo').forEach(img => {
         let timer = null;
-        const start = () => { clearTimeout(timer); timer = setTimeout(() => { location.href = 'admin.html'; }, 1200); };
+        const start = () => { clearTimeout(timer); timer = setTimeout(() => { location.href = 'office.html'; }, 1200); };
         const cancel = () => { clearTimeout(timer); timer = null; };
         img.addEventListener('pointerdown', start);
         ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => img.addEventListener(ev, cancel));
@@ -554,6 +554,42 @@
             }
         });
     }
+    // App content edited in the back office (office.html → appConfig/home): contest banner + events.
+    const KIND_LOOK = { dance: ['hanuka', '🕎'], artists: ['artists', '🎤'], contest: ['contest', '🏆'], event: ['guests', '⭐'] };
+    function applyAppConfig(c) {
+        if (!c) return;
+        const bn = c.banner;
+        if (bn && typeof bn === 'object') {
+            const el = $('btn-contest');
+            el.hidden = bn.show === false;
+            if (str(bn.title)) el.querySelector('.cb-text b').textContent = str(bn.title);
+            el.querySelector('.cb-text small').textContent = str(bn.sub);
+            if (/^(https:\/\/|[a-z0-9-]+\.html)/i.test(str(bn.url))) el.setAttribute('href', str(bn.url));
+        }
+        if (Array.isArray(c.specials)) {
+            const list = c.specials.filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(str(x.date)) && str(x.title)).map(x => {
+                const look = KIND_LOOK[x.kind] || KIND_LOOK.event;
+                const wd = new Date(str(x.date) + 'T12:00:00').getDay();
+                const onDanceNight = (x.kind === 'dance' || x.kind === 'artists') && SESSIONS.some(s => s.dow === wd);
+                const url = /^(https:\/\/|[a-z0-9-]+\.html)/i.test(str(x.url)) ? str(x.url) : '';
+                return { date: str(x.date), title: str(x.title), place: str(x.place), kind: look[0], ico: look[1], dow: onDanceNight ? wd : undefined, url: url || undefined };
+            });
+            SPECIALS.splice(0, SPECIALS.length, ...list);
+            renderStrip(); renderDays();
+        }
+    }
+    (async () => {
+        try {
+            const r = await fetch('https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/appConfig/home', { cache: 'no-store' });
+            if (r.ok) {
+                const j = await r.json();
+                const v = f => f == null ? undefined : 'stringValue' in f ? f.stringValue : 'booleanValue' in f ? f.booleanValue
+                    : 'mapValue' in f ? Object.fromEntries(Object.entries(f.mapValue.fields || {}).map(([k, x]) => [k, v(x)]))
+                    : 'arrayValue' in f ? (f.arrayValue.values || []).map(v) : undefined;
+                applyAppConfig(Object.fromEntries(Object.entries(j.fields || {}).map(([k, x]) => [k, v(x)])));
+            }
+        } catch (e) { /* keep the built-in content */ }
+    })();
     (async () => {
         try {
             const [h, b] = await Promise.all([sitePage('harkadot').catch(() => null), sitePage('beginners').catch(() => null)]);

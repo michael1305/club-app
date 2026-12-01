@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#141414">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
+    <title>משרד אחורי · מחול ישראלי</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
+    <style>
+        :root { --ink: #141414; --cream: #f5f1ea; --red: #c8202f; --gold: #c9a24a; --gold-soft: #e8d9b0; --line: #ebe4d8; --muted: #7a746b; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; background: var(--cream); color: var(--ink); font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; }
+        button, input, select, textarea { font: inherit; }
+        .shell { display: flex; height: 100vh; }
+        .side { width: 240px; flex: none; background: var(--ink); color: #fff; display: flex; flex-direction: column; padding: 18px 12px; gap: 4px; overflow-y: auto; }
+        .side-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; }
+        .side-brand img { width: 46px; height: 46px; border-radius: 50%; box-shadow: 0 0 0 2px var(--gold); }
+        .side-brand b { display: block; font-size: 1.05rem; }
+        .side-brand span { color: var(--gold); font-size: .85rem; }
+        .nav { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: none; color: #d8d2c8; padding: 11px 12px; border-radius: 12px; cursor: pointer; text-align: right; font-weight: 600; text-decoration: none; }
+        .nav:hover { background: rgba(255,255,255,.06); }
+        .nav.on { background: rgba(201,162,74,.16); color: #fff; box-shadow: inset -3px 0 0 var(--gold); }
+        .nav i { font-style: normal; width: 22px; text-align: center; }
+        .side-sep { height: 1px; background: rgba(255,255,255,.1); margin: 10px 4px; }
+        .side-foot { margin-top: auto; padding: 10px 8px 0; color: #8d877d; font-size: .82rem; }
+        .side-foot button { background: none; border: 1px solid rgba(255,255,255,.2); color: #d8d2c8; border-radius: 999px; padding: 6px 14px; cursor: pointer; margin-top: 8px; }
+        .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .topbar { display: none; align-items: center; justify-content: space-between; background: var(--ink); color: #fff; padding: 10px 14px; }
+        .topbar button { background: none; border: none; color: #fff; font-size: 1.5rem; cursor: pointer; }
+        .page { flex: 1; overflow-y: auto; padding: 24px; }
+        .page.frame { padding: 0; overflow: hidden; }
+        .page iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+        h1 { margin: 0 0 4px; font-size: 1.7rem; }
+        .sub { color: var(--muted); margin: 0 0 20px; }
+        .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+        .tile { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+        .tile .n { font-size: 2.1rem; font-weight: 800; }
+        .tile .l { color: var(--muted); }
+        .card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-bottom: 16px; }
+        .card h2 { margin: 0 0 4px; font-size: 1.25rem; }
+        .card p.hint { margin: 0 0 14px; color: var(--muted); font-size: .9rem; }
+        .row { display: grid; grid-template-columns: 140px 1fr 1fr 220px auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+        .row:last-child { border-bottom: none; }
+        .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+        .field span { font-weight: 600; font-size: .9rem; }
+        input[type=text], input[type=date], input[type=url], select { width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #fbf9f5; }
+        input:focus, select:focus { outline: none; border-color: var(--ink); background: #fff; }
+        .btn { background: var(--ink); color: #fff; border: none; border-radius: 12px; padding: 10px 18px; font-weight: 700; cursor: pointer; }
+        .btn.red { background: var(--red); }
+        .btn.light { background: #f1ece3; color: var(--ink); }
+        .btn.del { background: none; color: var(--red); padding: 6px 10px; }
+        .btn:disabled { opacity: .5; }
+        .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+        .saved { color: #1fa855; font-weight: 700; }
+        .switch { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 10px; }
+        .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+        .quick a, .quick button { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; color: var(--ink); text-decoration: none; font-weight: 600; cursor: pointer; }
+        @media (max-width: 860px) {
+            .side { position: fixed; inset: 0 0 0 auto; z-index: 20; transform: translateX(100%); transition: transform .2s; box-shadow: -10px 0 30px rgba(0,0,0,.3); }
+            .side.open { transform: none; }
+            .topbar { display: flex; }
+            .page { padding: 16px 12px; }
+            .row { grid-template-columns: 1fr 1fr; }
+        }
+        /* restyle the shared login (admin-auth.js) */
+        #admin-login-form { border-radius: 22px !important; font-family: "Assistant", Arial, sans-serif; }
+        #admin-login-form h2 { color: var(--ink) !important; font-size: 1.5rem; }
+        #admin-login-form input { border-radius: 12px !important; border-color: var(--line) !important; }
+        #admin-login-btn { background: var(--red) !important; border-radius: 12px !important; font-weight: 700; }
+    </style>
+</head>
+<body>
+<div class="shell" id="shell" hidden>
+    <aside class="side" id="side">
+        <div class="side-brand"><img src="LOGO.jpg" alt=""><div><b>משרד אחורי</b><span>מחול ישראלי</span></div></div>
+        <button class="nav on" data-page="home"><i>🏠</i>ראשי</button>
+        <button class="nav" data-page="content"><i>📱</i>תוכן האפליקציה</button>
+        <div class="side-sep"></div>
+        <button class="nav" data-page="club"><i>👥</i>מועדון</button>
+        <button class="nav" data-page="site"><i>🗓️</i>אתר ההרקדות</button>
+        <button class="nav" data-page="contest"><i>🏆</i>מצעד הריקודים</button>
+        <div class="side-sep"></div>
+        <a class="nav" href="index.html?member=1" target="_blank" rel="noopener"><i>👁</i>תצוגת חבר</a>
+        <div class="side-foot"><div id="who"></div><button id="btn-out">התנתקות</button></div>
+    </aside>
+    <div class="main">
+        <div class="topbar"><b id="top-title">משרד אחורי</b><button id="btn-menu" aria-label="תפריט">☰</button></div>
+
+        <section class="page" id="page-home">
+            <h1>שלום 👋</h1>
+            <p class="sub">כל הניהול במקום אחד</p>
+            <div class="tiles">
+                <div class="tile"><div class="n" id="st-members">—</div><div class="l">חברי מועדון</div></div>
+                <div class="tile"><div class="n" id="st-new">—</div><div class="l">נרשמו ב-7 הימים האחרונים</div></div>
+                <div class="tile"><div class="n" id="st-push">—</div><div class="l">מכשירים עם התראות</div></div>
+                <div class="tile"><div class="n" id="st-events">—</div><div class="l">אירועים קרובים באפליקציה</div></div>
+            </div>
+            <div class="quick">
+                <button data-go="content">📱 עריכת האירועים הקרובים</button>
+                <button data-go="club">👥 חברים, מבצעים והתראות</button>
+                <button data-go="site">🗓️ שעות ולוח זמנים של ההרקדות</button>
+                <button data-go="contest">🏆 ניהול המצעד</button>
+            </div>
+        </section>
+
+        <section class="page" id="page-content" hidden>
+            <h1>תוכן האפליקציה</h1>
+            <p class="sub">מה שמופיע במסך הבית של האפליקציה. שמירה מעדכנת את האפליקציה מיד.</p>
+
+            <div class="card">
+                <h2>באנר המצעד</h2>
+                <p class="hint">הבאנר האדום בראש מסך הבית</p>
+                <label class="switch"><input type="checkbox" id="bn-show"> להציג את הבאנר</label>
+                <div class="field"><span>כותרת</span><input type="text" id="bn-title" maxlength="60"></div>
+                <div class="field"><span>שורה שנייה</span><input type="text" id="bn-sub" maxlength="80"></div>
+                <div class="field"><span>קישור</span><input type="text" id="bn-url" maxlength="300" dir="ltr" placeholder="vote.html"></div>
+            </div>
+
+            <div class="card">
+                <h2>אירועים קרובים</h2>
+                <p class="hint">הפס הנגלל במסך הבית, וגם בלוח השנתי. הרקדה מיוחדת בערב הרקדה רגיל (ראשון/שלישי/חמישי) מקבלת גם תגית על היום. אירוע שעבר נעלם לבד.</p>
+                <div id="sp-list"></div>
+                <div class="actions"><button class="btn light" id="sp-add">➕ אירוע חדש</button></div>
+            </div>
+
+            <div class="actions"><button class="btn red" id="ct-save">💾 שמירה</button><span id="ct-msg"></span></div>
+        </section>
+
+        <section class="page frame" id="page-club" hidden></section>
+        <section class="page frame" id="page-site" hidden></section>
+        <section class="page frame" id="page-contest" hidden></section>
+    </div>
+</div>
+
+<script src="admin-auth.js?v=2"></script>
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    // The existing back-office screens open inside the shell (same login: they all use the
+    // "admin" Firebase app session from admin-auth.js).
+    const FRAMES = { club: 'admin.html?full=1', site: 'site-admin.html?office=1', contest: 'contest-admin.html' };
+    const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', club: 'מועדון', site: 'אתר ההרקדות', contest: 'מצעד הריקודים' };
+    let db = null;
+
+    function go(page) {
+        if (!TITLES[page]) page = 'home';
+        document.querySelectorAll('.nav[data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === page));
+        document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== 'page-' + page; });
+        $('top-title').textContent = TITLES[page];
+        const holder = $('page-' + page);
+        if (FRAMES[page] && !holder.querySelector('iframe')) holder.innerHTML = '<iframe src="' + FRAMES[page] + '" title="' + TITLES[page] + '"></iframe>';
+        $('side').classList.remove('open');
+        try { history.replaceState(null, '', '#' + page); } catch (e) {}
+    }
+    document.querySelectorAll('.nav[data-page]').forEach(b => b.addEventListener('click', () => go(b.dataset.page)));
+    document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+    $('btn-menu').addEventListener('click', () => $('side').classList.toggle('open'));
+    $('btn-out').addEventListener('click', () => adminSignOut());
+
+    // ---------- app content: appConfig/home ----------
+    // Read by home.js (public read). Shape: { banner:{show,title,sub,url}, specials:[{date,title,place,kind,url}], updatedAt, updatedBy }
+    const KINDS = [['dance', '🕎 הרקדה מיוחדת (חנוכה וכד׳)'], ['artists', '🎤 הרקדת אומנים / אורחים'], ['contest', '🏆 מצעד / תחרות'], ['event', '⭐ אירוע אחר']];
+    let specials = [];
+    function rowHtml(s, i) {
+        return '<div class="row" data-i="' + i + '">' +
+            '<input type="date" data-k="date" value="' + esc(s.date) + '">' +
+            '<input type="text" data-k="title" maxlength="60" placeholder="שם האירוע" value="' + esc(s.title) + '">' +
+            '<input type="text" data-k="place" maxlength="80" placeholder="מקום / שורה שנייה" value="' + esc(s.place) + '">' +
+            '<select data-k="kind">' + KINDS.map(k => '<option value="' + k[0] + '"' + (s.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join('') + '</select>' +
+            '<button class="btn del" data-del="' + i + '" title="מחיקה">🗑</button>' +
+            '<input type="text" data-k="url" maxlength="300" dir="ltr" placeholder="קישור (לא חובה), למשל vote.html" value="' + esc(s.url) + '" style="grid-column:1/-1">' +
+            '</div>';
+    }
+    function renderSpecials() {
+        specials.sort((a, b) => (a.date || '9') < (b.date || '9') ? -1 : 1);
+        $('sp-list').innerHTML = specials.length ? specials.map(rowHtml).join('') : '<p class="hint">אין אירועים. לחצו "אירוע חדש".</p>';
+    }
+    $('sp-list').addEventListener('input', e => {
+        const r = e.target.closest('.row'); const k = e.target.dataset.k;
+        if (r && k) specials[Number(r.dataset.i)][k] = e.target.value;
+    });
+    $('sp-list').addEventListener('click', e => {
+        const b = e.target.closest('[data-del]'); if (!b) return;
+        if (!confirm('למחוק את האירוע?')) return;
+        specials.splice(Number(b.dataset.del), 1); renderSpecials();
+    });
+    $('sp-add').addEventListener('click', () => { specials.push({ date: '', title: '', place: '', kind: 'dance', url: '' }); renderSpecials(); });
+
+    function fillContent(c) {
+        const bn = c.banner || {};
+        $('bn-show').checked = bn.show !== false;
+        $('bn-title').value = bn.title || 'מצעד הריקודים פתוח להצבעה';
+        $('bn-sub').value = bn.sub || 'בחרו את הריקודים האהובים עליכם';
+        $('bn-url').value = bn.url || 'vote.html';
+        specials = Array.isArray(c.specials) ? c.specials.map(s => ({ date: s.date || '', title: s.title || '', place: s.place || '', kind: s.kind || 'dance', url: s.url || '' })) : [];
+        renderSpecials();
+        $('st-events').textContent = specials.filter(s => s.date >= new Date().toISOString().slice(0, 10)).length;
+    }
+    const safeUrl = u => { u = String(u || '').trim(); return /^(https:\/\/|[a-z0-9-]+\.html)/i.test(u) ? u.slice(0, 300) : ''; };
+    $('ct-save').addEventListener('click', async () => {
+        const bad = specials.find(s => !/^\d{4}-\d{2}-\d{2}$/.test(s.date) || !s.title.trim());
+        if (bad) { $('ct-msg').textContent = 'לכל אירוע צריך תאריך ושם'; $('ct-msg').className = ''; return; }
+        const data = {
+            banner: { show: $('bn-show').checked, title: $('bn-title').value.trim().slice(0, 60), sub: $('bn-sub').value.trim().slice(0, 80), url: safeUrl($('bn-url').value) },
+            specials: specials.map(s => ({ date: s.date, title: s.title.trim().slice(0, 60), place: s.place.trim().slice(0, 80), kind: s.kind, url: safeUrl(s.url) })),
+            updatedAt: new Date().toISOString(),
+            updatedBy: (firebase.app('admin').auth().currentUser || {}).email || ''
+        };
+        $('ct-save').disabled = true; $('ct-msg').textContent = '';
+        try {
+            await db.collection('appConfig').doc('home').set(data);
+            $('ct-msg').textContent = 'נשמר ✓ האפליקציה מעודכנת'; $('ct-msg').className = 'saved';
+            fillContent(data);
+        } catch (e) {
+            $('ct-msg').textContent = 'השמירה נכשלה: ' + (e.code || e.message); $('ct-msg').className = '';
+        } finally { $('ct-save').disabled = false; }
+    });
+
+    // ---------- start after login ----------
+    requireAdmin(async d => {
+        db = d;
+        $('shell').hidden = false;
+        const u = firebase.app('admin').auth().currentUser;
+        $('who').textContent = (u && u.email || '').replace('@club-admin.local', '');
+        go(location.hash.replace('#', '') || 'home');
+        // appConfig/home (falls back to the built-in content of home.js when missing)
+        try {
+            const snap = await db.collection('appConfig').doc('home').get();
+            fillContent(snap.exists ? snap.data() : DEFAULT_CONTENT);
+        } catch (e) { fillContent(DEFAULT_CONTENT); }
+        // stats
+        try {
+            const ms = await db.collection('members').get();
+            $('st-members').textContent = ms.size;
+            const weekAgo = Date.now() - 7 * 864e5;
+            $('st-new').textContent = ms.docs.filter(x => { const c = x.data().createdAt; return c && new Date(c).getTime() >= weekAgo; }).length;
+        } catch (e) {}
+        try { $('st-push').textContent = (await db.collection('pushSubs').count().get()).data().count; } catch (e) {}
+    });
+    // Same events home.js has built in (used until the first save here)
+    const DEFAULT_CONTENT = {
+        banner: { show: true, title: 'מצעד הריקודים פתוח להצבעה', sub: 'בחרו את הריקודים האהובים עליכם', url: 'vote.html' },
+        specials: [
+            { date: '2026-12-06', title: 'הרקדת חנוכה', place: 'רעננה', kind: 'dance', url: '' },
+            { date: '2026-12-08', title: 'הרקדת אומנים — חנוכה', place: 'כפר המכביה', kind: 'artists', url: '' },
+            { date: '2026-12-10', title: 'הרקדת חנוכה', place: 'אוניברסיטת ת״א', kind: 'dance', url: '' },
+            { date: '2026-12-31', title: 'מצעד הריקודים', place: 'בחרו את הריקודים האהובים עליכם', kind: 'contest', url: 'vote.html' }
+        ]
+    };
+})();
+</script>
+</body>
+</html>

@@ -100,7 +100,10 @@
 // and its own allowlist in firestore.rules siteEditor(). A phone number is mapped to
 // <phone>@site-editor.local; the same address is used when creating the user in Firebase.
 const SITE_FB = { apiKey: "AIzaSyCOBQNSRju9Fgxy3_DZAWapzuyv0DoUUCo", projectId: "club-app-8f954", appId: "1:181296970595:web:6cd7578d10d563f3c73156" };
-const siteApp = (() => { try { return firebase.app('site'); } catch (e) { return firebase.initializeApp(SITE_FB, 'site'); } })();
+// Inside the unified back office (office.html, ?office=1) the club admin session ("admin" app) is used,
+// so there is no second login; firestore.rules lets club admins edit these pages too (decided 2026-12-02).
+const IN_OFFICE = /[?&]office=1(&|$)/.test(location.search);
+const siteApp = (() => { const n = IN_OFFICE ? 'admin' : 'site'; try { return firebase.app(n); } catch (e) { return firebase.initializeApp(SITE_FB, n); } })();
 // Must match firestore.rules siteEditor().
 const SITE_EDITORS = ['0528114026@site-editor.local', '0547448240@site-editor.local', '0524444500@site-editor.local'];
 function editorEmail(input) {
@@ -135,7 +138,7 @@ function requireEditor(onReady) {
   });
   let started = false;
   siteApp.auth().onAuthStateChanged(user => {
-    const ok = user && !user.isAnonymous && /@site-editor\.local$/.test(user.email || '');
+    const ok = user && !user.isAnonymous && (IN_OFFICE || /@site-editor\.local$/.test(user.email || ''));
     if (user && !ok) { siteApp.auth().signOut(); err.textContent = 'למשתמש הזה אין הרשאה לעריכת העמודים'; }
     box.hidden = !!ok;
     document.body.classList.toggle('locked', !ok);

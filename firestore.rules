@@ -330,7 +330,8 @@ service cloud.firestore {
 
     match /sitePages/{pageId} {
       allow read: if true;
-      allow write: if siteEditor()
+      // Club admins too since 2026-12-02 (unified back office office.html: "everyone sees everything" for now)
+      allow write: if (siteEditor() || isAdmin())
         && pageId in ['beginners', 'harkadot']
         && request.resource.data.keys().hasOnly(['data', 'updatedAt', 'updatedBy'])
         && request.resource.data.data is string && request.resource.data.data.size() < 300000
@@ -341,13 +342,25 @@ service cloud.firestore {
     // Pictures uploaded from site-admin.html, referenced from page content as "img:<id>".
     match /siteImages/{imgId} {
       allow read: if true;
-      allow create, update: if siteEditor()
+      allow create, update: if (siteEditor() || isAdmin())
         && imgId.size() < 80
         && request.resource.data.keys().hasOnly(['src', 'updatedAt'])
         && request.resource.data.src is string && request.resource.data.src.size() < 900000
         && request.resource.data.src.matches('^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/]+=*$')
         && isDateishBounded(request.resource.data.updatedAt, 40);
-      allow delete: if siteEditor();
+      allow delete: if siteEditor() || isAdmin();
+    }
+
+    // ---------------- app content (office.html → home.js) ----------------
+    // appConfig/home: contest banner + upcoming events strip. Public read (the home page loads it
+    // anonymously over REST); only club admins write, with the exact shape office.html saves.
+    match /appConfig/{docId} {
+      allow read: if true;
+      allow write: if isAdmin() && docId == 'home'
+        && request.resource.data.keys().hasOnly(['banner', 'specials', 'updatedAt', 'updatedBy'])
+        && request.resource.data.banner is map
+        && request.resource.data.specials is list && request.resource.data.specials.size() <= 40
+        && isDateishBounded(request.resource.data.updatedAt, 40);
     }
 
     // ---------------- annual dance contest (מצעד הריקודים) ----------------
