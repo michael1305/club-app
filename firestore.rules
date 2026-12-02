@@ -351,6 +351,32 @@ service cloud.firestore {
       allow delete: if siteEditor() || isAdmin();
     }
 
+    // ---------------- "הריקודים שלי" — Gadi's dance catalog (office.html) ----------------
+    // Public read: the app (home.js) and dance.gadibitton.co.il/dances.html list it anonymously.
+    // Club admins edit. Imported once from dance.gadibitton.co.il/data/dances.json.
+    function danceText(d, k, max) {
+      return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= max);
+    }
+    match /dances/{danceId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && safeId(danceId)
+        && request.resource.data.keys().hasOnly(['id','nameHe','nameEn','choreographer','choreographerEn','form','year','performer','performerEn','lyricist','lyricistEn','composer','composerEn','photo','photoData','videoYoutube','clipYoutube','lyrics','updatedAt'])
+        && request.resource.data.id == danceId
+        && request.resource.data.nameHe is string && request.resource.data.nameHe.size() > 0 && request.resource.data.nameHe.size() <= 120
+        && danceText(request.resource.data, 'nameEn', 120) && danceText(request.resource.data, 'choreographer', 120) && danceText(request.resource.data, 'choreographerEn', 120)
+        && danceText(request.resource.data, 'form', 40) && danceText(request.resource.data, 'year', 10)
+        && danceText(request.resource.data, 'performer', 160) && danceText(request.resource.data, 'performerEn', 160)
+        && danceText(request.resource.data, 'lyricist', 160) && danceText(request.resource.data, 'lyricistEn', 160)
+        && danceText(request.resource.data, 'composer', 160) && danceText(request.resource.data, 'composerEn', 160)
+        && danceText(request.resource.data, 'photo', 120) && danceText(request.resource.data, 'lyrics', 20000)
+        && danceText(request.resource.data, 'videoYoutube', 20) && danceText(request.resource.data, 'clipYoutube', 20)
+        && danceText(request.resource.data, 'updatedAt', 40)
+        && (!('photoData' in request.resource.data) || request.resource.data.photoData == null
+            || (request.resource.data.photoData is string && request.resource.data.photoData.size() < 400000
+                && request.resource.data.photoData.matches('^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/]+=*$')));
+      allow delete: if isAdmin();
+    }
+
     // ---------------- app content (office.html → home.js) ----------------
     // appConfig/home: contest banner + upcoming events strip. Public read (the home page loads it
     // anonymously over REST); only club admins write, with the exact shape office.html saves.

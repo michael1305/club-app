@@ -412,11 +412,29 @@
     // ---------- "הריקודים שלי": catalog from dance.gadibitton.co.il/data/dances.json ----------
     const DANCE_SITE = 'https://dance.gadibitton.co.il/';
     let _dances = null, dnForm = '', dnOpen = null;
+    async function fetchDancesFirestore() {
+        const base = 'https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/dances?pageSize=300';
+        const out = [];
+        let token = '';
+        for (let i = 0; i < 10; i++) {
+            const j = await (await fetch(base + (token ? '&pageToken=' + encodeURIComponent(token) : ''), { cache: 'no-store' })).json();
+            (j.documents || []).forEach(doc => {
+                const o = {};
+                Object.entries(doc.fields || {}).forEach(([k, v]) => { if (v && 'stringValue' in v) o[k] = v.stringValue; });
+                out.push(o);
+            });
+            token = j.nextPageToken || '';
+            if (!token) break;
+        }
+        return out;
+    }
     async function loadDances() {
         if (_dances) { renderDances(); return; }
         try {
-            const r = await fetch(DANCE_SITE + 'data/dances.json', { cache: 'no-cache' });
-            const a = await r.json();
+            // The catalog is edited in the back office (office.html → Firestore dances/*);
+            // the site's JSON file is only the fallback until it was imported.
+            let a = await fetchDancesFirestore().catch(() => []);
+            if (!a.length) a = await (await fetch(DANCE_SITE + 'data/dances.json', { cache: 'no-cache' })).json();
             _dances = (Array.isArray(a) ? a : []).filter(d => d && d.nameHe)
                 .sort((x, y) => String(x.nameHe).localeCompare(String(y.nameHe), 'he'));
             $('dn-count').textContent = _dances.length + ' ריקודי עם שחיבר גדי ביטון';
@@ -434,7 +452,9 @@
         const meta = (label, v) => v ? '<div><span>' + label + '</span><b>' + esc(v) + '</b></div>' : '';
         $('dn-list').innerHTML = (list.length ? '<p class="days-hint" style="text-align:right;margin:0 4px 4px">' + list.length + ' ריקודים</p>' : '') + list.map(d => {
             const id = String(d.id || '');
-            const photo = /^images\/dances\/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/.test(String(d.photo || '')) ? DANCE_SITE + d.photo : '';
+            // a photo uploaded in the back office (data URL) wins over the site's image file
+            const photo = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/]+=*$/.test(String(d.photoData || '')) ? d.photoData
+                : /^images\/dances\/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/.test(String(d.photo || '')) ? DANCE_SITE + d.photo : '';
             const open = dnOpen === id;
             const v = ytId(d.videoYoutube), c = ytId(d.clipYoutube);
             const yt = (vid, label) => '<div class="dn-vid"><iframe src="https://www.youtube-nocookie.com/embed/' + vid + '" title="' + label + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe><small>' + label + '</small></div>';
