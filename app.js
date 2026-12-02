@@ -1286,8 +1286,11 @@ function startNfc() {
     if (nativeNfc) { _startNfcNative(nativeNfc); return; }
 
     if (!('NDEFReader' in window)) {
-        showToast(/iPhone|iPad|iPod/i.test(navigator.userAgent)
-            ? 'NFC באייפון עובד רק באפליקציה "מחול ישראלי" מה-App Store. אם היא פתוחה – יש לעדכן אותה.'
+        const inApp = !!(_cap() && typeof _cap().isNativePlatform === 'function' && _cap().isNativePlatform());
+        showToast(inApp
+            ? 'NFC: רכיב ה-NFC חסר בגרסה הזו של האפליקציה (קוד N2)'
+            : /iPhone|iPad|iPod/i.test(navigator.userAgent)
+            ? 'NFC באייפון עובד רק באפליקציה "מחול ישראלי" מה-App Store (קוד N1)'
             : 'NFC לא נתמך — נדרש Chrome באנדרואיד');
         return;
     }
@@ -1351,8 +1354,15 @@ function cancelAssignNfc() {
 // ---- Native NFC inside the iOS app (Capacitor plugin @capgo/capacitor-nfc) ----
 // Only active when the app runs natively AND the plugin was added to the iOS project;
 // in Chrome / the Android app / any browser this returns null and the Web NFC path is used.
+// The native bridge exists only in the app's top window; admin.html usually runs inside the
+// office.html iframe, so borrow the parent's (same origin).
+function _cap() {
+    if (window.Capacitor) return window.Capacitor;
+    try { return window.parent !== window ? window.parent.Capacitor || null : null; } catch (e) { return null; }
+}
+
 function _nativeNfc() {
-    const cap = window.Capacitor;
+    const cap = _cap();
     if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform() && cap.Plugins && cap.Plugins.CapacitorNfc) {
         return cap.Plugins.CapacitorNfc;
     }
@@ -1363,7 +1373,7 @@ function _nativeNfc() {
 // would pop the system NFC sheet, so the iPhone keeps relying on the card link).
 function _nativeNfcCheckin() {
     const nfc = _nativeNfc();
-    const cap = window.Capacitor;
+    const cap = _cap();
     return nfc && cap && typeof cap.getPlatform === 'function' && cap.getPlatform() === 'android' ? nfc : null;
 }
 
@@ -1401,7 +1411,7 @@ function _startNfcNative(nfc) {
     stopNfc();
     const ac = new AbortController();
     nfcAbortController = ac;
-    const cap = window.Capacitor;
+    const cap = _cap();
     const isIos = !!(cap && typeof cap.getPlatform === 'function' && cap.getPlatform() === 'ios');
     // iOS closes its NFC sheet after one card (or ~60s); reflect that in our button
     const endIos = () => { if (nfcAbortController === ac) stopNfc(); };
@@ -1458,7 +1468,7 @@ function _assignNfcNative(nfc, memberId, member, url, onDone, wipe) {
     const ac = new AbortController();
     _assignNfcAbort = ac;
     let listener = null, writing = false, ended = false, timedOut = false, timer = null, failures = 0;
-    const isAndroid = !!(window.Capacitor && typeof window.Capacitor.getPlatform === 'function' && window.Capacitor.getPlatform() === 'android');
+    const isAndroid = !!(_cap() && typeof _cap().getPlatform === 'function' && _cap().getPlatform() === 'android');
     const wasScanning = !!nfcAbortController;
     if (wasScanning) stopNfc();
     // holdMs: keep the reader on a moment after a successful write on Android, so the card still
