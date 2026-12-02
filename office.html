@@ -68,7 +68,7 @@
             .row { grid-template-columns: 1fr 1fr; }
         }
         .sp-img { display: flex; align-items: center; gap: 10px; }
-        .sp-img img { width: 120px; height: 68px; object-fit: cover; border-radius: 10px; }
+        .sp-img img { width: 128px; aspect-ratio: 16 / 9; height: auto; object-fit: cover; border-radius: 10px; }
         .sp-noimg { color: var(--muted); font-size: .88rem; }
         .dn-tools { display: flex; gap: 8px; margin-bottom: 8px; }
         .dn-tools input { flex: 1; }
@@ -248,7 +248,7 @@
             '<select data-k="kind">' + KINDS.map(k => '<option value="' + k[0] + '"' + (s.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join('') + '</select>' +
             '<button class="btn del" data-del="' + i + '" title="מחיקה">🗑</button>' +
             '<input type="text" data-k="url" maxlength="300" dir="ltr" placeholder="קישור (לא חובה), למשל vote.html" value="' + esc(s.url) + '" style="grid-column:1/-1">' +
-            '<div class="sp-img" style="grid-column:1/-1">' + (s.image ? '<img src="' + esc(s.image) + '" alt="">' : '<span class="sp-noimg">אין תמונה — יוצג אייקון</span>') +
+            '<div class="sp-img" style="grid-column:1/-1">' + (s.image ? '<img src="' + esc(s.image) + '" alt="">' : '<span class="sp-noimg">אין תמונה — יוצג אייקון (התמונה נחתכת ליחס 16:9)</span>') +
             '<button class="btn light" type="button" data-img="' + i + '">🖼️ ' + (s.image ? 'החלפת תמונה' : 'הוספת תמונה') + '</button>' +
             (s.image ? '<button class="btn del" type="button" data-noimg="' + i + '">הסרה</button>' : '') + '</div>' +
             '</div>';
@@ -268,10 +268,13 @@
         const file = spFile.files[0]; spFile.value = ''; if (!file || spImgFor < 0) return;
         const img = new Image();
         img.onload = () => {
-            const max = 720; let w = img.width, h = img.height;
-            if (w > max) { h = Math.round(h * max / w); w = max; }
-            const c = document.createElement('canvas'); c.width = w; c.height = h;
-            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            // centre-crop to 16:9 and scale to 720x405
+            const W = 720, H = 405, r = 16 / 9;
+            let sw = img.width, sh = img.height, sx = 0, sy = 0;
+            if (sw / sh > r) { sw = Math.round(sh * r); sx = Math.round((img.width - sw) / 2); }
+            else { sh = Math.round(sw / r); sy = Math.round((img.height - sh) / 2); }
+            const c = document.createElement('canvas'); c.width = W; c.height = H;
+            c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
             specials[spImgFor].image = c.toDataURL('image/jpeg', 0.72);
             URL.revokeObjectURL(img.src); renderSpecials();
             $('ct-msg').textContent = 'התמונה נוספה — לחצו "שמירה" כדי לעדכן את האפליקציה'; $('ct-msg').className = '';
