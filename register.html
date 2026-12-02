@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=14"></script>
+    <script src="i18n.js?v=15"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=21">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -188,6 +188,7 @@
         .reg-note { margin: 8px 0 0; color: var(--muted); font-size: .85rem; text-align: center; }
         .reg-consent { display: flex; gap: 10px; align-items: flex-start; background: #faf7f1; border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 4px 0 12px; font-size: .92rem; line-height: 1.5; cursor: pointer; }
         .reg-consent input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--red); }
+        .reg-consent a { color: var(--red); font-weight: 700; } .reg-req { color: var(--red); white-space: nowrap; } .reg-opt { color: var(--muted); white-space: nowrap; }
         .reg-privacy { margin: 12px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.55; }
         .reg-privacy a { color: var(--red); }
         .reg-perks { margin: 16px 12px 0; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
@@ -256,10 +257,17 @@
                     <p class="reg-note">התמונה משמשת רק לזיהוי בכניסה ולא תפורסם.</p>
                 </div>
 
+                <!-- Required: privacy policy (and, from the vote, the contest rules) -->
+                <label class="reg-consent" for="reg-terms">
+                    <input type="checkbox" id="reg-terms" aria-required="true" aria-describedby="err-terms" aria-labelledby="reg-terms-text">
+                    <span id="reg-terms-text">קראתי ואני מאשר/ת את <a href="privacy.html" target="_blank" rel="noopener">מדיניות הפרטיות</a><span id="reg-terms-vote" hidden> ואת <a href="contest-rules.html" target="_blank" rel="noopener">תקנון ההצבעה וההגרלה</a></span> <b class="reg-req">(חובה)</b></span>
+                </label>
+                <div class="reg-error" id="err-terms" role="alert" style="margin:-6px 0 10px">יש לסמן את האישור כדי להירשם</div>
+
                 <!-- Marketing consent (Communications Law s.30A): separate, NOT pre-checked, registration works without it -->
                 <label class="reg-consent" for="reg-marketing">
                     <input type="checkbox" id="reg-marketing" aria-labelledby="reg-marketing-text">
-                    <span id="reg-marketing-text">אני מאשר/ת לקבל ממחול ישראלי – גדי ביטון עדכונים, הודעות על הרקדות ואירועים ומבצעים ב-SMS, בוואטסאפ ובדוא"ל. אפשר לבטל בכל עת.</span>
+                    <span><span id="reg-marketing-text">אני מאשר/ת לקבל ממחול ישראלי – גדי ביטון עדכונים, הודעות על הרקדות ואירועים ומבצעים ב-SMS, בוואטסאפ ובדוא"ל. אפשר לבטל בכל עת.</span> <span class="reg-opt">(רשות)</span></span>
                 </label>
 
                 <button class="reg-submit" id="reg-btn">הרשמה</button>
@@ -316,6 +324,7 @@
             if (NEXT_VOTE) {
                 const sub = document.querySelector('.reg-hero p');
                 if (sub) sub.textContent = 'ההצבעה למצעד לחברי מועדון בלבד — נרשמים פעם אחת וחוזרים להצביע';
+                document.getElementById('reg-terms-vote').hidden = false;
             }
             // Stored with the member as proof of consent — keep identical to #reg-marketing-text (the Hebrew original,
             // also when the page is shown in English)
@@ -436,6 +445,10 @@
                 document.getElementById('reg-city').classList.toggle('error', !cityOk);
                 if (!cityOk) valid = false;
 
+                const termsOk = document.getElementById('reg-terms').checked;
+                document.getElementById('err-terms').classList.toggle('show', !termsOk);
+                if (!termsOk) valid = false;
+
                 document.getElementById('err-birthdate').classList.toggle('show', !birthDate);
                 document.getElementById('reg-birthdate').classList.toggle('error', !birthDate);
                 if (!birthDate) valid = false;
@@ -443,7 +456,7 @@
                 // A missing field may be far above the button: say so here and take them to it
                 document.getElementById('reg-btn-err').textContent = valid ? '' : 'חסרים פרטים — מסומן באדום למעלה';
                 if (!valid) {
-                    const bad = document.querySelector('.reg-field input.error');
+                    const bad = document.querySelector('.reg-field input.error') || (termsOk ? null : document.getElementById('reg-terms'));
                     if (bad) { bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => bad.focus({ preventScroll: true }), 400); }
                     return;
                 }
@@ -473,6 +486,8 @@
                     if (email) data.email = email;
                     if (_photoDataUrl) data.photo = _photoDataUrl;
                     // Marketing consent: yes/no + the exact Hebrew text shown + when (proof of consent)
+                    data.termsAt = data.createdAt;   // ticked the required privacy (+ contest rules) box
+                    if (NEXT_VOTE) data.termsVote = true;
                     data.marketingConsent = !!document.getElementById('reg-marketing').checked;
                     if (data.marketingConsent) {
                         data.consentText = MARKETING_TEXT;

@@ -79,7 +79,7 @@ service cloud.firestore {
 
     // ---------------- members ----------------
     function memberCreateOk(d, memberId) {
-      return d.keys().hasOnly(['id','name','phone','email','city','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt'])
+      return d.keys().hasOnly(['id','name','phone','email','city','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','termsAt','termsVote'])
         && d.id is string && d.id == memberId
         && d.name is string && d.name.size() > 0 && d.name.size() < 120
         && (!('phone' in d) || (d.phone is string && d.phone.size() < 40))
@@ -98,7 +98,9 @@ service cloud.firestore {
         // marketing consent (Communications Law s.30A): yes/no, the exact text shown, and when
         && (!('marketingConsent' in d) || d.marketingConsent is bool)
         && (!('consentText' in d) || (d.consentText is string && d.consentText.size() < 600))
-        && (!('consentAt' in d) || isDateishBounded(d.consentAt, 40));
+        && (!('consentAt' in d) || isDateishBounded(d.consentAt, 40))
+        && (!('termsAt' in d) || isDateishBounded(d.termsAt, 40))
+        && (!('termsVote' in d) || d.termsVote is bool);
     }
 
     function memberUpdateOk(newData, oldData, memberId) {
