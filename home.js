@@ -465,8 +465,8 @@
                     (d.nameEn ? '<div class="dn-en" dir="ltr">' + esc(d.nameEn) + '</div>' : '') +
                     '<div class="dn-meta">' + meta('כוריאוגרף', d.choreographer) + meta('צורת הריקוד', d.form) + meta('שנת חיבור', d.year) +
                         meta('מבצע השיר', d.performer) + meta('משורר', d.lyricist) + meta('לחן', d.composer) + '</div>' +
+                    (d.lyrics ? '<div class="dn-lyrics"><b>🎤 מילות השיר</b><pre class="' + (String(d.lyrics).length > 600 ? 'clip' : '') + '">' + esc(String(d.lyrics).replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim()) + '</pre>' + (String(d.lyrics).length > 600 ? '<button class="dn-more-lyrics" type="button">להמשך המילים ⌄</button>' : '') + '</div>' : '<div class="dn-lyrics none">אין עדיין מילים לשיר הזה במערכת</div>') +
                     (v || c ? '<div class="dn-vids">' + (v ? yt(v, 'הריקוד') : '') + (c ? yt(c, 'הקליפ') : '') + '</div>' : '') +
-                    (d.lyrics ? '<details class="dn-lyrics"><summary>מילות השיר</summary><pre>' + esc(String(d.lyrics).replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim()) + '</pre></details>' : '') +
                     '</div>' : '') +
                 '</div>';
         }).join('') + (list.length ? '' : '<div class="empty">לא נמצאו ריקודים</div>');
@@ -480,6 +480,8 @@
         renderDances();
     });
     $('dn-list').addEventListener('click', e => {
+        const more = e.target.closest('.dn-more-lyrics');
+        if (more) { more.previousElementSibling.classList.remove('clip'); more.remove(); return; }
         const b = e.target.closest('.dn-row'); if (!b) return;
         dnOpen = dnOpen === b.dataset.id ? null : b.dataset.id;
         renderDances();
