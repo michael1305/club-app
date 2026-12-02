@@ -1447,7 +1447,7 @@ function _uriRecord(url) {
 function _assignNfcNative(nfc, memberId, member, url, onDone, wipe) {
     const ac = new AbortController();
     _assignNfcAbort = ac;
-    let listener = null, writing = false, ended = false, timedOut = false, timer = null;
+    let listener = null, writing = false, ended = false, timedOut = false, timer = null, failures = 0;
     const isAndroid = !!(window.Capacitor && typeof window.Capacitor.getPlatform === 'function' && window.Capacitor.getPlatform() === 'android');
     const wasScanning = !!nfcAbortController;
     if (wasScanning) stopNfc();
@@ -1476,7 +1476,7 @@ function _assignNfcNative(nfc, memberId, member, url, onDone, wipe) {
         <div style="text-align:center">
             <p style="font-size:2.4rem;margin:0 0 8px">📱</p>
             <p style="font-weight:700;margin-bottom:6px">${isAndroid ? 'הצמד את הכרטיס לגב הטלפון והחזק' : 'הצמד את הכרטיס לחלק העליון של גב האייפון'}</p>
-            <p style="color:var(--text-light);font-size:0.9rem;margin-bottom:16px">ממתין לכרטיס (עד 30 שניות). ${wipe ? 'הכרטיס יימחק ולא יפעל יותר.' : 'כרטיס שכבר שויך יידרס.'}</p>
+            <p id="nfc-write-status" style="color:var(--text-light);font-size:0.9rem;margin-bottom:16px">ממתין לכרטיס (עד 30 שניות). ${wipe ? 'הכרטיס יימחק ולא יפעל יותר.' : 'כרטיס שכבר שויך יידרס.'}</p>
             <button class="btn btn-secondary btn-block" onclick="cancelAssignNfc()">ביטול</button>
         </div>`);
 
@@ -1500,9 +1500,21 @@ function _assignNfcNative(nfc, memberId, member, url, onDone, wipe) {
                     _nfcWritten(memberId, url, wipe);
                     if (onDone) onDone(url);
                 } catch (err) {
-                    await end();
-                    closeModal();
-                    alert('שגיאה בכתיבה לכרטיס: ' + ((err && err.message) || 'ודא שהכרטיס ניתן לכתיבה'));
+                    // Keep the reader on: closing it while the card still touches the phone lets
+                    // Android read the card itself and open the member's page. Let staff retry instead.
+                    failures++;
+                    const msg = (err && err.message) || 'ודא שהכרטיס ניתן לכתיבה';
+                    if (failures >= 3) {
+                        await end(isAndroid ? 4000 : 0);
+                        closeModal();
+                        alert('שגיאה בכתיבה לכרטיס: ' + msg);
+                        return;
+                    }
+                    const st = document.getElementById('nfc-write-status');
+                    if (st) st.innerHTML = `<span style="color:var(--danger);font-weight:700">הכתיבה לא הצליחה (${escHtml(msg)}).<br>הרחק את הכרטיס, ואז הצמד שוב והחזק בלי לזוז.</span>`;
+                    clearTimeout(timer);
+                    timer = setTimeout(() => { timedOut = true; ac.abort(); }, 30000);
+                    setTimeout(() => { writing = false; }, 800);
                 }
             }
         } catch (err) {
