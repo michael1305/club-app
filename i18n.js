@@ -3,14 +3,14 @@
 // scripts add later) is translated: exact match → patterns → known words. Text we can't translate
 // fully stays in Hebrew rather than half-translated. Dance-site data (places, schedule, instructors)
 // also goes through dance.gadibitton.co.il/js/landing-en.js when that page loaded it.
-// Language: saved choice (club_lang) → else the phone's language (Hebrew phones get Hebrew).
+// Language: Hebrew by default for everyone; English only after the user taps EN (saved in club_lang).
 (function () {
     const KEY = 'club_lang';
     let lang = null;
     try { lang = localStorage.getItem(KEY); } catch (e) { /* private mode */ }
     const qs = /[?&]lang=(he|en)\b/.exec(location.search);
     if (qs) lang = qs[1];
-    if (lang !== 'he' && lang !== 'en') lang = /^(he|iw)\b/i.test(navigator.language || 'he') ? 'he' : 'en';
+    if (lang !== 'he' && lang !== 'en') lang = 'he'; // the phone's language does not matter
     const EN = lang === 'en';
     document.documentElement.lang = EN ? 'en' : 'he';
     document.documentElement.dir = EN ? 'ltr' : 'rtl';
