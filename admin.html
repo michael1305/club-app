@@ -21,7 +21,13 @@
         // header, so this is a best-effort fallback that breaks out of an embedding frame
         // (relevant here since this admin app has one-click destructive actions like
         // deleting a member or resetting all data).
-        if (window.top !== window.self) { window.top.location = window.self.location; }
+        // Exception: our own back office (office.html, same origin) shows this page inside it.
+        // Reading top.location throws for any other site, so foreign frames are still broken out of.
+        if (window.top !== window.self) {
+            let ok = false;
+            try { ok = window.top.location.origin === window.location.origin && /\/office\.html$/.test(window.top.location.pathname); } catch (e) { ok = false; }
+            if (!ok) window.top.location = window.self.location;
+        }
     </script>
 </head>
 <body>
