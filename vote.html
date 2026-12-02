@@ -495,7 +495,7 @@ $('send-code').onclick = async () => {
   const b = $('send-code');
   b.disabled = true; b.textContent = 'שולח קוד…'; $('confirm-err').textContent = '';
   try {
-    const r = await call('/send-otp', { phone: S.phone, name: S.name, email: S.email || '', city: S.city, ios: IS_IOS });
+    const r = await call('/send-otp', { phone: S.phone, name: S.name, email: S.email || '', city: S.city, ios: IS_IOS, preview: TEST });
     $('code-phone').textContent = prettyPhone(S.phone); $('f-code').value = ''; $('code-err').textContent = '';
     $('test-code').hidden = !r.testCode;
     if (r.testCode) { $('test-code').textContent = '🧪 מספר בדיקה — לא נשלח SMS. הקוד: ' + r.testCode; $('f-code').value = r.testCode; }

@@ -189,7 +189,8 @@ async function voteSendOtp(ctx, req, b) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new HttpError(400, 'כתובת האימייל לא תקינה');
   if (city.length < 2) throw new HttpError(400, 'נא למלא יישוב מגורים');
   const tester = await isTester(ctx, phone);
-  if (!tester && !(await voteIsOpen(ctx))) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
+  // preview (vote.html?test=1): a real SMS before voting opens, so the owner can try the whole flow; sending the vote stays blocked
+  if (!tester && !b.preview && !(await voteIsOpen(ctx))) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
   if (!tester && !(await ctx.fsGet('phones/' + phone))) throw new HttpError(412, 'המספר הזה עדיין לא רשום במועדון. ההצבעה לחברי מועדון בלבד — ההצטרפות חינם ולוקחת דקה.');
   const voter = await ctx.fsGet('contestVoters/' + phone);
   if (!tester && voter && voter.votedAt) throw new HttpError(409, 'כבר הצבעת מהמספר הזה — תודה! נתראה במצעד');
@@ -273,7 +274,7 @@ async function voteSubmit(ctx, req, b) {
   const phone = await ctx.readToken(req, 'v');
   if (!phone) throw new HttpError(401, 'יש להתחבר מחדש');
   const tester = await isTester(ctx, phone);
-  if (!tester && !(await voteIsOpen(ctx))) throw new HttpError(403, 'ההצבעה נסגרה');
+  if (!tester && !(await voteIsOpen(ctx))) throw new HttpError(403, 'ההצבעה לא פתוחה כרגע — אפשר לשלוח רק בזמן ההצבעה');
   const voter = await ctx.fsGet('contestVoters/' + phone);
   if (!voter) throw new HttpError(401, 'יש להתחבר מחדש');
   if (!tester && voter.votedAt) throw new HttpError(409, 'כבר הצבעת מהמספר הזה — תודה!');
