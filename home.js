@@ -790,7 +790,17 @@
         if (!app || typeof app.addListener !== 'function') return;
         const handle = u => { const id = idFromText(u); if (id) acceptId(id); };
         try { app.addListener('appUrlOpen', e => handle(e && e.url)); } catch (e) { /* ignore */ }
-        try { if (app.getLaunchUrl) app.getLaunchUrl().then(r => r && handle(r.url)).catch(() => {}); } catch (e) { /* ignore */ }
+        // The launch link stays the same for the app's whole run, so handle it only once —
+        // otherwise every return to this page jumps back to the card that opened the app
+        // (even after that card was wiped or unlinked).
+        try {
+            if (app.getLaunchUrl) app.getLaunchUrl().then(r => {
+                const u = r && r.url;
+                if (!u) return;
+                try { if (sessionStorage.getItem('club_launch_url_done') === u) return; sessionStorage.setItem('club_launch_url_done', u); } catch (e) { /* ignore */ }
+                handle(u);
+            }).catch(() => {});
+        } catch (e) { /* ignore */ }
     })();
 
     // ---- Native NFC read inside the iOS app (Capacitor plugin @capgo/capacitor-nfc, present from build 1.1) ----
