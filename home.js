@@ -26,7 +26,7 @@
         if (SCREENS.indexOf(name) < 0) name = 'menu';
         document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
         window.scrollTo(0, 0);
-        if (ON_SHOW[name]) setTimeout(ON_SHOW[name], 0);
+        setTimeout(() => { if (ON_SHOW[name]) ON_SHOW[name](); }, 0); // checked later: ON_SHOW is filled further down
         if (!fromHistory) {
             try { history.pushState({ screen: name }, '', name === 'welcome' ? location.pathname + location.search : '#' + name); } catch (e) { /* ignore */ }
         }
@@ -142,7 +142,7 @@
     $('btn-contact').addEventListener('click', () => $('contact').classList.add('open'));
     $('btn-close-contact').addEventListener('click', () => $('contact').classList.remove('open'));
     $('contact').addEventListener('click', e => { if (e.target === $('contact')) $('contact').classList.remove('open'); });
-    $('btn-promos').addEventListener('click', () => { show('promos'); loadPromos(); });
+    $('btn-promos').addEventListener('click', () => show('promos')); // "בקרוב" for now (loadPromos kept for later)
     $('btn-card').addEventListener('click', openCard);
 
     // Staff entry: long-press (1.2s) either logo to open the back office login (admin.html).
@@ -430,23 +430,27 @@
         if (!_dances) return;
         const q = $('dn-q').value.trim().toLowerCase();
         const list = _dances.filter(d => (!dnForm || String(d.form || '').includes(dnForm)) &&
-            (!q || [d.nameHe, d.nameEn, d.performer, d.year].some(v => String(v || '').toLowerCase().includes(q))));
-        const shown = list.slice(0, 120);
-        $('dn-list').innerHTML = shown.map(d => {
+            (!q || [d.nameHe, d.nameEn, d.performer, d.performerEn, d.year, d.lyricist, d.composer].some(v => String(v || '').toLowerCase().includes(q))));
+        const meta = (label, v) => v ? '<div><span>' + label + '</span><b>' + esc(v) + '</b></div>' : '';
+        $('dn-list').innerHTML = (list.length ? '<p class="days-hint" style="text-align:right;margin:0 4px 4px">' + list.length + ' ריקודים</p>' : '') + list.map(d => {
             const id = String(d.id || '');
             const photo = /^images\/dances\/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/.test(String(d.photo || '')) ? DANCE_SITE + d.photo : '';
             const open = dnOpen === id;
             const v = ytId(d.videoYoutube), c = ytId(d.clipYoutube);
-            return '<div class="dn"><button class="dn-row" data-id="' + esc(id) + '" aria-expanded="' + open + '">' +
+            const yt = (vid, label) => '<div class="dn-vid"><iframe src="https://www.youtube-nocookie.com/embed/' + vid + '" title="' + label + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe><small>' + label + '</small></div>';
+            return '<div class="dn' + (open ? ' open' : '') + '"><button class="dn-row" data-id="' + esc(id) + '" aria-expanded="' + open + '">' +
                 (photo ? '<img src="' + esc(photo) + '" alt="" loading="lazy">' : '<span class="dn-ph">🎵</span>') +
-                '<span><b>' + esc(d.nameHe) + '</b><small>' + esc([d.form, d.year, d.performer].filter(Boolean).join(' · ')) + '</small></span></button>' +
+                '<span><b>' + esc(d.nameHe) + '</b><small>' + esc([d.form, d.year, d.performer].filter(Boolean).join(' · ')) + '</small></span><i class="dn-chev">⌄</i></button>' +
                 (open ? '<div class="dn-more">' +
-                    (v ? '<a href="https://www.youtube.com/watch?v=' + v + '" target="_blank" rel="noopener">▶ הריקוד</a>' : '') +
-                    (c ? '<a class="alt" href="https://www.youtube.com/watch?v=' + c + '" target="_blank" rel="noopener">▶ הקליפ</a>' : '') +
-                    '<p>' + esc([d.lyricist && 'מילים: ' + d.lyricist, d.composer && 'לחן: ' + d.composer].filter(Boolean).join(' · ')) + '</p></div>' : '') +
+                    (d.nameEn ? '<div class="dn-en" dir="ltr">' + esc(d.nameEn) + '</div>' : '') +
+                    '<div class="dn-meta">' + meta('כוריאוגרף', d.choreographer) + meta('צורת הריקוד', d.form) + meta('שנת חיבור', d.year) +
+                        meta('מבצע השיר', d.performer) + meta('משורר', d.lyricist) + meta('לחן', d.composer) + '</div>' +
+                    (v || c ? '<div class="dn-vids">' + (v ? yt(v, 'הריקוד') : '') + (c ? yt(c, 'הקליפ') : '') + '</div>' : '') +
+                    (d.lyrics ? '<details class="dn-lyrics"><summary>מילות השיר</summary><pre>' + esc(String(d.lyrics).replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim()) + '</pre></details>' : '') +
+                    '</div>' : '') +
                 '</div>';
-        }).join('') + (list.length > shown.length ? '<div class="empty">מוצגים ' + shown.length + ' מתוך ' + list.length + ' — חפשו כדי לצמצם</div>' : '') +
-            (list.length ? '' : '<div class="empty">לא נמצאו ריקודים</div>');
+        }).join('') + (list.length ? '' : '<div class="empty">לא נמצאו ריקודים</div>');
+        if (dnOpen) { const el = $('dn-list').querySelector('.dn.open'); if (el) el.scrollIntoView({ block: 'nearest' }); }
     }
     $('dn-q').addEventListener('input', renderDances);
     $('dn-forms').addEventListener('click', e => {
@@ -504,7 +508,7 @@
                 if (h && h.m === hm && h.d === hd) mo.items.push({ k: 'hol', day: new Date(d), title: name, warn: yt && danceDays.includes(d.getDay()) });
             });
             if (atzmautShift(d, h)) mo.items.push({ k: 'hol', day: new Date(d), title: 'יום העצמאות', warn: false });
-            CAL_EVENTS.forEach(ev => { if (ev.from === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: ev.title, note: ev.note + ' · עד ' + Number(ev.to.slice(8)) + '.' + Number(ev.to.slice(5, 7)), screen: ev.screen }); });
+            CAL_EVENTS.forEach(ev => { if (ev.from === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: ev.title, note: ev.note + ' · ' + Number(ev.from.slice(8)) + '-' + Number(ev.to.slice(8)) + '.' + Number(ev.to.slice(5, 7)) + '.' + ev.to.slice(0, 4), screen: ev.screen }); });
             SPECIALS.forEach(x => { if (x.date === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: x.ico + ' ' + x.title, note: x.url ? '' : x.place }); });
         }
         const sNames = SESSIONS.map(s => s.day + ' ' + s.short).join(' · ');

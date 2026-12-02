@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#141414">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://dance.gadibitton.co.il; connect-src 'self' https://www.youtube.com https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://dance.gadibitton.co.il; connect-src 'self' https://www.youtube.com https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="מחול ישראלי">
     <link rel="apple-touch-icon" href="icon-192.png">
@@ -132,7 +132,7 @@
         #screen-welcome .btn { background: var(--red); max-width: 360px; }
         #screen-welcome .btn-link { background: none; color: var(--gold); }
         /* home */
-        .home { padding: 0 0 150px; max-width: 480px; }
+        .home { padding: 0 0 92px; max-width: 480px; }
         .home, .ev, .home button, .home a { touch-action: manipulation; } /* no double-tap zoom: a 2nd tap closes a day */
         .home svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
         .h-bar { position: fixed; top: 0; left: 50%; transform: translate(-50%, -100%); width: 100%; max-width: 480px; z-index: 8; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); transition: transform .25s ease; box-shadow: 0 2px 0 var(--red); }
@@ -334,6 +334,24 @@
         .soon-logo.full { width: 76px; }
         .soon-logo.full img, .ev-logo.full img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
         .ev-logo.sq { width: 150px; height: 150px; border-radius: 24px; box-shadow: 0 0 0 2px rgba(201,162,74,.6); }
+        .soon-box { margin-top: 20px; background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 34px 20px; text-align: center; }
+        .soon-box span { font-size: 3rem; display: block; }
+        .soon-box b { display: block; font-size: 1.6rem; margin: 6px 0; }
+        .soon-box p { margin: 0; color: var(--muted); line-height: 1.6; }
+        .dn-chev { margin-inline-start: auto; font-style: normal; color: var(--muted); transition: transform .2s; }
+        .dn.open .dn-chev { transform: rotate(180deg); color: var(--red); }
+        .dn.open { border-color: var(--gold-soft); box-shadow: 0 6px 20px rgba(0,0,0,.06); }
+        .dn-more { display: block; padding: 0 12px 14px; }
+        .dn-en { color: var(--muted); font-weight: 600; text-align: left; margin-bottom: 6px; }
+        .dn-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; background: #faf7f1; border-radius: 14px; padding: 10px 12px; }
+        .dn-meta span { display: block; color: var(--muted); font-size: .78rem; }
+        .dn-meta b { font-size: .95rem; }
+        .dn-vids { display: grid; gap: 10px; margin-top: 12px; }
+        .dn-vid iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 14px; background: #000; display: block; }
+        .dn-vid small { display: block; color: var(--muted); margin-top: 4px; }
+        .dn-lyrics { margin-top: 12px; background: #faf7f1; border-radius: 14px; padding: 10px 12px; }
+        .dn-lyrics summary { cursor: pointer; font-weight: 700; }
+        .dn-lyrics pre { white-space: pre-wrap; font-family: inherit; line-height: 1.7; margin: 8px 0 0; }
         .wa-card { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
         .wa-card svg { color: #25a85a; flex: none; width: 28px; height: 28px; }
         .wa-card span { flex: 1; font-weight: 600; line-height: 1.35; }
@@ -441,12 +459,12 @@
             <div class="h-sec-head"><h2>בקרוב</h2></div>
             <a class="soon" href="#karmiel" data-screen="karmiel">
                 <span class="soon-logo full"><img src="logo-karmiel.jpg?v=2" alt="פסטיבל כרמיאל"></span>
-                <span class="soon-text"><span class="soon-tag gold">התכנית בדרך</span><b>פסטיבל כרמיאל 2027</b><small>6 עד 8 ביולי 2027</small></span>
+                <span class="soon-text"><span class="soon-tag gold">התכנית בדרך</span><b>פסטיבל כרמיאל 2027</b><small><bdi dir="ltr">6-8.7.2027</bdi></small></span>
                 <span class="soon-arrow">‹</span>
             </a>
             <a class="soon" href="#camp" data-screen="camp">
                 <span class="soon-logo"><img src="logo-camp.png" alt="קמפ בתנועה"></span>
-                <span class="soon-text"><span class="soon-tag">פסטיבל ריקודי העם</span><b>קמפ בתנועה</b><small>22 עד 25 בספטמבר 2027 · אילת</small></span>
+                <span class="soon-text"><span class="soon-tag">פסטיבל ריקודי העם</span><b>קמפ בתנועה</b><small><bdi dir="ltr">22-25.9.2027</bdi> · אילת</small></span>
                 <span class="soon-arrow">‹</span>
             </a>
         </section>
@@ -478,10 +496,15 @@
     </main>
 
     <!-- Screen 3: promotions -->
-    <main id="screen-promos" class="screen">
-        <div class="topbar"><button class="back" data-go="menu">→ חזרה</button></div>
-        <h2>🎁 מבצעים</h2>
-        <div id="promos-list"><div class="empty">טוען...</div></div>
+    <main id="screen-promos" class="screen ev">
+        <header class="ev-head ev-head-sm">
+            <button class="ev-back" data-go="menu" aria-label="חזרה">→</button>
+            <h1>מבצעים</h1>
+            <div class="ev-date">הטבות לחברי המועדון</div>
+        </header>
+        <div class="ev-body">
+            <div class="soon-box"><span>🎁</span><b>בקרוב</b><p>מבצעים והטבות לחברי המועדון יופיעו כאן בקרוב.<br>הפעילו התראות בפעמון כדי לשמוע ראשונים.</p></div>
+        </div>
     </main>
 
     <!-- "הריקודים שלי": Gadi's dance catalog (dance.gadibitton.co.il/data/dances.json) -->
@@ -522,12 +545,12 @@
             <div class="ev-logo full sq"><img src="logo-karmiel.jpg?v=2" alt="פסטיבל כרמיאל"></div>
             <span class="soon-tag gold">התכנית בדרך</span>
             <h1>פסטיבל כרמיאל 2027</h1>
-            <div class="ev-date">6 עד 8 ביולי 2027 · שלישי עד חמישי</div>
+            <div class="ev-date"><bdi dir="ltr">6-8.7.2027</bdi> · שלישי עד חמישי</div>
         </header>
         <div class="ev-body">
             <p class="ev-about">שלושה ימים של מופעי ענק, מחול, זמר, מוזיקה, הרקדות, מתחמי אוכל וחגיגת קיץ לכל המשפחה.</p>
             <div class="ev-info">
-                <div><span>תאריכים</span><b>6.7 עד 8.7.2027</b></div>
+                <div><span>תאריכים</span><b><bdi dir="ltr">6-8.7.2027</bdi></b></div>
                 <div><span>מקום</span><b>כרמיאל</b></div>
                 <div><span>תכנית</span><b>תפורסם בקרוב באתר הפסטיבל</b></div>
             </div>
@@ -550,12 +573,12 @@
             <div class="ev-logo"><img src="logo-camp.png" alt="קמפ בתנועה"></div>
             <span class="soon-tag">פסטיבל ריקודי העם</span>
             <h1>קמפ בתנועה 2027</h1>
-            <div class="ev-date">22 עד 25 בספטמבר 2027 · קלאב הוטל אילת</div>
+            <div class="ev-date"><bdi dir="ltr">22-25.9.2027</bdi> · קלאב הוטל אילת</div>
         </header>
         <div class="ev-body">
             <p class="ev-about">פסטיבל המוקדש לתרבות הישראלית ולריקודי העם, בשיתוף קלאב הוטל אילת. מרקידים, מדריכים וכוריאוגרפים מהמובילים בישראל, ולמעלה מ-2,500 רוקדים מהארץ ומהעולם.</p>
             <div class="ev-info">
-                <div><span>תאריכים</span><b>22.9 עד 25.9.2027</b></div>
+                <div><span>תאריכים</span><b><bdi dir="ltr">22-25.9.2027</bdi></b></div>
                 <div><span>מקום</span><b>קלאב הוטל, אילת</b></div>
                 <div><span>מסלולים</span><b>מתקדמים · משתלבים · מתחילים פלוס · נוסטלגיה · נשים ועוד</b></div>
             </div>
@@ -651,6 +674,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
-    <script src="home.js?v=37"></script>
+    <script src="home.js?v=39"></script>
 </body>
 </html>
