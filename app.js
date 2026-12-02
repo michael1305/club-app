@@ -1248,12 +1248,12 @@ function _newNfcCardUrl(memberId) {
 function _nfcHandleCard(result) {
     if (result && result.blocked) {
         showCheckinResult(result.blocked, false);
-        setTimeout(startNfc, 300);
+        if (_nfcAvailable()) setTimeout(startNfc, 300);
     } else if (result) {
         doCheckin(result);
     } else {
         showCheckinResult('כרטיס NFC לא מזוהה. יש לשייך אותו למשתתף תחילה.', false);
-        setTimeout(startNfc, 300);
+        if (_nfcAvailable()) setTimeout(startNfc, 300);
     }
 }
 
@@ -1280,11 +1280,15 @@ function _setNfcUi(active) {
 function startNfc() {
     const statusEl = document.getElementById('nfc-status');
 
-    const nativeCheckin = _nativeNfcCheckin();
-    if (nativeCheckin) { _startNfcNative(nativeCheckin); return; }
+    // Native app: Android scans continuously; iPhone reads one card per tap of the button
+    // (iOS shows its own NFC sheet for each scan, so it is never started automatically).
+    const nativeNfc = _nativeNfc();
+    if (nativeNfc) { _startNfcNative(nativeNfc); return; }
 
     if (!('NDEFReader' in window)) {
-        showToast('NFC לא נתמך — נדרש Chrome באנדרואיד');
+        showToast(/iPhone|iPad|iPod/i.test(navigator.userAgent)
+            ? 'NFC באייפון עובד רק באפליקציה "מחול ישראלי" מה-App Store. אם היא פתוחה – יש לעדכן אותה.'
+            : 'NFC לא נתמך — נדרש Chrome באנדרואיד');
         return;
     }
 
@@ -1397,6 +1401,11 @@ function _startNfcNative(nfc) {
     stopNfc();
     const ac = new AbortController();
     nfcAbortController = ac;
+    const cap = window.Capacitor;
+    const isIos = !!(cap && typeof cap.getPlatform === 'function' && cap.getPlatform() === 'ios');
+    // iOS closes its NFC sheet after one card (or ~60s); reflect that in our button
+    const endIos = () => { if (nfcAbortController === ac) stopNfc(); };
+    if (isIos) setTimeout(endIos, 60000);
     let listener = null;
     const teardown = () => _nfcQueue(async () => {
         try { if (listener) await listener.remove(); } catch (e) { /* ignore */ }
@@ -1423,9 +1432,10 @@ function _startNfcNative(nfc) {
             for (const r of (tag.ndefMessage || [])) {
                 try { texts.push(_nfcRecordText(r)); } catch (e) { /* ignore */ }
             }
+            if (isIos) endIos();
             _nfcHandleCard(_nfcCardCheck(texts, serial));
         });
-        await nfc.startScanning({ invalidateAfterFirstRead: false });
+        await nfc.startScanning(isIos ? { invalidateAfterFirstRead: true, alertMessage: 'קרבו את כרטיס המועדון לחלק העליון של האייפון' } : { invalidateAfterFirstRead: false });
     }).then(() => {
         if (!ac.signal.aborted) _setNfcUi(true);
     }).catch(err => {
