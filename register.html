@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=13"></script>
+    <script src="i18n.js?v=14"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=21">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -263,6 +263,7 @@
                 </label>
 
                 <button class="reg-submit" id="reg-btn">הרשמה</button>
+                <div id="reg-btn-err" role="alert" style="color:#c0392b;font-weight:700;text-align:center;margin-top:8px"></div>
                 <p class="reg-privacy">מסירת הפרטים היא מרצונך ואינה חובה לפי חוק. הפרטים ישמשו לניהול הכרטיסייה, לזיהוי בכניסה ולקשר בנושא פעילות המועדון, ולא יועברו לאחרים. פרטים נוספים ב<a href="privacy.html">מדיניות הפרטיות</a>.</p>
             </div>
         </div>
@@ -439,7 +440,13 @@
                 document.getElementById('reg-birthdate').classList.toggle('error', !birthDate);
                 if (!birthDate) valid = false;
 
-                if (!valid) return;
+                // A missing field may be far above the button: say so here and take them to it
+                document.getElementById('reg-btn-err').textContent = valid ? '' : 'חסרים פרטים — מסומן באדום למעלה';
+                if (!valid) {
+                    const bad = document.querySelector('.reg-field input.error');
+                    if (bad) { bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => bad.focus({ preventScroll: true }), 400); }
+                    return;
+                }
 
                 const btn = document.getElementById('reg-btn');
                 btn.disabled = true;

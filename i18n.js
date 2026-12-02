@@ -29,6 +29,7 @@
     const DAYS = { 'ראשון': 'Sunday', 'שני': 'Monday', 'שלישי': 'Tuesday', 'רביעי': 'Wednesday', 'חמישי': 'Thursday', 'שישי': 'Friday', 'שבת': 'Saturday' };
     const EXACT = {
         // brand / common
+        'חסרים פרטים — מסומן באדום למעלה': 'Some details are missing — marked in red above',
         'יישוב מגורים': 'City of residence', 'נא להזין יישוב מגורים': 'Please enter your city', 'עוד פרט אחד': 'One more detail', 'תל אביב': 'Tel Aviv',
         'כבר חברים במועדון?': 'Already a club member?', 'להצבעה ←': 'To the vote ←', 'ההצבעה למצעד לחברי מועדון בלבד — נרשמים פעם אחת וחוזרים להצביע': 'Voting is for club members only — register once and come back to vote',
         'מועדון מחול ישראלי': 'Israeli Dance Club', 'גדי ביטון · מחול ישראלי': 'Gadi Bitton · Israeli Dance', 'גדי ביטון': 'Gadi Bitton', 'מחול ישראלי': 'Israeli Dance', 'גדי ביטון ·': 'Gadi Bitton ·',
