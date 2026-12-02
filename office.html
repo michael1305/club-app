@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#141414">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://dance.gadibitton.co.il; connect-src 'self' https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://dance.gadibitton.co.il; connect-src 'self' https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
     <title>משרד אחורי · מחול ישראלי</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -167,6 +167,7 @@
             <div class="dn-tools">
                 <input type="text" id="dn-q" placeholder="חיפוש לפי שם, זמר או שנה">
                 <button class="btn" id="dn-new">➕ ריקוד חדש</button>
+                <button class="btn light" id="dn-export">📥 יצוא לאקסל</button>
             </div>
             <p class="hint" id="dn-count"></p>
             <div id="dn-list"></div>
@@ -358,6 +359,44 @@
     $('dn-q').addEventListener('input', renderDancesAdmin);
     $('dn-list').addEventListener('click', e => { const b = e.target.closest('.dn-item'); if (b) openDanceEdit(b.dataset.id); });
     $('dn-new').addEventListener('click', () => openDanceEdit(null));
+    // Excel export of the list as shown (all dances, or the search results). SheetJS loads on first use.
+    function loadXlsx() {
+        if (window.XLSX) return Promise.resolve();
+        return new Promise((res, rej) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+            s.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
+            s.crossOrigin = 'anonymous';
+            s.onload = res; s.onerror = () => rej(new Error('טעינת רכיב האקסל נכשלה'));
+            document.head.appendChild(s);
+        });
+    }
+    $('dn-export').addEventListener('click', async () => {
+        const q = $('dn-q').value.trim().toLowerCase();
+        const list = dances.filter(d => !q || [d.nameHe, d.nameEn, d.performer, d.year].some(v => String(v || '').toLowerCase().includes(q)))
+            .sort((a, b) => String(a.nameHe).localeCompare(String(b.nameHe), 'he'));
+        if (!list.length) { alert('אין ריקודים ליצוא'); return; }
+        const btn = $('dn-export'); btn.disabled = true; btn.textContent = '⏳ מכין קובץ...';
+        try {
+            await loadXlsx();
+            const yt = id => id ? 'https://www.youtube.com/watch?v=' + id : '';
+            const rows = list.map(d => ({
+                'מספר': d.id, 'שם הריקוד': d.nameHe || '', 'שם באנגלית': d.nameEn || '', 'צורת הריקוד': d.form || '', 'שנת חיבור': d.year || '',
+                'כוריאוגרף': d.choreographer || '', 'מבצע השיר': d.performer || '', 'משורר': d.lyricist || '', 'לחן': d.composer || '',
+                'סרטון הריקוד': yt(d.videoYoutube), 'קליפ': yt(d.clipYoutube), 'יש מילים': d.lyrics ? 'כן' : 'לא',
+                'מילות השיר': String(d.lyrics || '').replace(/\r/g, '').slice(0, 32000)
+            }));
+            const ws = XLSX.utils.json_to_sheet(rows);
+            ws['!cols'] = [8, 26, 26, 14, 10, 18, 24, 22, 22, 44, 44, 9, 60].map(w => ({ wch: w }));
+            ws['!autofilter'] = { ref: ws['!ref'] };
+            const wb = XLSX.utils.book_new();
+            wb.Workbook = { Views: [{ RTL: true }] };
+            XLSX.utils.book_append_sheet(wb, ws, 'הריקודים שלי');
+            const d = new Date(), p = n => String(n).padStart(2, '0');
+            XLSX.writeFile(wb, 'הריקודים-שלי-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xlsx');
+        } catch (e) { alert('היצוא נכשל: ' + (e.message || e)); }
+        finally { btn.disabled = false; btn.textContent = '📥 יצוא לאקסל'; }
+    });
     function setPrev(src) { const p = $('dn-photo-prev'); if (src) p.src = src; else p.removeAttribute('src'); }
     function openDanceEdit(id) {
         const d = id ? dances.find(x => String(x.id) === String(id)) : { form: 'מעגלים', choreographer: 'גדי ביטון' };
