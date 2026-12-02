@@ -164,7 +164,10 @@ async function auth(ctx, req) {
 // ---------------- stage 2: public voting ----------------
 const VOTE_LIMITS = { circle: 4, couple: 4, line: 1 };
 // Exact consent line shown on vote.html (stored on each voter as proof of what they agreed to)
-const CONSENT_TEXT = 'אני מצטרף/ת למועדון מחול ישראלי ומאשר/ת לקבל עדכונים ודיוור. אפשר להסיר בכל עת.';
+// Only club members vote (decided 2026-12-03). Membership = the phone is in the club's phones index
+// (written when a member registers in register.html or is added in admin). Consents (privacy notice,
+// optional marketing) are given and stored once, in the club registration — not here.
+const CONSENT_TEXT = 'חבר/ת מועדון — ההסכמות נשמרות ברישום למועדון';
 const VOTE_DAILY_SMS_CAP = 3000;       // safety net against SMS abuse (Micropay costs money)
 const VOTE_IP_PER_HOUR = 6;
 
@@ -185,6 +188,7 @@ async function voteSendOtp(ctx, req, b) {
   if (city.length < 2) throw new HttpError(400, 'נא למלא יישוב מגורים');
   const tester = await isTester(ctx, phone);
   if (!tester && !(await voteIsOpen(ctx))) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
+  if (!tester && !(await ctx.fsGet('phones/' + phone))) throw new HttpError(412, 'המספר הזה עדיין לא רשום במועדון. ההצבעה לחברי מועדון בלבד — ההצטרפות חינם ולוקחת דקה.');
   const voter = await ctx.fsGet('contestVoters/' + phone);
   if (!tester && voter && voter.votedAt) throw new HttpError(409, 'כבר הצבעת מהמספר הזה — תודה! נתראה במצעד');
 

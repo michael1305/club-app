@@ -241,7 +241,7 @@
       <input id="f-email" class="in" type="email" inputmode="email" autocomplete="email" maxlength="120" dir="ltr" placeholder="name@example.com">
       <label class="f" for="f-city">יישוב מגורים</label>
       <input id="f-city" class="in" autocomplete="address-level2" maxlength="60" required>
-      <label class="check"><input id="f-ok" type="checkbox"> אני מצטרף/ת למועדון מחול ישראלי ומאשר/ת לקבל עדכונים ודיוור. אפשר להסיר בכל עת.</label>
+      <p class="muted" style="margin:12px 0 0;font-size:15px">ההצבעה לחברי מועדון מחול ישראלי בלבד (ההצטרפות חינם). עוד לא חברים? <a id="join-link" href="register.html?next=vote" style="color:var(--gold);font-weight:700">להצטרפות למועדון</a></p>
       <p class="muted" style="margin:8px 0 0;font-size:14px">ההצבעה וההגרלה בכפוף ל<a href="contest-rules.html" style="color:var(--gold)">תקנון</a>.</p>
       <div id="details-err" class="err"></div>
     </div>
@@ -418,7 +418,7 @@ const prettyPhone = p => p.slice(0, 3) + '-' + p.slice(3);
 $('s-details').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('f-name').value.trim(), phone = normPhone($('f-phone').value), city = $('f-city').value.trim(), email = $('f-email').value.trim().toLowerCase();
-  const err = !name || name.length < 2 ? 'נא למלא שם מלא' : !phone ? 'נא למלא מספר טלפון נייד ישראלי (מתחיל ב-05, 10 ספרות)' : email && !EMAIL_RE.test(email) ? 'כתובת האימייל לא תקינה (אפשר גם להשאיר ריק)' : city.length < 2 ? 'נא למלא יישוב מגורים' : !$('f-ok').checked ? 'נא לסמן את האישור' : '';
+  const err = !name || name.length < 2 ? 'נא למלא שם מלא' : !phone ? 'נא למלא מספר טלפון נייד ישראלי (מתחיל ב-05, 10 ספרות)' : email && !EMAIL_RE.test(email) ? 'כתובת האימייל לא תקינה (אפשר גם להשאיר ריק)' : city.length < 2 ? 'נא למלא יישוב מגורים' : '';
   $('details-err').textContent = err;
   if (err) return;
   if (phone !== S.phone) { S.token = ''; S.voted = false; }
@@ -444,6 +444,13 @@ $('send-code').onclick = async () => {
     }
   } catch (e) {
     $('confirm-err').textContent = e.message;
+    if (e.status === 412) {
+      const a = document.createElement('a');
+      a.className = 'btn'; a.style.cssText = 'display:block;margin-top:12px;text-align:center;text-decoration:none';
+      a.href = 'register.html?next=vote&name=' + encodeURIComponent(S.name) + '&phone=' + encodeURIComponent(S.phone) + (S.email ? '&email=' + encodeURIComponent(S.email) : '');
+      a.textContent = 'להצטרפות למועדון ←';
+      $('confirm-err').appendChild(a);
+    }
     if (e.status === 409) { S.voted = true; keep(); setTimeout(() => showDone(), 1500); }
   } finally { b.disabled = false; b.textContent = 'כן, שלחו לי קוד ←'; }
 };
