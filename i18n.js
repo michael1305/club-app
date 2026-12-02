@@ -1,0 +1,279 @@
+// English view of the member pages (home, registration, card, privacy, accessibility).
+// The pages are written in Hebrew; in English mode every Hebrew text on screen (also text that
+// scripts add later) is translated: exact match → patterns → known words. Text we can't translate
+// fully stays in Hebrew rather than half-translated. Dance-site data (places, schedule, instructors)
+// also goes through dance.gadibitton.co.il/js/landing-en.js when that page loaded it.
+// Language: saved choice (club_lang) → else the phone's language (Hebrew phones get Hebrew).
+(function () {
+    const KEY = 'club_lang';
+    let lang = null;
+    try { lang = localStorage.getItem(KEY); } catch (e) { /* private mode */ }
+    const qs = /[?&]lang=(he|en)\b/.exec(location.search);
+    if (qs) lang = qs[1];
+    if (lang !== 'he' && lang !== 'en') lang = /^(he|iw)\b/i.test(navigator.language || 'he') ? 'he' : 'en';
+    const EN = lang === 'en';
+    document.documentElement.lang = EN ? 'en' : 'he';
+    document.documentElement.dir = EN ? 'ltr' : 'rtl';
+
+    function setLang(l) {
+        try { localStorage.setItem(KEY, l); } catch (e) { /* ignore */ }
+        location.replace(location.pathname + location.search.replace(/([?&])lang=(he|en)&?/, '$1').replace(/[?&]$/, '') + location.hash);
+    }
+    window.I18N = { lang, en: EN, setLang, t: (he, en) => (EN ? en : he), tr: s => (EN ? translate(s) || s : s) };
+    if (!EN) { document.addEventListener('DOMContentLoaded', addToggle); return; }
+
+    // ---------------- dictionary ----------------
+    const DAYS = { 'ראשון': 'Sunday', 'שני': 'Monday', 'שלישי': 'Tuesday', 'רביעי': 'Wednesday', 'חמישי': 'Thursday', 'שישי': 'Friday', 'שבת': 'Saturday' };
+    const EXACT = {
+        // brand / common
+        'מועדון מחול ישראלי': 'Israeli Dance Club', 'גדי ביטון · מחול ישראלי': 'Gadi Bitton · Israeli Dance', 'גדי ביטון': 'Gadi Bitton', 'מחול ישראלי': 'Israeli Dance', 'גדי ביטון ·': 'Gadi Bitton ·',
+        'חזרה': 'Back', 'חזרה ←': '← Back', 'חזרה לאפליקציה': 'Back to the app', 'סגירה': 'Close', 'סגור': 'Close', 'ביטול': 'Cancel', 'טוען...': 'Loading...', 'רגע...': 'One moment...', 'שולח...': 'Sending...',
+        'הבא': 'Next', 'דילוג': 'Skip', 'יאללה': "Let's go", 'סיימנו! 💃': 'All done! 💃', 'בקרוב': 'Coming soon', 'חדש': 'New', 'הכל': 'All', 'או': 'or',
+        // welcome / tour
+        'ברוכים הבאים': 'Welcome', 'ברוכים הבאים!': 'Welcome!', 'למועדון מחול ישראלי': 'to the Israeli Dance Club', 'שמחים לראות אתכם': 'Great to see you', 'כניסה': 'Enter', '👤 תצוגת חבר': '👤 Member view',
+        'סיור קצר של חצי דקה באפליקציה של מועדון מחול ישראלי.': 'A 30-second tour of the Israeli Dance Club app.',
+        'כמה כניסות נשארו, וכפתור כניסה להרקדה עם QR אישי. מזדהים פעם אחת והטלפון זוכר אתכם.': 'How many entries you have left, and an entry button with your personal QR. Identify once and the phone remembers you.',
+        'לחיצה על יום פותחת מקום, ניווט ולוח הזמנים של הערב.': "Tap a day for the place, navigation and the evening's schedule.",
+        'המועדון, חוג מתחילים, הריקודים שלי, מצעד הריקודים ועוד.': 'The club, beginners class, my dances, the dance contest and more.',
+        'עוד לא חברים? כאן נרשמים ומקבלים כרטיסייה דיגיטלית.': 'Not a member yet? Sign up here and get a digital punch card.',
+        // home hero / card
+        'מוכנים לרקוד?': 'Ready to dance?', 'הצטרפות למועדון': 'Join the club', 'חבר/ת מועדון': 'Club member', 'מבצעים ועדכונים': 'Notifications',
+        'בוקר טוב,': 'Good morning,', 'צהריים טובים,': 'Good afternoon,', 'ערב טוב,': 'Good evening,', 'לילה טוב,': 'Good night,', 'שלום,': 'Hello,',
+        'הכרטיסייה שלי': 'My punch card', 'הכרטיסיה שלי': 'My punch card', 'הזדהות לכרטיסייה': 'Identify for your card', 'כניסה להרקדה': 'Dance entry', 'כניסה להרקדה עם QR אישי': 'Dance entry with personal QR',
+        'אין כניסות בכרטיסייה': 'No entries left on the card', 'נשארה כניסה אחת': 'One entry left', '⭐ כניסה חופשית': '⭐ Free entry', 'כניסה חופשית': 'Free entry',
+        'מצעד הריקודים פתוח להצבעה': 'The dance contest is open for voting', 'בחרו את הריקודים האהובים עליכם': 'Choose your favorite dances',
+        // dances this week
+        'ההרקדות השבוע': 'Dance nights this week', 'לחיצה על יום פותחת פרטים, מקום וניווט': 'Tap a day for details, place and navigation',
+        'הערב': 'Tonight', 'מחר': 'Tomorrow', 'חנוכה': 'Hanukkah', '🕎 חנוכה': '🕎 Hanukkah', '🎤 חנוכה': '🎤 Hanukkah', '🕎 הערב': '🕎 Tonight', '🎤 הערב': '🎤 Tonight',
+        'לוח זמנים': 'Schedule', 'ניווט': 'Navigate', 'ליומן': 'Calendar', 'ניווט בוויז': 'Navigate with Waze', 'הוספה ליומן': 'Add to calendar',
+        'קהילת ההרקדה בוואטסאפ': 'Dance WhatsApp community', 'מציאת בן / בת זוג להרקדה': 'Find a dance partner', 'מרקידים:': 'Dance leaders:',
+        'הרקדת חנוכה': 'Hanukkah dance night', 'הרקדת אומנים — חנוכה': 'Artists dance night — Hanukkah', 'מצעד הריקודים': 'The Dance Contest', 'מרקידים אורחים': 'Guest dance leaders',
+        // activities
+        'כל הפעילויות': 'All activities', 'מועדון': 'Club', 'המועדון שלי': 'My club', 'חוג מתחילים': 'Beginners class', 'בית הספר': 'Dance school', 'למקצועות המחול': 'of dance professions',
+        'בית הספר למקצועות המחול (נפתח באתר חיצוני)': 'School of dance professions (opens an external site)', 'הריקודים שלי': 'My dances', 'איך משתמשים': 'How to use',
+        'אירועים קרובים': 'Upcoming events', 'פרטים בקרוב': 'Details soon', 'דצמבר': 'December', 'פתוח להצבעה': 'Open for voting',
+        'עדכונים על הרקדות ואירועים ישר לוואטסאפ': 'Updates on dance nights and events straight to WhatsApp', 'הצטרפות': 'Join', 'המועדון': 'Club',
+        'צור קשר': 'Contact', 'מבצעים': 'Offers', 'פרטיות': 'Privacy', 'הצהרת נגישות': 'Accessibility statement', 'נגישות': 'Accessibility', 'אינסטגרם': 'Instagram', 'פייסבוק': 'Facebook', 'וואטסאפ': 'WhatsApp',
+        'בית': 'Home', 'לוח': 'Calendar', 'מצעד': 'Contest', 'פרופיל': 'Profile', 'ניווט ראשי': 'Main navigation',
+        // soon / events pages
+        'פסטיבל כרמיאל 2027': 'Karmiel Festival 2027', 'פסטיבל כרמיאל': 'Karmiel Festival', 'התכנית בדרך': 'Program coming soon', 'קמפ בתנועה': 'Camp Bitnua', 'קמפ בתנועה 2027': 'Camp Bitnua 2027',
+        'פסטיבל ריקודי העם': 'Folk dance festival', '· אילת': '· Eilat', '· קלאב הוטל אילת': '· Club Hotel Eilat', '· שלישי עד חמישי': '· Tuesday to Thursday',
+        'שלושה ימים של מופעי ענק, מחול, זמר, מוזיקה, הרקדות, מתחמי אוכל וחגיגת קיץ לכל המשפחה.': 'Three days of huge shows, dance, song, music, folk dancing, food areas and a summer celebration for the whole family.',
+        'תאריכים': 'Dates', 'מקום': 'Place', 'תכנית': 'Program', 'כרמיאל': 'Karmiel', 'תפורסם בקרוב באתר הפסטיבל': 'Will be published soon on the festival website',
+        'לאתר הפסטיבל': 'Festival website', 'לאתר הקמפ': 'Camp website',
+        'פסטיבל המוקדש לתרבות הישראלית ולריקודי העם, בשיתוף קלאב הוטל אילת. מרקידים, מדריכים וכוריאוגרפים מהמובילים בישראל, ולמעלה מ-2,500 רוקדים מהארץ ומהעולם.': "A festival dedicated to Israeli culture and folk dance, with Club Hotel Eilat. Israel's leading dance leaders, teachers and choreographers, and over 2,500 dancers from Israel and around the world.",
+        'קלאב הוטל, אילת': 'Club Hotel, Eilat', 'קלאב הוטל אילת': 'Club Hotel Eilat', 'מסלולים': 'Tracks', 'מתקדמים · משתלבים · מתחילים פלוס · נוסטלגיה · נשים ועוד': 'Advanced · Intermediate · Beginners plus · Nostalgia · Women and more',
+        // beginners
+        'ריקודי עם מהצעד הראשון': 'Folk dance from the very first step', 'חוג חדש למתחילים': 'New class for beginners', 'בחרו את הקבוצה שהכי נוחה לכם — וניפגש במעגל': 'Pick the group that suits you — see you in the circle',
+        'קצת על החוג': 'About the class', 'החוג מיועד למי שרוצה להתחיל לרקוד, וגם למי שרקד בעבר ורוצה לחזור. ממפגש למפגש לומדים מגוון רחב של ריקודי עם, בלימוד יסודי וחווייתי — עם מוזיקה ישראלית משובחת.': 'The class is for anyone who wants to start dancing, and for those who danced before and want to come back. Week by week you learn a wide range of folk dances, thoroughly and with lots of fun — to great Israeli music.',
+        'אין צורך ברישום מוקדם': 'No advance registration needed', 'אפשר להגיע לבד — כולם מתחילים יחד': 'You can come alone — everyone starts together', 'פינת קפה וכיבוד קל, חופשי כל הערב': 'Coffee corner and light refreshments, free all evening',
+        'מומלץ להגיע בנעלי ספורט נוחות': 'Comfortable sports shoes recommended', 'פינת קפה איכותית': 'Quality coffee corner', 'מוזיקה ישראלית משובחת כל הערב': 'Great Israeli music all evening',
+        'שאלות? כתבו לנו בוואטסאפ': 'Questions? Message us on WhatsApp', 'הצטרפות לקבוצת הוואטסאפ של החוג': 'Join the class WhatsApp group', 'החוג כבר פעיל — מצטרפים בכל שבוע': 'The class is already running — join any week',
+        '🎬 ריקודים שנלמדו בחוג': '🎬 Dances learned in class', 'כל הריקודים שלמדנו, לתרגול בבית': 'All the dances we learned, to practice at home', 'פלייליסט ביוטיוב': 'YouTube playlist',
+        'מתי': 'When', 'איפה': 'Where', 'חניה': 'Parking', 'עלות': 'Price', 'מעגלים ושורות': 'Circles & lines',
+        // dances catalog
+        'ריקודי העם שחיבר גדי ביטון': 'Folk dances choreographed by Gadi Bitton', 'חיפוש לפי שם, זמר או שנה': 'Search by name, singer or year', 'מעגלים': 'Circles', 'זוגות': 'Couples', 'שורות': 'Lines',
+        'כוריאוגרף': 'Choreographer', 'צורת הריקוד': 'Dance type', 'שנת חיבור': 'Year', 'מבצע השיר': 'Performer', 'משורר': 'Lyricist', 'לחן': 'Composer', 'הריקוד': 'The dance', 'הקליפ': 'The clip',
+        '🎤 מילות השיר': '🎤 Lyrics', 'להמשך המילים ⌄': 'Show all lyrics ⌄', 'אין עדיין מילים לשיר הזה במערכת': 'No lyrics for this song yet', 'לא נמצאו ריקודים': 'No dances found', 'לקטלוג באתר': 'Catalog on the website',
+        // calendar
+        'לוח שנתי': 'Yearly calendar', 'הרקדות, אירועים וחגים': 'Dance nights, events and holidays', 'הרקדות': 'Dance nights', 'אירועים': 'Events', 'חגים': 'Holidays', 'כל שבוע': 'Every week', 'הרקדות קבועות': 'Regular dance nights',
+        'ייתכן שינוי בהרקדה — נעדכן': 'The dance night may change — we will update', 'חנוכה (נר ראשון)': 'Hanukkah (first candle)', 'ט״ו בשבט': "Tu BiShvat", 'פורים': 'Purim', 'פסח': 'Passover', 'שביעי של פסח': 'Last day of Passover',
+        'יום העצמאות': 'Independence Day', 'ל״ג בעומר': "Lag BaOmer", 'שבועות': 'Shavuot', 'ט״ו באב — חג האהבה': "Tu B'Av — Love Day", 'ראש השנה': 'Rosh Hashanah', 'ראש השנה (יום ב׳)': 'Rosh Hashanah (day 2)', 'יום כיפור': 'Yom Kippur', 'סוכות': 'Sukkot', 'שמחת תורה': 'Simchat Torah',
+        'ינואר': 'January', 'פברואר': 'February', 'מרץ': 'March', 'אפריל': 'April', 'מאי': 'May', 'יוני': 'June', 'יולי': 'July', 'אוגוסט': 'August', 'ספטמבר': 'September', 'אוקטובר': 'October', 'נובמבר': 'November',
+        // promos / notifications
+        'הטבות לחברי המועדון': 'Member benefits', 'מבצעים והטבות לחברי המועדון יופיעו כאן בקרוב.': 'Offers and member benefits will appear here soon.', 'הפעילו התראות בפעמון כדי לשמוע ראשונים.': 'Turn on notifications with the bell to hear first.',
+        'התראות': 'Notifications', '🔔 הפעלת התראות': '🔔 Turn on notifications', 'השתקת ההתראות': 'Mute notifications', 'קבלו הודעה על הרקדות מיוחדות, שינויים ומבצעים — ישר לטלפון.': 'Get notified about special dance nights, changes and offers — straight to your phone.',
+        'ההתראות פעילות ✓ נעדכן אתכם על הרקדות מיוחדות, שינויים ומבצעים.': "Notifications are on ✓ We'll let you know about special nights, changes and offers.", 'מעולה! ההתראות הופעלו 🎉': 'Great! Notifications are on 🎉', 'ההתראות הושתקו.': 'Notifications muted.',
+        'ההתראות לא אושרו. אפשר לאשר אותן בהגדרות האתר בדפדפן.': 'Notifications were not allowed. You can allow them in the browser site settings.', 'לא הצלחנו להפעיל התראות. נסו שוב מאוחר יותר.': "We couldn't turn on notifications. Please try again later.",
+        'הדפדפן הזה לא תומך בהתראות. אפשר להצטרף לקבוצת ההודעות בוואטסאפ.': "This browser doesn't support notifications. You can join our WhatsApp updates group.",
+        'התראות באפליקציה יגיעו בעדכון הקרוב. בינתיים אפשר להצטרף לקבוצת ההודעות בוואטסאפ.': 'In-app notifications are coming in the next update. Meanwhile you can join our WhatsApp updates group.',
+        'באייפון, התראות עובדות רק כשהאתר מותקן במסך הבית: לחצו על כפתור השיתוף ⬆️ ובחרו "הוספה למסך הבית", פתחו משם ולחצו שוב על הפעמון.': 'On iPhone, notifications work only when the site is on the home screen: tap Share ⬆️, choose "Add to Home Screen", open it from there and tap the bell again.',
+        'שגיאה — נסו שוב.': 'Error — please try again.', 'נשמח לענות על כל שאלה': "We'd be happy to answer any question", '💬 שליחת הודעה בוואטסאפ': '💬 Message us on WhatsApp',
+        // identify
+        'זיהוי לכרטיסיה': 'Identify for your card', 'כדי להציג את הכרטיסיה שלכם, זהו את עצמכם באחת הדרכים:': 'To show your card, identify yourself in one of these ways:', '📱 הצמדת כרטיס NFC': '📱 Tap NFC card', '📷 סריקת QR אישי': '📷 Scan personal QR',
+        'עדיין לא רשומים? להרשמה': 'Not registered yet? Sign up', 'הכרטיס לא זוהה. ודאו שזה הכרטיס האישי שלכם.': "Card not recognized. Make sure it's your personal card.", 'שגיאת חיבור — נסו שוב.': 'Connection error — please try again.',
+        'הכרטיס לא משויך לכרטיסיה. פנו אלינו לשיוך.': 'This card is not linked to a punch card. Contact us to link it.', 'כוונו את המצלמה ל-QR האישי שלכם': 'Point the camera at your personal QR', 'המצלמה לא זמינה במכשיר זה.': 'The camera is not available on this device.',
+        'הצמידו את הכרטיס לגב הטלפון...': 'Hold the card to the back of the phone...', 'הצמידו את הכרטיס לחלק העליון של גב הטלפון...': 'Hold the card to the top of the back of the phone...', 'הצמידו את הכרטיס לחלק העליון של גב הטלפון': 'Hold the card to the top of the back of the phone',
+        'שגיאה בקריאת הכרטיס — נסו שוב.': 'Error reading the card — please try again.', 'NFC לא נתמך במכשיר זה. אפשר לסרוק QR אישי.': 'NFC is not supported on this device. You can scan your personal QR.',
+        'לא ניתן להפעיל NFC כרגע. אפשר לסרוק QR אישי.': "NFC can't be started right now. You can scan your personal QR.", 'לא ניתן להפעיל NFC. ודאו שהוא פעיל בהגדרות הטלפון ושנתתם הרשאה.': "NFC can't be started. Make sure it is on in the phone settings and permission was given.",
+        'לא ניתן להפעיל את המצלמה כרגע. אפשר להשתמש בהצמדת כרטיס NFC, או להירשם כחבר חדש.': "The camera can't be started right now. You can tap an NFC card or sign up as a new member.",
+        'באייפון מצמידים את הכרטיס לחלק העליון של גב הטלפון (בזמן שהמסך דלוק, מחוץ למסך הזה) והכרטיסיה נפתחת. אפשר גם לסרוק QR אישי.': 'On iPhone, hold the card to the top of the back of the phone (screen on, outside this screen) and your card opens. You can also scan your personal QR.',
+        // registration
+        'הרשמה למועדון': 'Club registration', 'ממלאים פרטים פעם אחת — ומקבלים כרטיסייה דיגיטלית': 'Fill in your details once — and get a digital punch card', 'שם מלא': 'Full name', 'טלפון': 'Phone', 'אימייל': 'Email', '(אופציונלי)': '(optional)',
+        'תאריך לידה': 'Date of birth', 'תמונה': 'Photo', '📷 צלם': '📷 Take photo', '🖼️ גלריה': '🖼️ Gallery', 'הרשמה': 'Sign up', 'ישראל ישראלי': 'Israel Israeli', 'נא להזין שם מלא': 'Please enter your full name',
+        'נא להזין מספר טלפון תקין': 'Please enter a valid phone number', 'נא להזין תאריך לידה': 'Please enter your date of birth', 'מה מקבלים?': 'What do you get?', 'כרטיסייה דיגיטלית בטלפון — רואים כמה כניסות נשארו': 'A digital punch card on your phone — see how many entries are left',
+        'כניסה מהירה להרקדה עם QR אישי': 'Fast entry with a personal QR', 'עדכונים על הרקדות, מבצעים ואירועים': 'Updates on dance nights, offers and events', 'מדיניות פרטיות': 'Privacy policy', 'מספר טלפון זה כבר רשום במערכת': 'This phone number is already registered',
+        'שגיאה בשליחה, נסה שוב': 'Sending failed, please try again', '📸 צלם': '📸 Capture', '🔄 החלף': '🔄 Switch', 'לא ניתן לגשת למצלמה': "Can't access the camera", 'מלא את הפרטים ואנו נוסיף אותך בהקדם': "Fill in your details and we'll add you soon",
+        // card page
+        '📷 צילום': '📷 Camera', '🖼️ מהגלריה': '🖼️ From gallery', 'כניסות נותרו': 'entries left', 'הצגת קוד לכניסה': 'Show entry code', 'מחיקת הכרטיס שלי': 'Delete my card', 'הקוד שלי לכניסה': 'My entry code', 'הצג/י את הקוד למסך הכניסה': 'Show this code at the entrance',
+        'אין יתרת כניסות. כדי לקבל כרטיסיה, פנו לצוות בהרקדה.': 'No entries left. To get a punch card, talk to the team at the dance night.', 'משתתף לא נמצא': 'Member not found', 'ודא שסרקת את ה-QR האישי שלך': 'Make sure you scanned your personal QR',
+        'שגיאת חיבור': 'Connection error', 'נסה שוב מאוחר יותר': 'Please try again later', 'הכרטיס נמחק': 'The card was deleted', 'המחיקה הסופית של הפרטים תתבצע לאחר טיפול הצוות.': 'The details will be fully deleted after the team handles it.',
+        'תמונה עודכנה ✓': 'Photo updated ✓', 'שגיאה בשמירה': 'Saving failed', 'המחיקה בוטלה.': 'Deletion cancelled.', 'הכרטיס נמחק.': 'The card was deleted.', 'הכרטיס נמחק. הצוות ייצור איתך קשר לגבי היתרה.': 'The card was deleted. The team will contact you about the remaining balance.',
+        'לא הצלחנו למחוק כרגע. נסו שוב מאוחר יותר או פנו אלינו.': "We couldn't delete it right now. Please try again later or contact us.", 'לא הצלחנו לשלוח את הבקשה כרגע. נסו שוב מאוחר יותר או פנו לצוות בהרקדה.': "We couldn't send the request right now. Please try again later or talk to the team at the dance night.",
+        'לאישור סופי, כתבו: מחק': 'To confirm, type: מחק (delete)', 'כניסה בודדת (-1)': 'Single entry (-1)', 'כניסה זוגית (-2)': 'Couple entry (-2)', '🎂 כניסת יום הולדת (חינם)': '🎂 Birthday entry (free)',
+        '⭐ כניסה חופשית (1)': '⭐ Free entry (1)', '⭐ כניסה חופשית (2)': '⭐ Free entry (2)', '⭐ כניסה חופשית (3)': '⭐ Free entry (3)', 'בכל ימי ההרקדות': 'on all dance nights', '📲 הוספה למסך הבית': '📲 Add to home screen', 'אין כניסות עדיין': 'No entries yet',
+        // privacy
+        'עודכן לאחרונה: 2.12.2026': 'Last updated: 2.12.2026', 'עודכנה לאחרונה: 2.12.2026': 'Last updated: 2.12.2026',
+        'בעל מאגר המידע והאחראי עליו: גדי ביטון – מחול ישראלי. מסירת הפרטים נעשית מרצונכם, ואינה חובה לפי חוק. בלי שם וטלפון לא נוכל לנהל עבורכם כרטיסייה.': 'Database owner and controller: Gadi Bitton – Israeli Dance. Providing your details is voluntary and not required by law. Without a name and phone number we cannot keep a punch card for you.',
+        'מסמך זה מתאר כיצד האפליקציה "מועדון" (להלן: "האפליקציה"), הזמינה בכתובת club.gadibitton.co.il, אוספת ומשתמשת במידע. האפליקציה משמשת לניהול חברי מועדון, תשלומים וכניסה לאירועים.': 'This document describes how the "Club" app ("the app"), available at club.gadibitton.co.il, collects and uses information. The app is used to manage club members, payments and event entry.',
+        'איזה מידע נאסף': 'What information is collected', 'פרטי חבר:': 'Member details:', 'שם מלא, מספר טלפון, כתובת דוא"ל, תאריך לידה ותמונה, כפי שהחבר מזין בטופס ההרשמה.': 'Full name, phone number, email address, date of birth and photo, as entered by the member in the registration form.',
+        'פרטי אורח:': 'Guest details:', 'שם מלא בלבד.': 'Full name only.', 'פעילות במועדון:': 'Club activity:', 'רישום כניסות לאירועים, תשלומים ומנויים, ויומן שינויים בפרטי החברים.': 'Event entries, payments and memberships, and a log of changes to member details.',
+        'מידע טכני:': 'Technical information:', 'מזהה אנונימי של המכשיר לצורך התחברות לשירות, והגדרות מקומיות במכשיר.': 'An anonymous device identifier for signing in to the service, and local settings on the device.', 'התראות:': 'Notifications:',
+        'אם הפעלתם התראות בפעמון, נשמרת כתובת טכנית של הדפדפן לקבלת ההתראות (בלי שם או טלפון), ואם אתם מזוהים, גם מספר הכרטיסייה. אפשר לכבות בכל עת באותו פעמון.': 'If you turned on notifications with the bell, a technical browser address for receiving them is stored (no name or phone), and if you are identified, also your card number. You can turn them off any time with the same bell.',
+        'הצבעה במצעד הריקודים:': 'Dance contest voting:', 'שם, טלפון, עיר ודוא"ל (לא חובה), הריקודים שבחרתם, ונוסח האישור שאישרתם. הטלפון משמש לאימות בקוד חד-פעמי ב-SMS ולמניעת הצבעה כפולה.': 'Name, phone, city and email (optional), the dances you chose, and the consent text you approved. The phone is used for a one-time SMS code and to prevent double voting.',
+        'הרשאות במכשיר': 'Device permissions', 'מצלמה:': 'Camera:', 'לסריקת קוד QR בכניסה ולצילום תמונת פרופיל. התמונות מהסריקה אינן נשמרות.': 'To scan a QR code at the entrance and take a profile photo. Scan images are not stored.', 'לזיהוי תג בכניסה, אם המכשיר תומך בכך.': 'To identify a tag at the entrance, if the device supports it.',
+        'לשם מה משתמשים במידע': 'What the information is used for', 'זיהוי חברים ורישום כניסה לאירועים.': 'Identifying members and recording event entry.', 'ניהול תשלומים ומנויים והפקת דוחות למארגן המועדון.': 'Managing payments and memberships and producing reports for the club organizer.',
+        'יצירת קשר עם חברים בנוגע לפעילות המועדון.': 'Contacting members about club activity.', 'איננו מוכרים מידע לצדדים שלישיים ואיננו משתמשים בו לפרסום.': 'We do not sell information to third parties and do not use it for advertising.',
+        'היכן המידע נשמר': 'Where the information is stored', 'המידע נשמר בשירות Google Firebase (Cloud Firestore) של חברת Google. הגישה למידע מוגבלת לפי כללי אבטחה, והתקשורת מוצפנת (HTTPS).': "The information is stored in Google's Firebase (Cloud Firestore) service. Access is restricted by security rules, and communication is encrypted (HTTPS).",
+        'שיתוף מידע': 'Sharing information', 'המידע נגיש למארגן המועדון ולצוות שלו בלבד. ספקי שירות שמעבדים מידע עבורנו לצורך הפעלת השירות בלבד:': 'The information is available only to the club organizer and team. Service providers that process information for us, only to run the service:',
+        'Google (Firebase) – אחסון המידע והתחברות.': 'Google (Firebase) – data storage and sign-in.', 'Cloudflare – שרת קטן לשליחת קודי אימות והתראות.': 'Cloudflare – a small server for sending verification codes and notifications.', 'ספק SMS (Micropay) – שליחת קוד האימות בהצבעה למצעד.': 'SMS provider (Micropay) – sending the verification code for contest voting.',
+        'האפליקציה מציגה גם תוכן של צד שלישי: סרטוני יוטיוב (במצב פרטיות מוגבר, youtube-nocookie) וגופנים של Google Fonts. שירותים אלה עשויים לקבל את כתובת ה-IP של המכשיר בזמן הצפייה. לא נעביר מידע לגורם אחר, אלא אם נידרש לכך על פי דין.': 'The app also shows third-party content: YouTube videos (privacy-enhanced mode, youtube-nocookie) and Google Fonts. These services may receive the device IP address while viewing. We will not pass information to anyone else unless required by law.',
+        'שמירה ומחיקה': 'Retention and deletion', 'המידע נשמר כל עוד החבר פעיל במועדון. ניתן לבקש עיון, תיקון או מחיקה של המידע האישי בכל עת, בפנייה לפרטי הקשר שלהלן.': 'Information is kept while the member is active in the club. You may request access, correction or deletion of your personal information at any time, using the contact details below.',
+        'בקשה למחיקת חשבון ונתונים': 'Requesting deletion of account and data',
+        'ניתן למחוק את הכרטיסיה בעצמך, בתוך האפליקציה: "הכרטיסיה שלי" ← "מחיקת הכרטיס שלי". המחיקה מסירה מיד את השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות. כרטיס שנותרה בו יתרת כניסות שנרכשה בתשלום מוסר ממך מיד, אך הפרטים נשמרים אצל הצוות עד להסדרת היתרה (ניצול או החזר), ואז נמחקים סופית. רישומי תשלום וכניסה כלליים, שאינם כוללים פרטים מזהים, עשויים להישמר לצורכי הנהלת חשבונות.': 'You can delete your card yourself in the app: "My punch card" → "Delete my card". This immediately removes your name, phone, email, date of birth, photo and entry history. A card that still has paid entries is removed from you immediately, but the details are kept by the team until the balance is settled (used or refunded), and then permanently deleted. General payment and entry records without identifying details may be kept for bookkeeping.',
+        'אפשר גם לשלוח בקשה למייל info@gadibitton.co.il מהמספר או המייל שנרשמת איתם, או לפנות לצוות בהרקדה. הבקשה תטופל ללא עיכוב בלתי סביר.': 'You can also email a request to info@gadibitton.co.il from the phone number or email you registered with, or talk to the team at a dance night. Requests are handled without undue delay.',
+        'ילדים': 'Children', 'האפליקציה מיועדת למארגן המועדון ולחבריו. אם חבר הוא קטין, ההרשמה נעשית באחריות הורהו או אפוטרופוסו.': "The app is intended for the club organizer and its members. If a member is a minor, registration is the responsibility of their parent or guardian.",
+        'שינויים במדיניות': 'Changes to this policy', 'ייתכנו עדכונים במסמך זה. הגרסה העדכנית תפורסם בכתובת זו.': 'This document may be updated. The current version will be published at this address.', 'יצירת קשר': 'Contact', 'לשאלות ולבקשות בנושא פרטיות: info@gadibitton.co.il': 'Privacy questions and requests: info@gadibitton.co.il',
+        // accessibility
+        'הצהרת נגישות · מחול ישראלי': 'Accessibility statement · Israeli Dance',
+        'מועדון מחול ישראלי של גדי ביטון רואה חשיבות רבה במתן שירות שוויוני לכל הלקוחות, ופועל כדי שהאפליקציה והאתר club.gadibitton.co.il יהיו נגישים לאנשים עם מוגבלות, בהתאם לחוק שוויון זכויות לאנשים עם מוגבלות, התשנ"ח-1998, ולתקנות שוויון זכויות לאנשים עם מוגבלות (התאמות נגישות לשירות), התשע"ג-2013.': "Gadi Bitton's Israeli Dance Club is committed to equal service for all customers, and works to make the app and the website club.gadibitton.co.il accessible to people with disabilities, under Israel's Equal Rights for Persons with Disabilities Law, 1998, and the Equal Rights for Persons with Disabilities (Service Accessibility Adjustments) Regulations, 2013.",
+        'רמת הנגישות': 'Accessibility level', 'האפליקציה הותאמה לדרישות התקן הישראלי ת"י 5568, המבוסס על הנחיות WCAG 2.0 של ארגון W3C, ברמה AA, ככל שהדבר אפשרי.': 'The app was adapted to the requirements of Israeli Standard IS 5568, based on the W3C WCAG 2.0 guidelines, at level AA, as far as possible.',
+        'מה עשינו כדי להנגיש': 'What we did', 'האתר כתוב בעברית ומוגדר כך שקוראי מסך יקראו אותו בשפה הנכונה ובכיוון הנכון (מימין לשמאל).': 'The site declares its language and direction so screen readers read it correctly (Hebrew right-to-left, English left-to-right).',
+        'אפשר להגדיל את התצוגה בטלפון ובמחשב (צביטה או Ctrl ו-+) בלי שהתוכן ייפגע.': 'You can zoom in on phones and computers (pinch, or Ctrl and +) without losing content.', 'ניגודיות צבעים בין טקסט לרקע לפי דרישות התקן.': 'Text and background colors meet the standard contrast requirements.',
+        'אפשר לנווט בכל הכפתורים והקישורים במקלדת, ומסגרת אדומה ברורה מסמנת היכן נמצאים.': 'All buttons and links can be reached with the keyboard, and a clear red outline shows where you are.', 'לכל הכפתורים, התמונות ושדות הטופס יש תיאור טקסטואלי שקוראי מסך מקריאים.': 'All buttons, images and form fields have text descriptions that screen readers read.',
+        'הודעות שגיאה בטופס ההרשמה מוקראות אוטומטית לקוראי מסך.': 'Error messages in the registration form are announced automatically to screen readers.', 'מי שהגדיר בטלפון "הפחתת תנועה" לא יראה אנימציות.': 'If "Reduce motion" is set on your phone, animations are turned off.', 'הגופן קריא ובגודל נוח, ומבנה העמודים קבוע וברור.': 'The font is readable and comfortably sized, and the page structure is consistent and clear.',
+        'חלקים שעדיין אינם נגישים במלואם': 'Parts not yet fully accessible', 'סרטוני יוטיוב בקטלוג "הריקודים שלי" מוצגים מתוך יוטיוב, וכתוביות או תיאור קולי תלויים בסרטון עצמו.': 'YouTube videos in the "My dances" catalog are shown from YouTube; captions or audio description depend on each video.',
+        'עמוד ההצבעה של מצעד הריקודים נבנה בעיצוב נפרד ונמצא בבדיקת נגישות.': 'The dance contest voting page has a separate design and is being checked for accessibility.', 'תוכן חיצוני שמקושר מהאפליקציה (פייסבוק, וואטסאפ, אתרי פסטיבלים) אינו בשליטתנו.': 'External content linked from the app (Facebook, WhatsApp, festival websites) is not under our control.',
+        'אנחנו ממשיכים לשפר את הנגישות. אם נתקלתם בקושי, נשמח לשמוע ולתקן.': "We keep improving accessibility. If you run into a difficulty, we'd be glad to hear and fix it.", 'נגישות ההרקדות במקום': 'Accessibility at the dance venues',
+        'לפרטים על נגישות האולמות (חניית נכים, גישה ללא מדרגות, שירותים נגישים) בכל אחד ממקומות ההרקדה, פנו אלינו לפני ההגעה ונשמח לעזור.': 'For details on venue accessibility (disabled parking, step-free access, accessible restrooms) at each dance location, contact us before you come and we will gladly help.',
+        'פנייה בנושא נגישות': 'Accessibility contact', 'רכז/ת נגישות:': 'Accessibility coordinator:', 'צוות מחול ישראלי': 'The Israeli Dance team', 'טלפון / וואטסאפ:': 'Phone / WhatsApp:', 'דוא"ל:': 'Email:', 'נשתדל לענות לכל פנייה בהקדם האפשרי.': 'We will try to answer every request as soon as possible.'
+    };
+    // Hebrew names → English (instructors, places) and short words used inside composed texts.
+    const PHRASES = [
+        ['אולם לב הפארק, יאיר שטרן 3, רעננה', "Lev HaPark Hall, 3 Yair Stern St, Ra'anana"], ['לב הפארק, יאיר שטרן 3, רעננה', "Lev HaPark, 3 Yair Stern St, Ra'anana"],
+        ['מרכז הספורט, אוניברסיטת תל אביב', 'Sports Center, Tel Aviv University'], ['מרכז הספורט, כפר המכביה', 'Sports Center, Kfar HaMaccabiah'],
+        ['חניה חינם · חניון חיצוני שער 9 | חניון פנימי דרך שער 4', 'Free parking · outdoor lot at gate 9 | inner lot via gate 4'],
+        ['חניה חינם במלון הכפר ובחניון מרכז הספורט · יש להביא את פתק החניה לקופה', "Free parking at the hotel and the sports center lot · bring the parking ticket to the cashier"],
+        ['חניה חינם בחניון מרכז הספורט ובחניון המלון · יש להביא את פתק החניה לקופה', 'Free parking at the sports center and hotel lots · bring the parking ticket to the cashier'],
+        ['חניה בשפע', 'Plenty of parking'], ['חניה חינם', 'Free parking'], ['גדי ביטון · ורדית חדד · הילה בר · גלית שם טוב', 'Gadi Bitton · Vardit Hadad · Hila Bar · Galit Shem Tov'],
+        ['אוניברסיטת ת״א', 'Tel Aviv University'], ['אונ׳ ת״א', 'TAU'], ['כפר המכביה', 'Kfar HaMaccabiah'], ['רעננה', "Ra'anana"], ['כרמיאל', 'Karmiel'], ['קלאב הוטל אילת', 'Club Hotel Eilat'],
+        ['הרקדה עם גדי ביטון — יום', 'Folk dancing with Gadi Bitton —'], ['חוג ריקודי עם למתחילים — יום', 'Folk dance for beginners —'], ['הרקדת אומנים — חנוכה', 'Artists dance night — Hanukkah'], ['הרקדת חנוכה', 'Hanukkah dance night'],
+        ['ריקודי עם שחיבר גדי ביטון', 'folk dances choreographed by Gadi Bitton'], ['כרטיסיות מכובדות', 'punch cards accepted'], ['אשראי או מזומן', 'card or cash'], ['המפגש הקרוב:', 'next session:'],
+        ['כל יום', 'Every'], ['בשעה', 'at'], ['החל מ-', 'from '], ['כל שבוע', 'every week'], ['למפגש', 'per session'], ['הרקדת', 'Dance night'], ['יום', ''], ['מתוך', 'of'],
+        ['ריקודים', 'dances'], ['נשארו', 'You have'], ['כניסות', 'entries left'], ['הערב', 'Tonight'], ['עד', 'until'],
+        ['א׳', 'Sun'], ['ב׳', 'Mon'], ['ג׳', 'Tue'], ['ד׳', 'Wed'], ['ה׳', 'Thu'], ['ו׳', 'Fri'], ['ש׳', 'Sat'],
+        ['מעגלים', 'Circles'], ['זוגות', 'Couples'], ['שורות', 'Lines'], ['חנוכה', 'Hanukkah'],
+        ['החוג כבר פעיל — מצטרפים בכל שבוע', 'The class is already running — join any week'], ['מצעד הריקודים', 'The Dance Contest'], ['מרקידים אורחים', 'Guest dance leaders'],
+        ['ינואר', 'January'], ['פברואר', 'February'], ['מרץ', 'March'], ['אפריל', 'April'], ['מאי', 'May'], ['יוני', 'June'], ['יולי', 'July'], ['אוגוסט', 'August'], ['ספטמבר', 'September'], ['אוקטובר', 'October'], ['נובמבר', 'November'], ['דצמבר', 'December']
+    ].concat(Object.entries(DAYS));
+    const RULES = [
+        [/^נשארו (\d+) כניסות$/, 'You have $1 entries left'],
+        [/^(\d+) ריקודי עם שחיבר גדי ביטון$/, '$1 folk dances choreographed by Gadi Bitton'],
+        [/^(\d+) ריקודים$/, '$1 dances'],
+        [/^הרקדת (\S+)$/, (m, d) => (DAYS[d] || d) + ' dance night'],
+        [/^עד (\d+) (אנשים|אדם) · בימי (.+)$/, (m, n, x, days) => 'Up to ' + n + (n === '1' ? ' person' : ' people') + ' · on ' + days.split(', ').map(d => DAYS[d] || d).join(', ')]
+    ];
+
+    const HEB = /[֐-׿]/;
+    const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const phraseRe = PHRASES.slice().sort((a, b) => b[0].length - a[0].length)
+        .map(([he, en]) => [new RegExp('(^|[^\\u0590-\\u05FF])' + esc(he) + '(?![\\u0590-\\u05FF])', 'g'), en]);
+    function translate(s) {
+        const n = norm(s);
+        if (!n || !HEB.test(n)) return null;
+        if (EXACT[n] !== undefined) return EXACT[n];
+        for (const [re, rep] of RULES) if (re.test(n)) return n.replace(re, rep);
+        let out = n;
+        for (const [re, en] of phraseRe) out = out.replace(re, (m, pre) => pre + en);
+        out = out.replace(/\s+/g, ' ').replace(/\s+([,.:·])/g, '$1').trim();
+        if (!HEB.test(out)) return out;
+        if (window.LANDING_EN && window.LANDING_EN.tr) { const t = window.LANDING_EN.tr(n, true); if (t && !HEB.test(t)) return t; }
+        return null;
+    }
+    window.I18N.tr = s => translate(s) || s;
+
+    // ---------------- apply to the page (and to anything added later) ----------------
+    const done = new WeakMap();
+    let forceAll = false; // re-try texts that stayed Hebrew (after the dance-site translator loaded)
+    function doText(node) {
+        const v = node.nodeValue;
+        if ((!forceAll && done.get(node) === v) || !HEB.test(v)) return;
+        const t = translate(v);
+        if (t != null) {
+            const lead = /^\s*/.exec(v)[0], trail = /\s*$/.exec(v)[0];
+            node.nodeValue = lead + t + trail;
+        }
+        done.set(node, node.nodeValue);
+    }
+    const ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
+    function doEl(el) {
+        for (const a of ATTRS) {
+            const v = el.getAttribute && el.getAttribute(a);
+            if (v && HEB.test(v)) { const t = translate(v); if (t != null) el.setAttribute(a, t); }
+        }
+    }
+    function walk(root) {
+        if (root.nodeType === 3) { doText(root); return; }
+        if (root.nodeType !== 1 || root.tagName === 'SCRIPT' || root.tagName === 'STYLE') return;
+        if (root.closest && root.closest('[data-no-i18n], .dn-lyrics pre')) return; // lyrics stay Hebrew
+        doEl(root);
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        let n;
+        while ((n = tw.nextNode())) {
+            if (n.nodeType === 1) { if (n.tagName === 'SCRIPT' || n.tagName === 'STYLE' || n.matches('[data-no-i18n], .dn-lyrics pre, textarea')) continue; doEl(n); }
+            else if (!(n.parentElement && n.parentElement.closest('[data-no-i18n], .dn-lyrics pre, textarea, script, style'))) doText(n);
+        }
+    }
+    // dialogs from scripts (confirm/alert/prompt) — translate the message when it is known
+    ['alert', 'confirm', 'prompt'].forEach(fn => {
+        const orig = window[fn];
+        if (typeof orig !== 'function') return;
+        window[fn] = function (msg, ...rest) { return orig.call(window, msg != null ? (translate(msg) || msg) : msg, ...rest); };
+    });
+
+    const css = document.createElement('style');
+    css.textContent = [
+        // things drawn for right-to-left that must point the other way in English
+        '[dir=ltr] .ev-back, [dir=ltr] .back-fab, [dir=ltr] .reg-back, [dir=ltr] .cb-arrow, [dir=ltr] .soon-arrow { transform: scaleX(-1); }',
+        '[dir=ltr] .dn-row, [dir=ltr] .ev-card, [dir=ltr] .day-detail, [dir=ltr] .cal-ev, [dir=ltr] .ev-info b, [dir=ltr] .bg-good b, [dir=ltr] .recent-item { text-align: left; }',
+        '[dir=ltr] [style*="text-align:right"] { text-align: left !important; }',
+        '[dir=ltr] body, [dir=ltr] input, [dir=ltr] select, [dir=ltr] textarea { direction: ltr; }',
+        '[dir=ltr] main:not(.screen) h2 { border-right: 0; border-left: 4px solid #c8202f; padding-left: 10px; padding-right: 0; }',
+        '[dir=ltr] .dn-en { text-align: right; }'
+    ].join('\n');
+    document.head.appendChild(css);
+
+    // dance-site translator (places, schedule slots, instructors) — only pages whose CSP allows it
+    if (document.querySelector('meta[http-equiv="Content-Security-Policy"][content*="dance.gadibitton.co.il"]')) {
+        const s = document.createElement('script');
+        s.src = 'https://dance.gadibitton.co.il/js/landing-en.js';
+        s.onload = () => { if (document.body) { forceAll = true; walk(document.body); forceAll = false; } };
+        document.head.appendChild(s);
+    }
+    function start() {
+        if (HEB.test(document.title)) { const t = translate(document.title); if (t) document.title = t; }
+        walk(document.body);
+        new MutationObserver(list => {
+            for (const m of list) {
+                if (m.type === 'characterData') doText(m.target);
+                else if (m.type === 'attributes') doEl(m.target);
+                else m.addedNodes.forEach(walk);
+            }
+        }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+        addToggle();
+    }
+    document.addEventListener('DOMContentLoaded', start);
+
+    // ---------------- עב / EN button ----------------
+    function addToggle() {
+        const label = EN ? 'עב' : 'EN', aria = EN ? 'עברית' : 'English';
+        const own = document.getElementById('btn-lang');
+        if (own) { own.textContent = label; own.setAttribute('aria-label', aria); own.setAttribute('lang', EN ? 'he' : 'en'); own.addEventListener('click', () => setLang(EN ? 'he' : 'en')); return; }
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'lang-fab'; b.textContent = label; b.setAttribute('aria-label', aria); b.setAttribute('lang', EN ? 'he' : 'en'); b.setAttribute('data-no-i18n', '');
+        b.style.cssText = 'position:fixed;bottom:16px;left:16px;z-index:50;background:#141414;color:#fff;border:2px solid #c9a24a;border-radius:999px;padding:8px 14px;font:700 .95rem Assistant,Arial,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)';
+        b.addEventListener('click', () => setLang(EN ? 'he' : 'en'));
+        document.body.appendChild(b);
+    }
+})();

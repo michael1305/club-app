@@ -412,6 +412,10 @@
     // ---------- "הריקודים שלי": catalog from dance.gadibitton.co.il/data/dances.json ----------
     const DANCE_SITE = 'https://dance.gadibitton.co.il/';
     let _dances = null, dnForm = '', dnOpen = null;
+    // English view: the catalog has English names/credits (nameEn, performerEn, ...)
+    const DN_EN = !!(window.I18N && window.I18N.en);
+    const dnName = d => (DN_EN && d.nameEn) || d.nameHe;
+    const dnF = (d, k) => (DN_EN && d[k + 'En']) || d[k];
     async function fetchDancesFirestore() {
         const base = 'https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/dances?pageSize=300';
         const out = [];
@@ -436,7 +440,7 @@
             let a = await fetchDancesFirestore().catch(() => []);
             if (!a.length) a = await (await fetch(DANCE_SITE + 'data/dances.json', { cache: 'no-cache' })).json();
             _dances = (Array.isArray(a) ? a : []).filter(d => d && d.nameHe)
-                .sort((x, y) => String(x.nameHe).localeCompare(String(y.nameHe), 'he'));
+                .sort((x, y) => String(dnName(x)).localeCompare(String(dnName(y)), DN_EN ? 'en' : 'he'));
             $('dn-count').textContent = _dances.length + ' ריקודי עם שחיבר גדי ביטון';
             renderDances();
         } catch (e) {
@@ -460,11 +464,11 @@
             const yt = (vid, label) => '<div class="dn-vid"><iframe src="https://www.youtube-nocookie.com/embed/' + vid + '" title="' + label + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe><small>' + label + '</small></div>';
             return '<div class="dn' + (open ? ' open' : '') + '"><button class="dn-row" data-id="' + esc(id) + '" aria-expanded="' + open + '">' +
                 (photo ? '<img src="' + esc(photo) + '" alt="" loading="lazy">' : '<span class="dn-ph">🎵</span>') +
-                '<span><b>' + esc(d.nameHe) + '</b><small>' + esc([d.form, d.year, d.performer].filter(Boolean).join(' · ')) + '</small></span><i class="dn-chev">⌄</i></button>' +
+                '<span><b>' + esc(dnName(d)) + '</b><small>' + esc([d.form, d.year, dnF(d, 'performer')].filter(Boolean).join(' · ')) + '</small></span><i class="dn-chev">⌄</i></button>' +
                 (open ? '<div class="dn-more">' +
-                    (d.nameEn ? '<div class="dn-en" dir="ltr">' + esc(d.nameEn) + '</div>' : '') +
-                    '<div class="dn-meta">' + meta('כוריאוגרף', d.choreographer) + meta('צורת הריקוד', d.form) + meta('שנת חיבור', d.year) +
-                        meta('מבצע השיר', d.performer) + meta('משורר', d.lyricist) + meta('לחן', d.composer) + '</div>' +
+                    (DN_EN ? '<div class="dn-en" dir="rtl" lang="he" data-no-i18n>' + esc(d.nameHe) + '</div>' : d.nameEn ? '<div class="dn-en" dir="ltr" lang="en">' + esc(d.nameEn) + '</div>' : '') +
+                    '<div class="dn-meta">' + meta('כוריאוגרף', dnF(d, 'choreographer')) + meta('צורת הריקוד', d.form) + meta('שנת חיבור', d.year) +
+                        meta('מבצע השיר', dnF(d, 'performer')) + meta('משורר', dnF(d, 'lyricist')) + meta('לחן', dnF(d, 'composer')) + '</div>' +
                     (v || c ? '<div class="dn-vids">' + (v ? yt(v, 'הריקוד') : '') + (c ? yt(c, 'הקליפ') : '') + '</div>' : '') +
                     (d.lyrics ? '<div class="dn-lyrics"><b>🎤 מילות השיר</b><pre class="' + (String(d.lyrics).length > 600 ? 'clip' : '') + '">' + esc(String(d.lyrics).replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim()) + '</pre>' + (String(d.lyrics).length > 600 ? '<button class="dn-more-lyrics" type="button">להמשך המילים ⌄</button>' : '') + '</div>' : '<div class="dn-lyrics none">אין עדיין מילים לשיר הזה במערכת</div>') +
                     '</div>' : '') +
