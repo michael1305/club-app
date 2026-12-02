@@ -281,7 +281,7 @@
     function renderDays() {
         const list = upcoming();
         $('btn-dances').innerHTML = list.map(s =>
-            '<button class="day' + (s.inDays === 0 ? ' today' : '') + (openDay === s.dow ? ' open' : '') + '" data-dow="' + s.dow + '" aria-expanded="' + (openDay === s.dow) + '">' +
+            '<button class="day' + (s.inDays === 0 ? ' today' : '') + (openDay === s.dow ? ' open' : '') + '" data-dow="' + s.dow + '" aria-expanded="' + (openDay === s.dow) + '" aria-label="' + esc('יום ' + s.day + ' ' + s.date.getDate() + '.' + (s.date.getMonth() + 1) + ', ' + s.time + ', ' + s.short + (specialOn(s.date, s.dow) ? ', ' + specialOn(s.date, s.dow).title : '')) + '">' +
             (specialOn(s.date, s.dow) ? '<span class="d-badge special">' + specialOn(s.date, s.dow).ico + (s.inDays === 0 ? ' הערב' : ' חנוכה') + '</span>' : s.inDays === 0 ? '<span class="d-badge">הערב</span>' : s.inDays === 1 ? '<span class="d-badge">מחר</span>' : '') +
             '<div class="d-name">' + s.day + '</div><div class="d-num">' + s.date.getDate() + '</div>' +
             '<div class="d-time">' + s.time + '</div><div class="d-place">' + esc(s.short) + '</div><span class="d-chev">⌄</span></button>').join('');

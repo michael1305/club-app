@@ -118,7 +118,7 @@
         #qr-wrap { display: none; margin-top: 12px; }
         #qr-video { width: 100%; border-radius: 12px; background: #000; }
         /* ===== Design 2026-12: black / cream / red / gold ===== */
-        :root { --ink: #141414; --cream: #f5f1ea; --red: #c8202f; --red-dark: #a81a27; --gold: #c9a24a; --gold-soft: #e8d9b0; --line: #ebe4d8; --primary: #c8202f; --primary-dark: #a81a27; --bg: #f5f1ea; --muted: #7a746b; }
+        :root { --ink: #141414; --cream: #f5f1ea; --red: #c8202f; --red-dark: #a81a27; --gold: #c9a24a; --gold-soft: #e8d9b0; --line: #ebe4d8; --primary: #c8202f; --primary-dark: #a81a27; --bg: #f5f1ea; --muted: #6b655c; }
         html, body { background: var(--cream); font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; }
         .back { color: var(--ink); }
         h2 { color: var(--ink); }
@@ -182,7 +182,7 @@
         .days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
         .day { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 6px 8px; text-align: center; cursor: pointer; font: inherit; color: var(--ink); }
         .day .d-name { color: var(--muted); font-size: .95rem; }
-        .day .d-num { font-size: 1.9rem; font-weight: 800; color: var(--gold); line-height: 1.2; }
+        .day .d-num { font-size: 1.9rem; font-weight: 800; color: #8a6a1f; line-height: 1.2; }
         .day .d-time { font-weight: 700; font-size: 1.05rem; }
         .day .d-place { color: var(--muted); font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .day .d-chev { display: block; color: var(--muted); font-size: .8rem; margin-top: 4px; transition: transform .2s; }
@@ -363,12 +363,14 @@
         .h-foot a { color: var(--muted); text-decoration: none; }
         .h-foot svg { width: 26px; height: 26px; }
         .tabbar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; z-index: 8; background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 4px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
-        .tabbar a, .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: none; color: #8d877d; font: inherit; font-size: .76rem; text-decoration: none; cursor: pointer; }
+        .tabbar a, .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: none; color: #6b655c; font: inherit; font-size: .76rem; text-decoration: none; cursor: pointer; }
         .tabbar svg { width: 24px; height: 24px; }
         .tabbar .on { color: var(--red); font-weight: 700; }
         .coach h3 { color: var(--red); }
         .coach-dots span.on { background: var(--red); }
         @media (prefers-reduced-motion: reduce) { .h-bar, .day-detail { transition: none; animation: none; } }
+        /* accessibility (IS 5568 / WCAG AA): clear keyboard focus ring */
+        :focus-visible { outline: 3px solid #c8202f !important; outline-offset: 2px; }
     </style>
 </head>
 <body>
@@ -442,7 +444,7 @@
                     <svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/></svg><span id="act-club-text">מועדון</span></button>
                 <a class="act" href="#beginners" data-screen="beginners">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="2.2"/><circle cx="5.5" cy="9" r="2"/><circle cx="18.5" cy="9" r="2"/><path d="M8 20v-3a4 4 0 0 1 8 0v3M2.5 17a3 3 0 0 1 5-2.2M21.5 17a3 3 0 0 0-5-2.2"/></svg>חוג מתחילים</a>
-                <a class="act" href="https://www.idbacademy.co.il/" target="_blank" rel="noopener">
+                <a class="act" href="https://www.idbacademy.co.il/" target="_blank" rel="noopener" aria-label="בית הספר למקצועות המחול (נפתח באתר חיצוני)">
                     <svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/></svg>בית הספר<br>למקצועות המחול</a>
                 <a class="act" href="#dances" data-screen="dances">
                     <svg viewBox="0 0 24 24"><circle cx="9" cy="17" r="3"/><path d="M12 17V4l8-2v12"/><circle cx="17" cy="14" r="3"/></svg>הריקודים שלי</a>
@@ -485,7 +487,7 @@
                     <a href="https://chat.whatsapp.com/BiALjHoMavSJwyMiICO8Rm" target="_blank" rel="noopener" aria-label="וואטסאפ"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z"/></svg></a>
                 </div>
                 <div>גדי ביטון · מחול ישראלי</div>
-                <div><button class="h-link" id="btn-contact">צור קשר</button> · <button class="h-link" id="btn-promos">מבצעים</button> · <a href="privacy.html">פרטיות</a></div>
+                <div><button class="h-link" id="btn-contact">צור קשר</button> · <button class="h-link" id="btn-promos">מבצעים</button> · <a href="privacy.html">פרטיות</a> · <a href="accessibility.html">הצהרת נגישות</a></div>
             </footer>
         </section>
 
@@ -677,6 +679,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
-    <script src="home.js?v=42"></script>
+    <script src="home.js?v=43"></script>
 </body>
 </html>

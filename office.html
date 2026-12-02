@@ -11,7 +11,7 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <style>
-        :root { --ink: #141414; --cream: #f5f1ea; --red: #c8202f; --gold: #c9a24a; --gold-soft: #e8d9b0; --line: #ebe4d8; --muted: #7a746b; }
+        :root { --ink: #141414; --cream: #f5f1ea; --red: #c8202f; --gold: #c9a24a; --gold-soft: #e8d9b0; --line: #ebe4d8; --muted: #6b655c; }
         * { box-sizing: border-box; }
         html, body { margin: 0; height: 100%; background: var(--cream); color: var(--ink); font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; }
         button, input, select, textarea { font: inherit; }
@@ -90,6 +90,8 @@
         #admin-login-form h2 { color: var(--ink) !important; font-size: 1.5rem; }
         #admin-login-form input { border-radius: 12px !important; border-color: var(--line) !important; }
         #admin-login-btn { background: var(--red) !important; border-radius: 12px !important; font-weight: 700; }
+        /* accessibility (IS 5568 / WCAG AA): clear keyboard focus ring */
+        :focus-visible { outline: 3px solid #c8202f !important; outline-offset: 2px; }
     </style>
 </head>
 <body>
