@@ -336,7 +336,8 @@
         $('ev-strip').innerHTML = list.map((x, i) => {
             const d = new Date(x.date + 'T12:00:00');
             const when = (x.date === today ? 'הערב · ' : '') + WDN[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1);
-            const inner = '<span class="ev-card-img ev-c-' + x.kind + '"><span>' + x.ico + '</span></span>' +
+            const inner = (x.image ? '<span class="ev-card-img has-img" style="background-image:url(\'' + x.image + '\')"></span>'
+                    : '<span class="ev-card-img ev-c-' + x.kind + '"><span>' + x.ico + '</span></span>') +
                 '<span class="soon-tag' + (x.kind === 'contest' ? '' : ' gold') + '">' + when + '</span><b>' + esc(x.title) + '</b><small>' + esc(x.place) + '</small>';
             return x.url ? '<a class="ev-card" href="' + esc(x.url) + '">' + inner + '</a>'
                 : '<button class="ev-card" data-sp="' + i + '">' + inner + '</button>';
@@ -602,7 +603,8 @@
                 const wd = new Date(str(x.date) + 'T12:00:00').getDay();
                 const onDanceNight = (x.kind === 'dance' || x.kind === 'artists') && SESSIONS.some(s => s.dow === wd);
                 const url = /^(https:\/\/|[a-z0-9-]+\.html)/i.test(str(x.url)) ? str(x.url) : '';
-                return { date: str(x.date), title: str(x.title), place: str(x.place), kind: look[0], ico: look[1], dow: onDanceNight ? wd : undefined, url: url || undefined };
+                const image = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+\/]+=*$/.test(str(x.image)) ? str(x.image) : undefined;
+                return { date: str(x.date), title: str(x.title), place: str(x.place), kind: look[0], ico: look[1], dow: onDanceNight ? wd : undefined, url: url || undefined, image };
             });
             SPECIALS.splice(0, SPECIALS.length, ...list);
             renderStrip(); renderDays();

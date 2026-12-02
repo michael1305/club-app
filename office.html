@@ -67,6 +67,9 @@
             .page { padding: 16px 12px; }
             .row { grid-template-columns: 1fr 1fr; }
         }
+        .sp-img { display: flex; align-items: center; gap: 10px; }
+        .sp-img img { width: 120px; height: 68px; object-fit: cover; border-radius: 10px; }
+        .sp-noimg { color: var(--muted); font-size: .88rem; }
         .dn-tools { display: flex; gap: 8px; margin-bottom: 8px; }
         .dn-tools input { flex: 1; }
         .dn-item { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px; margin-bottom: 6px; cursor: pointer; width: 100%; text-align: right; color: var(--ink); }
@@ -245,6 +248,9 @@
             '<select data-k="kind">' + KINDS.map(k => '<option value="' + k[0] + '"' + (s.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join('') + '</select>' +
             '<button class="btn del" data-del="' + i + '" title="מחיקה">🗑</button>' +
             '<input type="text" data-k="url" maxlength="300" dir="ltr" placeholder="קישור (לא חובה), למשל vote.html" value="' + esc(s.url) + '" style="grid-column:1/-1">' +
+            '<div class="sp-img" style="grid-column:1/-1">' + (s.image ? '<img src="' + esc(s.image) + '" alt="">' : '<span class="sp-noimg">אין תמונה — יוצג אייקון</span>') +
+            '<button class="btn light" type="button" data-img="' + i + '">🖼️ ' + (s.image ? 'החלפת תמונה' : 'הוספת תמונה') + '</button>' +
+            (s.image ? '<button class="btn del" type="button" data-noimg="' + i + '">הסרה</button>' : '') + '</div>' +
             '</div>';
     }
     function renderSpecials() {
@@ -255,7 +261,28 @@
         const r = e.target.closest('.row'); const k = e.target.dataset.k;
         if (r && k) specials[Number(r.dataset.i)][k] = e.target.value;
     });
+    // Event picture: resized in the browser (max 720px wide, JPEG) and saved inside appConfig/home
+    const spFile = document.createElement('input'); spFile.type = 'file'; spFile.accept = 'image/*'; spFile.hidden = true; document.body.appendChild(spFile);
+    let spImgFor = -1;
+    spFile.addEventListener('change', () => {
+        const file = spFile.files[0]; spFile.value = ''; if (!file || spImgFor < 0) return;
+        const img = new Image();
+        img.onload = () => {
+            const max = 720; let w = img.width, h = img.height;
+            if (w > max) { h = Math.round(h * max / w); w = max; }
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            specials[spImgFor].image = c.toDataURL('image/jpeg', 0.72);
+            URL.revokeObjectURL(img.src); renderSpecials();
+            $('ct-msg').textContent = 'התמונה נוספה — לחצו "שמירה" כדי לעדכן את האפליקציה'; $('ct-msg').className = '';
+        };
+        img.src = URL.createObjectURL(file);
+    });
     $('sp-list').addEventListener('click', e => {
+        const pick = e.target.closest('[data-img]');
+        if (pick) { spImgFor = Number(pick.dataset.img); spFile.click(); return; }
+        const rm = e.target.closest('[data-noimg]');
+        if (rm) { delete specials[Number(rm.dataset.noimg)].image; renderSpecials(); return; }
         const b = e.target.closest('[data-del]'); if (!b) return;
         if (!confirm('למחוק את האירוע?')) return;
         specials.splice(Number(b.dataset.del), 1); renderSpecials();
@@ -268,7 +295,7 @@
         $('bn-title').value = bn.title || 'מצעד הריקודים פתוח להצבעה';
         $('bn-sub').value = bn.sub || 'בחרו את הריקודים האהובים עליכם';
         $('bn-url').value = bn.url || 'vote.html';
-        specials = Array.isArray(c.specials) ? c.specials.map(s => ({ date: s.date || '', title: s.title || '', place: s.place || '', kind: s.kind || 'dance', url: s.url || '' })) : [];
+        specials = Array.isArray(c.specials) ? c.specials.map(s => Object.assign({ date: s.date || '', title: s.title || '', place: s.place || '', kind: s.kind || 'dance', url: s.url || '' }, /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+\/]+=*$/.test(s.image || '') ? { image: s.image } : {})) : [];
         renderSpecials();
         $('st-events').textContent = specials.filter(s => s.date >= new Date().toISOString().slice(0, 10)).length;
     }
@@ -278,10 +305,11 @@
         if (bad) { $('ct-msg').textContent = 'לכל אירוע צריך תאריך ושם'; $('ct-msg').className = ''; return; }
         const data = {
             banner: { show: $('bn-show').checked, title: $('bn-title').value.trim().slice(0, 60), sub: $('bn-sub').value.trim().slice(0, 80), url: safeUrl($('bn-url').value) },
-            specials: specials.map(s => ({ date: s.date, title: s.title.trim().slice(0, 60), place: s.place.trim().slice(0, 80), kind: s.kind, url: safeUrl(s.url) })),
+            specials: specials.map(s => Object.assign({ date: s.date, title: s.title.trim().slice(0, 60), place: s.place.trim().slice(0, 80), kind: s.kind, url: safeUrl(s.url) }, /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+\/]+=*$/.test(s.image || '') ? { image: s.image } : {})),
             updatedAt: new Date().toISOString(),
             updatedBy: (firebase.app('admin').auth().currentUser || {}).email || ''
         };
+        if (JSON.stringify(data).length > 950000) { $('ct-msg').textContent = 'יותר מדי תמונות גדולות — הסירו תמונה מאירוע שעבר ונסו שוב'; $('ct-msg').className = ''; return; }
         $('ct-save').disabled = true; $('ct-msg').textContent = '';
         try {
             await db.collection('appConfig').doc('home').set(data);
