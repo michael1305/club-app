@@ -1205,18 +1205,55 @@ let _lastNfcSerial = null;
 let _lastNfcSerialTs = 0;
 let _lastNfcDupToast = 0;
 
-function parseNfcMessage(message) {
+function _nfcMessageTexts(message) {
+    const out = [];
     for (const record of message.records) {
         if (record.recordType === 'url' || record.recordType === 'text') {
-            try {
-                const decoder = new TextDecoder(record.encoding || 'utf-8');
-                const text = decoder.decode(record.data);
-                const id = extractMemberIdFromText(text);
-                if (id) return id;
-            } catch {}
+            try { out.push(new TextDecoder(record.encoding || 'utf-8').decode(record.data)); } catch {}
         }
     }
+    return out;
+}
+
+// Each written card carries a random token (&c=...) that is also saved in member.nfcTag.
+// A card is accepted at the door only while it is still linked: unlinking (nfcTag=null)
+// or writing a new card (new token) makes the old card stop working.
+// Returns a member id, null (unknown card) or { blocked: message }.
+function _nfcCardCheck(texts, serial) {
+    for (const text of texts) {
+        const id = extractMemberIdFromText(text);
+        if (!id) continue;
+        const member = getMembers().find(m => m.id === id);
+        if (!member) return id;
+        if (!member.nfcTag) return { blocked: `הכרטיס של ${member.name} בוטל (לא משויך). יש לשייך כרטיס מחדש.` };
+        const want = _nfcToken(member.nfcTag);
+        if (want && _nfcToken(text) !== want) return { blocked: `זה כרטיס ישן של ${member.name} שהוחלף בכרטיס חדש. הכרטיס לא בתוקף.` };
+        return id;
+    }
+    if (serial) return getMembers().find(m => m.nfcTag === serial)?.id || null;
     return null;
+}
+
+function _nfcToken(text) {
+    try { return new URL(text).searchParams.get('c') || null; } catch { return null; }
+}
+
+function _newNfcCardUrl(memberId) {
+    const token = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    return getUserUrl(memberId) + '&c=' + token;
+}
+
+// Shared by the Web NFC and native check-in readers
+function _nfcHandleCard(result) {
+    if (result && result.blocked) {
+        showCheckinResult(result.blocked, false);
+        setTimeout(startNfc, 300);
+    } else if (result) {
+        doCheckin(result);
+    } else {
+        showCheckinResult('כרטיס NFC לא מזוהה. יש לשייך אותו למשתתף תחילה.', false);
+        setTimeout(startNfc, 300);
+    }
 }
 
 function toggleNfc() {
@@ -1268,15 +1305,7 @@ function startNfc() {
             _lastNfcSerial = serial;
             _lastNfcSerialTs = now;
 
-            const memberId = parseNfcMessage(event.message) ||
-                getMembers().find(m => m.nfcTag === serial)?.id;
-            if (memberId) {
-                doCheckin(memberId);
-            } else {
-                showCheckinResult('כרטיס NFC לא מזוהה. יש לשייך אותו למשתתף תחילה.', false);
-                // Restart after unrecognized card
-                setTimeout(startNfc, 300);
-            }
+            _nfcHandleCard(_nfcCardCheck(_nfcMessageTexts(event.message), serial));
         };
 
         ndef.onreadingerror = () => {
@@ -1389,18 +1418,11 @@ function _startNfcNative(nfc) {
             _lastNfcSerial = serial;
             _lastNfcSerialTs = now;
 
-            let memberId = null;
+            const texts = [];
             for (const r of (tag.ndefMessage || [])) {
-                try { memberId = extractMemberIdFromText(_nfcRecordText(r)); } catch (e) { /* ignore */ }
-                if (memberId) break;
+                try { texts.push(_nfcRecordText(r)); } catch (e) { /* ignore */ }
             }
-            if (!memberId && serial) memberId = getMembers().find(m => m.nfcTag === serial)?.id;
-            if (memberId) {
-                doCheckin(memberId);
-            } else {
-                showCheckinResult('כרטיס NFC לא מזוהה. יש לשייך אותו למשתתף תחילה.', false);
-                setTimeout(startNfc, 300);
-            }
+            _nfcHandleCard(_nfcCardCheck(texts, serial));
         });
         await nfc.startScanning({ invalidateAfterFirstRead: false });
     }).then(() => {
@@ -1477,7 +1499,7 @@ function _assignNfcNative(nfc, memberId, member, url, onDone) {
                     _updateMember(memberId, { nfcTag: url });
                     _logMemberAction(memberId, '📱 שיוך כרטיס NFC');
                     showToast('כרטיס NFC נכתב ושויך בהצלחה ✓');
-                    if (onDone) onDone();
+                    if (onDone) onDone(url);
                 } catch (err) {
                     await end();
                     closeModal();
@@ -1508,7 +1530,7 @@ function assignNfc(memberId, onDone) {
     closeModal();
 
     if (nativeNfc) {
-        _assignNfcNative(nativeNfc, memberId, member, getUserUrl(memberId), onDone);
+        _assignNfcNative(nativeNfc, memberId, member, _newNfcCardUrl(memberId), onDone);
         return;
     }
 
@@ -1536,7 +1558,7 @@ function assignNfc(memberId, onDone) {
         </div>`);
 
     const ndef = new NDEFReader();
-    const url = getUserUrl(memberId);
+    const url = _newNfcCardUrl(memberId);
 
     ndef.write({ records: [{ recordType: 'url', data: url }] }, { signal: ac.signal, overwrite: true }).then(() => {
         finish();
@@ -1544,7 +1566,7 @@ function assignNfc(memberId, onDone) {
         _updateMember(memberId, { nfcTag: url });
         _logMemberAction(memberId, '📱 שיוך כרטיס NFC');
         showToast('כרטיס NFC נכתב ושויך בהצלחה ✓');
-        if (onDone) onDone();
+        if (onDone) onDone(url);
     }).catch(err => {
         finish();
         closeModal();
@@ -1591,9 +1613,9 @@ function savePunchCardSwap(memberId) {
     });
     _logMemberAction(memberId, `🎟️ העברה מכרטיסייה: ${n} כניסות`);
     showToast(`נוספו ${n} כניסות ✓ הצמד כרטיס NFC`);
-    assignNfc(memberId, () => {
+    assignNfc(memberId, (url) => {
         // Card written — go straight to today's entry (single / couple) without a second tap.
-        Object.assign(member, { nfcTag: getUserUrl(memberId) });
+        Object.assign(member, { nfcTag: url });
         _lastCheckinMemberId = null;
         doCheckin(memberId);
     });
