@@ -31,6 +31,7 @@
         .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
         .topbar { display: none; align-items: center; justify-content: space-between; background: var(--ink); color: #fff; padding: 10px 14px; }
         .topbar button { background: none; border: none; color: #fff; font-size: 1.5rem; cursor: pointer; }
+        .topbar .top-home { font-size: .95rem; font-weight: 700; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 5px 12px; }
         .page { flex: 1; overflow-y: auto; padding: 24px; }
         .page.frame { padding: 0; overflow: hidden; }
         .page iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
@@ -88,7 +89,7 @@
         <div class="side-foot"><div id="who"></div><button id="btn-out">התנתקות</button></div>
     </aside>
     <div class="main">
-        <div class="topbar"><b id="top-title">משרד אחורי</b><button id="btn-menu" aria-label="תפריט">☰</button></div>
+        <div class="topbar"><button id="btn-menu" aria-label="תפריט">☰</button><b id="top-title">משרד אחורי</b><button id="btn-home" class="top-home">🏠 ראשי</button></div>
 
         <section class="page" id="page-home">
             <h1>שלום 👋</h1>
@@ -143,11 +144,13 @@
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     // The existing back-office screens open inside the shell (same login: they all use the
     // "admin" Firebase app session from admin-auth.js).
-    const FRAMES = { club: 'admin.html?full=1', site: 'site-admin.html?office=1', contest: 'contest-admin.html' };
+    // ?v= forces a fresh copy (an old cached admin.html broke out of the frame)
+    const FV = '2';
+    const FRAMES = { club: 'admin.html?full=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
     const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', club: 'מועדון', site: 'אתר ההרקדות', contest: 'מצעד הריקודים' };
     let db = null;
 
-    function go(page) {
+    function go(page, fromHistory) {
         if (!TITLES[page]) page = 'home';
         document.querySelectorAll('.nav[data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === page));
         document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== 'page-' + page; });
@@ -155,11 +158,14 @@
         const holder = $('page-' + page);
         if (FRAMES[page] && !holder.querySelector('iframe')) holder.innerHTML = '<iframe src="' + FRAMES[page] + '" title="' + TITLES[page] + '"></iframe>';
         $('side').classList.remove('open');
-        try { history.replaceState(null, '', '#' + page); } catch (e) {}
+        // Each section is a history entry, so the phone's Back returns to the previous section (and to "ראשי")
+        if (!fromHistory) { try { if ((location.hash.replace('#', '') || 'home') !== page) history.pushState({ page }, '', '#' + page); } catch (e) {} }
     }
     document.querySelectorAll('.nav[data-page]').forEach(b => b.addEventListener('click', () => go(b.dataset.page)));
     document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
     $('btn-menu').addEventListener('click', () => $('side').classList.toggle('open'));
+    $('btn-home').addEventListener('click', () => go('home'));
+    window.addEventListener('popstate', e => go((e.state && e.state.page) || location.hash.replace('#', '') || 'home', true));
     $('btn-out').addEventListener('click', () => adminSignOut());
 
     // ---------- app content: appConfig/home ----------
@@ -227,7 +233,9 @@
         $('shell').hidden = false;
         const u = firebase.app('admin').auth().currentUser;
         $('who').textContent = (u && u.email || '').replace('@club-admin.local', '');
-        go(location.hash.replace('#', '') || 'home');
+        const first = location.hash.replace('#', '') || 'home';
+        if (first !== 'home') { try { history.replaceState({ page: 'home' }, '', '#home'); history.pushState({ page: first }, '', '#' + first); } catch (e) {} }
+        go(first, true);
         // appConfig/home (falls back to the built-in content of home.js when missing)
         try {
             const snap = await db.collection('appConfig').doc('home').get();
