@@ -17,7 +17,10 @@
 
     function setLang(l) {
         try { localStorage.setItem(KEY, l); } catch (e) { /* ignore */ }
-        location.replace(location.pathname + location.search.replace(/([?&])lang=(he|en)&?/, '$1').replace(/[?&]$/, '') + location.hash);
+        // A same-URL replace with a #hash only scrolls (no reload), so reload explicitly
+        const search = location.search.replace(/([?&])lang=(he|en)&?/, '$1').replace(/[?&]$/, '');
+        if (search !== location.search) location.replace(location.pathname + search + location.hash);
+        else location.reload();
     }
     window.I18N = { lang, en: EN, setLang, t: (he, en) => (EN ? en : he), tr: s => (EN ? translate(s) || s : s) };
     if (!EN) { document.addEventListener('DOMContentLoaded', addToggle); return; }
