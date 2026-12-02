@@ -2,6 +2,21 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8">
+<script>
+// Members only: a visitor this browser doesn't know as a club member goes to registration first (and comes back here after)
+(function () {
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get('member') === '1') { localStorage.setItem('club_vote_member', '1'); return; }
+    if (localStorage.getItem('club_member_id') || localStorage.getItem('club_vote_member')) return;
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf('vote_state_') === 0) { var s = JSON.parse(localStorage.getItem(k) || '{}'); if (s && (s.token || s.voted)) return; }
+    }
+    location.replace('register.html?next=vote' + (q.has('test') ? '&test=1' : ''));
+  } catch (e) { /* storage blocked: the server still checks membership */ }
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#070d24">
@@ -353,6 +368,7 @@ const byName = (a, b) => a.name.localeCompare(b.name, 'he');
 // ---- state (kept on the phone, so a reload continues where you were) ----
 let S = { name: '', phone: '', email: '', city: '', token: '', picks: { circle: [], couple: [], line: [] }, voted: false };
 try { Object.assign(S, JSON.parse(localStorage.getItem(STATE_KEY)) || {}); } catch (e) {}
+{ const q = new URLSearchParams(location.search); ['name', 'phone', 'email'].forEach(k => { const x = (q.get(k) || '').slice(0, 120); if (x && !S[k]) S[k] = k === 'phone' ? x.replace(/\D/g, '') : x; }); }
 function keep() { try { localStorage.setItem(STATE_KEY, JSON.stringify(S)); } catch (e) {} }
 let dances = CONTEST_DANCES, clips = {}, voteOpen = false;
 
