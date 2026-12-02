@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=6"></script>
+    <script src="i18n.js?v=7"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=21">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -185,6 +185,11 @@
         .photo-placeholder { background: #f1ece3; border: 2px dashed var(--gold); }
         .photo-btn { background: #f1ece3; color: var(--ink); border-radius: 999px; padding: 8px 16px; }
         .reg-submit { background: var(--red); border-radius: 16px; padding: 15px; font-size: 1.1rem; }
+        .reg-note { margin: 8px 0 0; color: var(--muted); font-size: .85rem; text-align: center; }
+        .reg-consent { display: flex; gap: 10px; align-items: flex-start; background: #faf7f1; border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 4px 0 12px; font-size: .92rem; line-height: 1.5; cursor: pointer; }
+        .reg-consent input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--red); }
+        .reg-privacy { margin: 12px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.55; }
+        .reg-privacy a { color: var(--red); }
         .reg-perks { margin: 16px 12px 0; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
         .reg-perks b { display: block; margin-bottom: 6px; }
         .reg-perks div { display: flex; gap: 10px; padding: 5px 0; color: #3b3833; }
@@ -242,9 +247,17 @@
                             <button type="button" class="photo-btn" id="btn-reg-gallery">🖼️ גלריה</button>
                         </div>
                     </div>
+                    <p class="reg-note">התמונה משמשת רק לזיהוי בכניסה ולא תפורסם.</p>
                 </div>
 
+                <!-- Marketing consent (Communications Law s.30A): separate, NOT pre-checked, registration works without it -->
+                <label class="reg-consent" for="reg-marketing">
+                    <input type="checkbox" id="reg-marketing" aria-labelledby="reg-marketing-text">
+                    <span id="reg-marketing-text">אני מאשר/ת לקבל ממחול ישראלי – גדי ביטון עדכונים, הודעות על הרקדות ואירועים ומבצעים ב-SMS, בוואטסאפ ובדוא"ל. אפשר לבטל בכל עת.</span>
+                </label>
+
                 <button class="reg-submit" id="reg-btn">הרשמה</button>
+                <p class="reg-privacy">מסירת הפרטים היא מרצונך ואינה חובה לפי חוק. הפרטים ישמשו לניהול הכרטיסייה, לזיהוי בכניסה ולקשר בנושא פעילות המועדון, ולא יועברו לאחרים. פרטים נוספים ב<a href="privacy.html">מדיניות הפרטיות</a>.</p>
             </div>
         </div>
         <div class="reg-perks" id="reg-perks">
@@ -283,6 +296,9 @@
             db.enablePersistence().catch(() => {});
 
             let _photoDataUrl = null;
+            // Stored with the member as proof of consent — keep identical to #reg-marketing-text (the Hebrew original,
+            // also when the page is shown in English)
+            const MARKETING_TEXT = 'אני מאשר/ת לקבל ממחול ישראלי – גדי ביטון עדכונים, הודעות על הרקדות ואירועים ומבצעים ב-SMS, בוואטסאפ ובדוא"ל. אפשר לבטל בכל עת.';
             let _cameraStream = null;
             let _facing = 'user';
 
@@ -422,6 +438,12 @@
                     };
                     if (email) data.email = email;
                     if (_photoDataUrl) data.photo = _photoDataUrl;
+                    // Marketing consent: yes/no + the exact Hebrew text shown + when (proof of consent)
+                    data.marketingConsent = !!document.getElementById('reg-marketing').checked;
+                    if (data.marketingConsent) {
+                        data.consentText = MARKETING_TEXT;
+                        data.consentAt = data.createdAt;
+                    }
                     return db.collection('members').doc(id).set(data).then(() =>
                         normPhone ? db.collection('phones').doc(normPhone).set({ createdAt: data.createdAt }) : null);
                 }).then(() => {

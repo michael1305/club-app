@@ -79,7 +79,7 @@ service cloud.firestore {
 
     // ---------------- members ----------------
     function memberCreateOk(d, memberId) {
-      return d.keys().hasOnly(['id','name','phone','email','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek'])
+      return d.keys().hasOnly(['id','name','phone','email','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt'])
         && d.id is string && d.id == memberId
         && d.name is string && d.name.size() > 0 && d.name.size() < 120
         && (!('phone' in d) || (d.phone is string && d.phone.size() < 40))
@@ -93,7 +93,11 @@ service cloud.firestore {
         && (!('nfcTag' in d) || d.nfcTag == null || (d.nfcTag is string && d.nfcTag.size() < 500))
         && (!('createdAt' in d) || isDateishBounded(d.createdAt, 40))
         && (!('registeredSelf' in d) || d.registeredSelf is bool)
-        && (!('lastBirthdayCheckinWeek' in d) || isDateishBounded(d.lastBirthdayCheckinWeek, 20));
+        && (!('lastBirthdayCheckinWeek' in d) || isDateishBounded(d.lastBirthdayCheckinWeek, 20))
+        // marketing consent (Communications Law s.30A): yes/no, the exact text shown, and when
+        && (!('marketingConsent' in d) || d.marketingConsent is bool)
+        && (!('consentText' in d) || (d.consentText is string && d.consentText.size() < 600))
+        && (!('consentAt' in d) || isDateishBounded(d.consentAt, 40));
     }
 
     function memberUpdateOk(newData, oldData, memberId) {
@@ -110,7 +114,10 @@ service cloud.firestore {
         && (!changed.hasAny(['days']) || (newData.days is list && newData.days.size() <= 7 && newData.days.hasOnly([0,1,2,3,4,5,6])))
         && (!changed.hasAny(['nfcTag']) || newData.nfcTag == null || (newData.nfcTag is string && newData.nfcTag.size() < 500))
         && (!changed.hasAny(['registeredSelf']) || newData.registeredSelf is bool)
-        && (!changed.hasAny(['lastBirthdayCheckinWeek']) || isDateishBounded(newData.lastBirthdayCheckinWeek, 20));
+        && (!changed.hasAny(['lastBirthdayCheckinWeek']) || isDateishBounded(newData.lastBirthdayCheckinWeek, 20))
+        && (!changed.hasAny(['marketingConsent']) || newData.marketingConsent is bool)
+        && (!changed.hasAny(['consentText']) || (newData.consentText is string && newData.consentText.size() < 600))
+        && (!changed.hasAny(['consentAt']) || isDateishBounded(newData.consentAt, 40));
     }
 
     // Public (anonymous) visitors can: read ONE member by id (their own card link),

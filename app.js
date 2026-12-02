@@ -283,7 +283,7 @@ function renderMembers() {
             ${avatarHtml(m)}
             <div class="card-info">
                 <h4>${escHtml(m.name)}</h4>
-                <p>${escHtml(m.phone)}</p>
+                <p>${escHtml(m.phone)}${m.marketingConsent === true ? ' · <span title="אישר/ה קבלת דיוור (SMS, וואטסאפ, דוא&quot;ל)" style="color:#1fa855;font-weight:700">📩 מאשר/ת דיוור</span>' : ''}</p>
             </div>
             <div class="card-actions">
                 ${badge}
