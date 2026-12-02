@@ -1502,13 +1502,13 @@ function _assignNfcNative(nfc, memberId, member, url, onDone, wipe) {
                 } catch (err) {
                     await end();
                     closeModal();
-                    showToast('שגיאה בכתיבה לכרטיס: ' + ((err && err.message) || 'ודא שהכרטיס ניתן לכתיבה'));
+                    alert('שגיאה בכתיבה לכרטיס: ' + ((err && err.message) || 'ודא שהכרטיס ניתן לכתיבה'));
                 }
             }
         } catch (err) {
             await end();
             closeModal();
-            showToast('לא ניתן להפעיל NFC: ' + ((err && err.message) || 'נסה שוב'));
+            alert('לא ניתן להפעיל NFC: ' + ((err && err.message) || 'נסה שוב'));
         }
     })();
 }
@@ -1571,7 +1571,7 @@ function assignNfc(memberId, onDone, wipe) {
             if (timedOut) showToast('לא זוהה כרטיס תוך 20 שניות. ודא ש-NFC פעיל, הצמד את הכרטיס לגב הטלפון ונסה שוב.');
             return;
         }
-        showToast('שגיאה בכתיבה לכרטיס: ' + (err.message || 'ודא שהכרטיס ניתן לכתיבה'));
+        alert('שגיאה בכתיבה לכרטיס: ' + (err.name ? err.name + ' - ' : '') + (err.message || 'ודא שהכרטיס ניתן לכתיבה'));
     });
 }
 
