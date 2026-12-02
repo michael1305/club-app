@@ -309,7 +309,9 @@
             };
             if (!firebase.apps.length) firebase.initializeApp(_cfg);
             const db = firebase.firestore();
-            db.enablePersistence().catch(() => {});
+            // No offline cache here (slow to open on iPhone Safari, useless for a one-time form).
+            // Sign in while the visitor is still typing, so the "register" tap only saves.
+            const _signIn = firebase.auth().signInAnonymously().catch(() => null);
 
             let _photoDataUrl = null;
             // From the contest vote page: ?next=vote (+ name/phone/email to prefill)
@@ -479,7 +481,7 @@
 
                 let id;
                 const normPhone = normalizePhone(phone);
-                firebase.auth().signInAnonymously().then(() => {
+                _signIn.then(() => firebase.auth().currentUser ? null : firebase.auth().signInAnonymously()).then(() => {
                     return normPhone ? db.collection('phones').doc(normPhone).get() : { exists: false };
                 }).then(snap => {
                     if (snap.exists) return Promise.reject({ duplicatePhone: true });
@@ -505,8 +507,11 @@
                         data.consentText = MARKETING_TEXT;
                         data.consentAt = data.createdAt;
                     }
-                    return db.collection('members').doc(id).set(data).then(() =>
-                        normPhone ? db.collection('phones').doc(normPhone).set({ createdAt: data.createdAt }) : null);
+                    // member + phone in one trip to the server
+                    const batch = db.batch();
+                    batch.set(db.collection('members').doc(id), data);
+                    if (normPhone) batch.set(db.collection('phones').doc(normPhone), { createdAt: data.createdAt });
+                    return batch.commit();
                 }).then(() => {
                     // Came from the contest vote (only club members vote): remember the member and go back to vote
                     if (NEXT_VOTE) { try { localStorage.setItem('club_member_id', id); } catch (e) { /* ignore */ } location.href = VOTE_URL({ name, phone, email }); return; }
