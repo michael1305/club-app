@@ -274,7 +274,7 @@
       <p class="muted" style="margin:8px 0 0;font-size:14px">ההצבעה וההגרלה בכפוף ל<a href="contest-rules.html" style="color:var(--gold)">תקנון</a>.</p>
       <div id="city-err" class="err"></div>
     </div>
-    <button id="city-btn" class="btn" type="submit">להצבעה ←</button>
+    <button id="city-btn" class="btn" type="submit">המשך ←</button>
     <button class="link" type="button" data-back="s-howto">חזרה</button>
   </form>
 
@@ -442,22 +442,25 @@ async function loadSettings() {
 $('go-howto').onclick = () => show('s-howto');
 // Club member signed in on this phone: no details form and no SMS — the club record is enough
 const MEMBER_ID = (() => { try { return localStorage.getItem('club_member_id') || ''; } catch (e) { return ''; } })();
-async function memberLogin(city) {
-  const j = await call('/member', { memberId: MEMBER_ID, city: city || '' });
-  if (j.phone && j.phone !== S.phone) { S.token = ''; S.voted = false; }
-  S.name = j.name || S.name; S.phone = j.phone || S.phone;
-  if (j.needCity) { keep(); $('m-city').value = ''; $('city-err').textContent = ''; show('s-city'); $('m-city').focus(); return; }
-  S.token = j.token; S.test = !!j.test; if (city) S.city = city;
-  if (j.voted) { S.voted = true; if (j.picks) S.picks = { circle: [], couple: [], line: [], ...j.picks }; keep(); showDone(); return; }
-  keep(); openPick();
+// Details come from the club record (no typing again); the phone is still proven with the SMS code.
+function toConfirm() {
+  $('f-name').value = S.name; $('f-phone').value = S.phone; $('f-email').value = S.email || ''; $('f-city').value = S.city;   // for "I want to fix"
+  $('c-name').textContent = S.name; $('c-phone').textContent = prettyPhone(S.phone); $('c-city').textContent = S.city; $('c-email').textContent = S.email || '—';
+  $('confirm-err').textContent = '';
+  show('s-confirm');
 }
-$('s-city').addEventListener('submit', async e => {
+async function memberLogin() {
+  const j = await call('/member', { memberId: MEMBER_ID });
+  if (j.phone !== S.phone) { S.token = ''; S.voted = false; }
+  Object.assign(S, { name: j.name || S.name, phone: j.phone, email: j.email || S.email || '', city: j.city || S.city || '' }); keep();
+  if (S.city.length < 2) { $('m-city').value = ''; $('city-err').textContent = ''; show('s-city'); $('m-city').focus(); return; }
+  toConfirm();
+}
+$('s-city').addEventListener('submit', e => {
   e.preventDefault();
-  const city = $('m-city').value.trim(), b = $('city-btn');
+  const city = $('m-city').value.trim();
   if (city.length < 2) { $('city-err').textContent = 'נא למלא יישוב מגורים'; return; }
-  b.disabled = true; $('city-err').textContent = '';
-  try { await memberLogin(city); } catch (err) { $('city-err').textContent = err.message; }
-  finally { b.disabled = false; }
+  S.city = city; keep(); toConfirm();
 });
 const detailsForm = () => { $('f-name').value = S.name; $('f-phone').value = S.phone; $('f-email').value = S.email || ''; $('f-city').value = S.city; show('s-details'); };
 $('go-details').onclick = async () => {
@@ -465,7 +468,7 @@ $('go-details').onclick = async () => {
     const b = $('go-details'), t = b.textContent;
     b.disabled = true; b.textContent = 'רגע…';
     try { await memberLogin(); return; }
-    catch (e) { if (e.status === 403) { toast(e.message); return; } }   // member not found / no mobile → regular form + SMS
+    catch (e) { /* member not found / no mobile → the regular form */ }
     finally { b.disabled = false; b.textContent = t; }
   }
   detailsForm();
