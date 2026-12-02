@@ -264,6 +264,20 @@
     <button class="link" type="button" data-back="s-howto">חזרה</button>
   </form>
 
+  <!-- 2b'. club member: only the city is missing -->
+  <form id="s-city" class="screen" hidden novalidate>
+    <img class="logo sm" src="contest-logo-2026.webp" alt="">
+    <h2 class="gold"><span class="nm"></span>עוד פרט אחד</h2>
+    <div class="card">
+      <label class="f" for="m-city">יישוב מגורים</label>
+      <input id="m-city" class="in" autocomplete="address-level2" maxlength="60" required>
+      <p class="muted" style="margin:8px 0 0;font-size:14px">ההצבעה וההגרלה בכפוף ל<a href="contest-rules.html" style="color:var(--gold)">תקנון</a>.</p>
+      <div id="city-err" class="err"></div>
+    </div>
+    <button id="city-btn" class="btn" type="submit">להצבעה ←</button>
+    <button class="link" type="button" data-back="s-howto">חזרה</button>
+  </form>
+
   <!-- 2c. confirm -->
   <section id="s-confirm" class="screen" hidden>
     <img class="logo sm" src="contest-logo-2026.webp" alt="">
@@ -426,7 +440,36 @@ async function loadSettings() {
 
 // ---- 1-2: welcome, instructions, details ----
 $('go-howto').onclick = () => show('s-howto');
-$('go-details').onclick = () => { $('f-name').value = S.name; $('f-phone').value = S.phone; $('f-email').value = S.email || ''; $('f-city').value = S.city; show('s-details'); };
+// Club member signed in on this phone: no details form and no SMS — the club record is enough
+const MEMBER_ID = (() => { try { return localStorage.getItem('club_member_id') || ''; } catch (e) { return ''; } })();
+async function memberLogin(city) {
+  const j = await call('/member', { memberId: MEMBER_ID, city: city || '' });
+  if (j.phone && j.phone !== S.phone) { S.token = ''; S.voted = false; }
+  S.name = j.name || S.name; S.phone = j.phone || S.phone;
+  if (j.needCity) { keep(); $('m-city').value = ''; $('city-err').textContent = ''; show('s-city'); $('m-city').focus(); return; }
+  S.token = j.token; S.test = !!j.test; if (city) S.city = city;
+  if (j.voted) { S.voted = true; if (j.picks) S.picks = { circle: [], couple: [], line: [], ...j.picks }; keep(); showDone(); return; }
+  keep(); openPick();
+}
+$('s-city').addEventListener('submit', async e => {
+  e.preventDefault();
+  const city = $('m-city').value.trim(), b = $('city-btn');
+  if (city.length < 2) { $('city-err').textContent = 'נא למלא יישוב מגורים'; return; }
+  b.disabled = true; $('city-err').textContent = '';
+  try { await memberLogin(city); } catch (err) { $('city-err').textContent = err.message; }
+  finally { b.disabled = false; }
+});
+const detailsForm = () => { $('f-name').value = S.name; $('f-phone').value = S.phone; $('f-email').value = S.email || ''; $('f-city').value = S.city; show('s-details'); };
+$('go-details').onclick = async () => {
+  if (MEMBER_ID) {
+    const b = $('go-details'), t = b.textContent;
+    b.disabled = true; b.textContent = 'רגע…';
+    try { await memberLogin(); return; }
+    catch (e) { if (e.status === 403) { toast(e.message); return; } }   // member not found / no mobile → regular form + SMS
+    finally { b.disabled = false; b.textContent = t; }
+  }
+  detailsForm();
+};
 function normPhone(p) { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return /^05\d{8}$/.test(d) ? d : ''; }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 $('f-phone').addEventListener('input', e => { const v = e.target.value.replace(/[^\d-]/g, ''); if (v !== e.target.value) e.target.value = v; });

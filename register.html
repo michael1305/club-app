@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=10"></script>
+    <script src="i18n.js?v=11"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=21">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -232,6 +232,12 @@
                 </div>
 
                 <div class="reg-field">
+                    <label for="reg-city">יישוב מגורים</label>
+                    <input type="text" id="reg-city" aria-required="true" aria-describedby="err-city" maxlength="60" placeholder="תל אביב" autocomplete="address-level2">
+                    <div class="reg-error" id="err-city" role="alert">נא להזין יישוב מגורים</div>
+                </div>
+
+                <div class="reg-field">
                     <label for="reg-birthdate">תאריך לידה</label>
                     <input type="date" id="reg-birthdate" aria-required="true" aria-describedby="err-birthdate">
                     <div class="reg-error" id="err-birthdate" role="alert">נא להזין תאריך לידה</div>
@@ -411,6 +417,7 @@
                 const phone = document.getElementById('reg-phone').value.trim();
                 const email = document.getElementById('reg-email').value.trim();
                 const birthDate = document.getElementById('reg-birthdate').value;
+                const city = document.getElementById('reg-city').value.trim().slice(0, 60);
                 let valid = true;
 
                 document.getElementById('err-phone').textContent = 'נא להזין מספר טלפון תקין';
@@ -422,6 +429,11 @@
                 document.getElementById('err-phone').classList.toggle('show', !phoneOk);
                 document.getElementById('reg-phone').classList.toggle('error', !phoneOk);
                 if (!phoneOk) valid = false;
+
+                const cityOk = city.length >= 2;
+                document.getElementById('err-city').classList.toggle('show', !cityOk);
+                document.getElementById('reg-city').classList.toggle('error', !cityOk);
+                if (!cityOk) valid = false;
 
                 document.getElementById('err-birthdate').classList.toggle('show', !birthDate);
                 document.getElementById('reg-birthdate').classList.toggle('error', !birthDate);
@@ -446,6 +458,7 @@
                         name,
                         phone,
                         birthDate,
+                        city,
                         balance: 0,
                         createdAt: new Date().toISOString(),
                         registeredSelf: true

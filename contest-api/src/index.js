@@ -11,6 +11,7 @@
 // Stage 2 — public voting (vote.html), any phone:
 //   POST /api/vote/send-otp {phone, name, email?, city, ios} → SMS code (limits: per phone, per IP, per day)
 //   POST /api/vote/verify   {phone, code}            → {token, voted, picks}
+//   POST /api/vote/member   {memberId, city?}        → club member already known on this phone: {token, voted, picks} (no SMS)
 //   POST /api/vote/submit   (Bearer vote token) {picks:{circle:[],couple:[],line:[]}} → final, once
 // Voters live in contestVoters/{phone}. Open/closed = contestConfig/vote.open (admin page);
 // Testers = contestVoteTesters/{phone}: NO SMS is sent (the code comes back on screen), they may
@@ -63,6 +64,7 @@ export default {
       if (path === '/api/picks' && req.method === 'GET') return json(200, await getPicks(ctx, req));
       if (path === '/api/vote/send-otp' && req.method === 'POST') return json(200, await voteSendOtp(ctx, req, await body(req)));
       if ((path === '/api/vote/verify' || path === '/api/vote/verify-otp') && req.method === 'POST') return json(200, await voteVerify(ctx, await body(req)));
+      if (path === '/api/vote/member' && req.method === 'POST') return json(200, await voteMember(ctx, await body(req)));
       if (path === '/api/vote/submit' && req.method === 'POST') return json(200, await voteSubmit(ctx, req, await body(req)));
       if (path === '/api/fb-login' && req.method === 'POST') return json(200, await fbLogin(ctx, req));
       if (path === '/api/picks' && req.method === 'POST') return json(200, await savePicks(ctx, req, await body(req)));
@@ -252,6 +254,26 @@ async function voteVerify(ctx, b) {
     return { token: await ctx.makeToken(phone, 'v'), voted: false, picks: null, name: otp.name || '', test: tester };
   }
   return { token: await ctx.makeToken(phone, 'v'), voted: true, picks: voter.picks || null, name: voter.name || '' };
+}
+
+// A club member signed in to the app (the unguessable member id is on their phone) votes
+// without typing details again and without an SMS: name, phone and city come from the club record.
+async function voteMember(ctx, b) {
+  const id = String(b.memberId || '');
+  if (!/^[A-Za-z0-9_.-]{4,100}$/.test(id)) throw new HttpError(404, 'חבר המועדון לא נמצא');
+  const m = await ctx.fsGet('members/' + id);
+  if (!m) throw new HttpError(404, 'חבר המועדון לא נמצא');
+  const phone = normalizePhone(m.phone);
+  if (!phone) throw new HttpError(422, 'אין במועדון מספר נייד לחבר הזה');
+  const name = cleanText(m.name, 80), email = cleanText(m.email, 120).toLowerCase();
+  const tester = await isTester(ctx, phone);
+  const voter = (await ctx.fsGet('contestVoters/' + phone)) || {};
+  if (!tester && voter.votedAt) return { token: await ctx.makeToken(phone, 'v'), voted: true, picks: voter.picks || null, name: voter.name || name, phone };
+  if (!tester && !(await voteIsOpen(ctx))) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
+  const city = cleanText(b.city || m.city || voter.city, 60);
+  if (city.length < 2) return { needCity: true, name, phone };
+  await ctx.fsSet('contestVoters/' + phone, { name, city, email, verifiedAt: new Date().toISOString(), consent: CONSENT_TEXT, via: 'member', ...(tester ? { test: true } : {}) });
+  return { token: await ctx.makeToken(phone, 'v'), voted: false, picks: null, name, phone, test: tester };
 }
 
 async function voteSubmit(ctx, req, b) {
