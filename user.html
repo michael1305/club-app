@@ -534,6 +534,17 @@
                     content.innerHTML = '<div class="not-found"><h2>הכרטיס נמחק</h2><p>המחיקה הסופית של הפרטים תתבצע לאחר טיפול הצוות.</p></div>';
                     return;
                 }
+                // Opened from an NFC card (link carries &c=<token>): only the card currently
+                // linked to the member opens it; an unlinked or replaced card is cancelled.
+                const cardToken = params.get('c');
+                if (cardToken) {
+                    let linked = null;
+                    try { linked = _member.nfcTag ? new URL(_member.nfcTag).searchParams.get('c') : null; } catch (e) {}
+                    if (linked !== cardToken) {
+                        content.innerHTML = '<div class="not-found"><h2>הכרטיס בוטל</h2><p>כרטיס זה כבר לא בתוקף. לפרטים פנו לצוות בהרקדה.</p></div>';
+                        return;
+                    }
+                }
                 const balance = num(_member.balance);
                 const balanceClass = balance <= 0 ? 'empty' : (balance <= 2 ? 'low' : '');
                 const vip = num(_member.vipSlots);   // free-entry (VIP) members have no paid balance to show

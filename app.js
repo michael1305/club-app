@@ -537,6 +537,7 @@ function showMemberDetails(id) {
                 <button class="btn btn-secondary" onclick="showMemberQR('${id}')">🔳 QR</button>
                 <button class="btn btn-secondary" onclick="sendMemberLink('${id}')">💬 וואטסאפ</button>
             </div>
+            ${!member.nfcTag ? `<button class="btn btn-secondary btn-block" style="margin-bottom:10px" onclick="assignNfc('${id}', null, true)">📵 מחיקת כרטיס NFC ישן (הצמד לטלפון)</button>` : ''}
             <button class="btn btn-danger btn-block" style="margin-bottom:18px" onclick="deleteMember('${id}')">🗑️ מחיקה</button>
             <div style="border-top:1px solid #eee;padding-top:12px;line-height:1.9">
                 <p>📞 ${escHtml(member.phone)}</p>
@@ -1443,7 +1444,7 @@ function _uriRecord(url) {
     return { tnf: 0x01, type: [0x55], id: [], payload: [code, ...Array.from(new TextEncoder().encode(rest))] };
 }
 
-function _assignNfcNative(nfc, memberId, member, url, onDone) {
+function _assignNfcNative(nfc, memberId, member, url, onDone, wipe) {
     const ac = new AbortController();
     _assignNfcAbort = ac;
     let listener = null, writing = false, ended = false, timedOut = false, timer = null;
@@ -1471,11 +1472,11 @@ function _assignNfcNative(nfc, memberId, member, url, onDone) {
         if (timedOut) showToast('לא זוהה כרטיס תוך 30 שניות. הצמד את הכרטיס לחלק העליון של גב הטלפון ונסה שוב.');
     });
 
-    openModal('שיוך כרטיס NFC - ' + member.name, `
+    openModal((wipe ? 'מחיקת כרטיס NFC - ' : 'שיוך כרטיס NFC - ') + member.name, `
         <div style="text-align:center">
             <p style="font-size:2.4rem;margin:0 0 8px">📱</p>
             <p style="font-weight:700;margin-bottom:6px">${isAndroid ? 'הצמד את הכרטיס לגב הטלפון והחזק' : 'הצמד את הכרטיס לחלק העליון של גב האייפון'}</p>
-            <p style="color:var(--text-light);font-size:0.9rem;margin-bottom:16px">ממתין לכרטיס (עד 30 שניות). כרטיס שכבר שויך יידרס.</p>
+            <p style="color:var(--text-light);font-size:0.9rem;margin-bottom:16px">ממתין לכרטיס (עד 30 שניות). ${wipe ? 'הכרטיס יימחק ולא יפעל יותר.' : 'כרטיס שכבר שויך יידרס.'}</p>
             <button class="btn btn-secondary btn-block" onclick="cancelAssignNfc()">ביטול</button>
         </div>`);
 
@@ -1496,9 +1497,7 @@ function _assignNfcNative(nfc, memberId, member, url, onDone) {
                     await nfc.write({ allowFormat: true, records: [_uriRecord(url)] });
                     end(isAndroid ? 3000 : 0);
                     closeModal();
-                    _updateMember(memberId, { nfcTag: url });
-                    _logMemberAction(memberId, '📱 שיוך כרטיס NFC');
-                    showToast('כרטיס NFC נכתב ושויך בהצלחה ✓');
+                    _nfcWritten(memberId, url, wipe);
                     if (onDone) onDone(url);
                 } catch (err) {
                     await end();
@@ -1515,7 +1514,7 @@ function _assignNfcNative(nfc, memberId, member, url, onDone) {
 }
 
 // onDone (optional): called after the card was written successfully.
-function assignNfc(memberId, onDone) {
+function assignNfc(memberId, onDone, wipe) {
     const nativeNfc = _nativeNfc();
     if (!nativeNfc && !('NDEFReader' in window)) {
         showToast(/iPhone|iPad|iPod/i.test(navigator.userAgent)
@@ -1530,7 +1529,7 @@ function assignNfc(memberId, onDone) {
     closeModal();
 
     if (nativeNfc) {
-        _assignNfcNative(nativeNfc, memberId, member, _newNfcCardUrl(memberId), onDone);
+        _assignNfcNative(nativeNfc, memberId, member, wipe ? _wipeNfcUrl() : _newNfcCardUrl(memberId), onDone, wipe);
         return;
     }
 
@@ -1549,23 +1548,21 @@ function assignNfc(memberId, onDone) {
         if (wasScanning) setTimeout(startNfc, 500);
     };
 
-    openModal('שיוך כרטיס NFC - ' + member.name, `
+    openModal((wipe ? 'מחיקת כרטיס NFC - ' : 'שיוך כרטיס NFC - ') + member.name, `
         <div style="text-align:center">
             <p style="font-size:2.4rem;margin:0 0 8px">📱</p>
             <p style="font-weight:700;margin-bottom:6px">הצמד את הכרטיס לגב הטלפון והחזק</p>
-            <p style="color:var(--text-light);font-size:0.9rem;margin-bottom:16px">ממתין לכרטיס (עד 20 שניות). כרטיס שכבר שויך יידרס.</p>
+            <p style="color:var(--text-light);font-size:0.9rem;margin-bottom:16px">ממתין לכרטיס (עד 20 שניות). ${wipe ? 'הכרטיס יימחק ולא יפעל יותר.' : 'כרטיס שכבר שויך יידרס.'}</p>
             <button class="btn btn-secondary btn-block" onclick="cancelAssignNfc()">ביטול</button>
         </div>`);
 
     const ndef = new NDEFReader();
-    const url = _newNfcCardUrl(memberId);
+    const url = wipe ? _wipeNfcUrl() : _newNfcCardUrl(memberId);
 
     ndef.write({ records: [{ recordType: 'url', data: url }] }, { signal: ac.signal, overwrite: true }).then(() => {
         finish();
         closeModal();
-        _updateMember(memberId, { nfcTag: url });
-        _logMemberAction(memberId, '📱 שיוך כרטיס NFC');
-        showToast('כרטיס NFC נכתב ושויך בהצלחה ✓');
+        _nfcWritten(memberId, url, wipe);
         if (onDone) onDone(url);
     }).catch(err => {
         finish();
@@ -1621,12 +1618,38 @@ function savePunchCardSwap(memberId) {
     });
 }
 
+// Unlinking: old cards hold only the member's personal link (same as their QR), so a card
+// tapped on a phone still opens the member's page. Wiping the card itself is the only way
+// to stop such a card; without the card in hand, the link is just removed in the system.
 function removeNfc(memberId) {
-    if (!confirm('לבטל את שיוך כרטיס ה-NFC למשתתף זה?')) return;
+    const member = getMembers().find(m => m.id === memberId);
+    if (!member) return;
+    openModal('ביטול שיוך כרטיס - ' + member.name, `
+        <p style="margin-bottom:14px">הכרטיס בידך? מומלץ למחוק אותו - כך הוא לא יכניס ולא יפתח את הכרטיסיה של המשתתף.</p>
+        <button class="btn btn-danger btn-block" style="padding:16px;margin-bottom:10px" onclick="assignNfc('${memberId}', null, true)">📱 מחיקת הכרטיס (הצמד לטלפון)</button>
+        <button class="btn btn-secondary btn-block" onclick="_unlinkNfcOnly('${memberId}')">הכרטיס לא אצלי - בטל שיוך בלבד</button>`);
+}
+
+function _unlinkNfcOnly(memberId) {
     _updateMember(memberId, { nfcTag: null });
     _logMemberAction(memberId, '🚫 ביטול שיוך כרטיס NFC');
     closeModal();
     showToast('שיוך הכרטיס בוטל');
+}
+
+// A wiped card holds only the club's address: no member id, so the door says "unknown card"
+function _wipeNfcUrl() { return getBaseUrl(); }
+
+function _nfcWritten(memberId, url, wipe) {
+    if (wipe) {
+        _updateMember(memberId, { nfcTag: null });
+        _logMemberAction(memberId, '🗑️ מחיקת כרטיס NFC וביטול שיוך');
+        showToast('הכרטיס נמחק והשיוך בוטל ✓');
+    } else {
+        _updateMember(memberId, { nfcTag: url });
+        _logMemberAction(memberId, '📱 שיוך כרטיס NFC');
+        showToast('כרטיס NFC נכתב ושויך בהצלחה ✓');
+    }
 }
 
 // ===== ALLOWED DAYS (guests & free-entry members) =====
