@@ -29,6 +29,7 @@
     const DAYS = { 'ראשון': 'Sunday', 'שני': 'Monday', 'שלישי': 'Tuesday', 'רביעי': 'Wednesday', 'חמישי': 'Thursday', 'שישי': 'Friday', 'שבת': 'Saturday' };
     const EXACT = {
         // brand / common
+        'יש לסמן את אישור מדיניות הפרטיות ותקנון ההצבעה': 'Please accept the privacy policy and the voting rules', 'יש לסמן את אישור מדיניות הפרטיות': 'Please accept the privacy policy',
         'קראתי ואני מאשר/ת את': 'I have read and accept the', 'מדיניות הפרטיות': 'privacy policy', 'ואת': 'and the', 'תקנון ההצבעה וההגרלה': 'voting and prize draw rules', '(חובה)': '(required)', '(רשות)': '(optional)', 'יש לסמן את האישור כדי להירשם': 'Please tick this box to register',
         'חסרים פרטים — מסומן באדום למעלה': 'Some details are missing — marked in red above',
         'יישוב מגורים': 'City of residence', 'נא להזין יישוב מגורים': 'Please enter your city', 'עוד פרט אחד': 'One more detail', 'תל אביב': 'Tel Aviv',
