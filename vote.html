@@ -99,7 +99,7 @@
   label.f { display: block; font-weight: 700; color: var(--gold-l); margin: 14px 0 6px; font-size: 16px; }
   input.in { width: 100%; font: inherit; font-size: 19px; padding: 13px 14px; border-radius: 12px; border: 1px solid rgba(242,199,92,.35); background: rgba(5,9,22,.65); color: #fff; outline: none; }
   input.in:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(242,199,92,.2); }
-  input.code { text-align: center; letter-spacing: 12px; font-size: 30px; font-weight: 800; direction: ltr; }
+  input.code { text-align: center; letter-spacing: 8px; font-size: 30px; font-weight: 800; direction: ltr; }
   .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; font-size: 15px; color: var(--soft); cursor: pointer; }
   .check input { width: 22px; height: 22px; flex: none; accent-color: var(--gold); margin-top: 1px; }
   .err { color: var(--bad); font-size: 15px; min-height: 20px; margin-top: 8px; text-align: center; }
@@ -307,9 +307,9 @@
     <img class="logo sm" src="contest-logo-2026.webp" alt="">
     <h2 class="gold"><span class="nm"></span>הקלד/י את הקוד</h2>
     <div class="card">
-      <p class="muted" style="margin:0 0 10px">שלחנו קוד בן 4 ספרות ב-SMS למספר <b id="code-phone" dir="ltr"></b>. אם הוא לא מגיע תוך דקה, בדקו ב"שולחים לא מוכרים".</p>
+      <p class="muted" style="margin:0 0 10px">שלחנו קוד בן 6 ספרות ב-SMS למספר <b id="code-phone" dir="ltr"></b>. אם הוא לא מגיע תוך דקה, בדקו ב"שולחים לא מוכרים".</p>
       <div id="test-code" class="prize" style="margin:0 0 12px" hidden></div>
-      <input id="f-code" aria-label="קוד בן 4 ספרות" class="in code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••" required>
+      <input id="f-code" aria-label="קוד בן 6 ספרות" class="in code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required>
       <div id="code-err" class="err" role="alert"></div>
     </div>
     <button id="code-btn" class="btn" type="submit">אישור ←</button>

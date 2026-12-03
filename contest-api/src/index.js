@@ -2,7 +2,7 @@
 //
 // Why a server at all: SMS goes through Micropay, whose token must stay secret, and the
 // club's Firebase project is on the free plan (no Cloud Functions). So this small API:
-//   POST /api/send-otp   {phone}        → 4-digit SMS code via Micropay (allowlisted phones only)
+//   POST /api/send-otp   {phone}        → 6-digit SMS code via Micropay (allowlisted phones only)
 //   POST /api/verify-otp {phone, code}  → {token, name}  (signed session token, 30 days)
 //   GET  /api/picks      (Bearer token) → {name, picks, open}
 //   POST /api/picks      (Bearer token) {picks:[ids]} → saves contestPicks/{phone}
@@ -69,7 +69,7 @@ export default {
     const path = new URL(req.url).pathname.replace(/\/+$/, '');
     try {
       const ctx = new Ctx(env);
-      if (path === '/api/send-otp' && req.method === 'POST') return json(200, await sendOtp(ctx, await body(req)));
+      if (path === '/api/send-otp' && req.method === 'POST') return json(200, await sendOtp(ctx, req, await body(req)));
       if (path === '/api/verify-otp' && req.method === 'POST') return json(200, await verifyOtp(ctx, await body(req)));
       if (path === '/api/picks' && req.method === 'GET') return json(200, await getPicks(ctx, req));
       if (path === '/api/vote/send-otp' && req.method === 'POST') return json(200, await voteSendOtp(ctx, req, await body(req)));
@@ -122,6 +122,8 @@ async function hit(ctx, key, max, span, msg) {
 async function hitIp(ctx, req, kind, max) {
   await hit(ctx, kind + '-' + (await ctx.hmac('ip:' + clientIp(req))).replace(/[^A-Za-z0-9]/g, '').slice(0, 24), max, 3600e3, 'יותר מדי בקשות מהרשת הזו — נסו שוב בעוד שעה');
 }
+// Pages that answer "is this number on the list" count every question, before looking, so nobody can go over all numbers
+const hitAsk = (ctx, req) => hitIp(ctx, req, 'ask-ip', 100);
 const hitDay = (ctx, kind, max, msg) => hit(ctx, kind, max, 864e5, msg || 'המערכת עמוסה כרגע — נסו שוב מחר');
 // Saves a new code for this phone: one a minute, five an hour
 async function newCode(ctx, path, tag, phone, code, extra = {}) {
@@ -144,13 +146,14 @@ async function useCode(ctx, path, tag, phone, code) {
 
 // ---------------- handlers ----------------
 
-async function sendOtp(ctx, b) {
+async function sendOtp(ctx, req, b) {
   const phone = normalizePhone(b.phone);
   if (!phone) throw new HttpError(400, 'מספר טלפון לא תקין');
+  await hitAsk(ctx, req);
   if (!(await ctx.fsGet('contestInstructors/' + phone))) throw new HttpError(403, 'המספר הזה לא מופיע ברשימת המרקידים');
   if (!(await ctx.stage1Open())) throw new HttpError(403, 'הבחירה נסגרה');
 
-  const code = String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
+  const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
   const rec = await newCode(ctx, 'contestOtps', 'o', phone, code);
   // If the SMS doesn't go out, don't make the person wait 60s before trying again.
   const unblock = () => ctx.fsSet('contestOtps/' + phone, { ...rec, sentAt: 0 }).catch(() => {});
@@ -181,7 +184,7 @@ async function sendOtp(ctx, b) {
 async function verifyOtp(ctx, b) {
   const phone = normalizePhone(b.phone);
   const code = String(b.code || '').replace(/\D/g, '');
-  if (!phone || code.length !== 4) throw new HttpError(400, 'קוד לא תקין');
+  if (!phone || code.length !== 6) throw new HttpError(400, 'קוד לא תקין');
 
   const otp = await useCode(ctx, 'contestOtps', 'o', phone, code);
   await ctx.fsSet('contestOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });   // one use only
@@ -226,6 +229,7 @@ async function voteSendOtp(ctx, req, b) {
   if (name.length < 2) throw new HttpError(400, 'נא למלא שם מלא');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new HttpError(400, 'כתובת האימייל לא תקינה');
   if (city.length < 2) throw new HttpError(400, 'נא למלא יישוב מגורים');
+  await hitAsk(ctx, req);
   const tester = await isTester(ctx, phone);
   // preview (vote.html?test=1): a real SMS before voting opens, so the owner can try the whole flow; sending the vote stays blocked
   const st = await voteState(ctx);
@@ -236,7 +240,7 @@ async function voteSendOtp(ctx, req, b) {
 
   await hitIp(ctx, req, 'vote-ip', VOTE_IP_PER_HOUR);   // hashed, never stored raw
   await hitDay(ctx, 'vote-day', VOTE_DAILY_SMS_CAP);
-  const code = String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
+  const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
   const rec = await newCode(ctx, 'contestVoteOtps', 'v', phone, code, { name, city, email });
   const unblock = () => ctx.fsSet('contestVoteOtps/' + phone, { ...rec, sentAt: 0 }).catch(() => {});
 
@@ -250,7 +254,7 @@ async function voteSendOtp(ctx, req, b) {
 async function voteVerify(ctx, b) {
   const phone = normalizePhone(b.phone);
   const code = String(b.code || '').replace(/\D/g, '');
-  if (!phone || code.length !== 4) throw new HttpError(400, 'קוד לא תקין');
+  if (!phone || code.length !== 6) throw new HttpError(400, 'קוד לא תקין');
   const otp = await useCode(ctx, 'contestVoteOtps', 'v', phone, code);
   await ctx.fsSet('contestVoteOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });
   const test = await isTester(ctx, phone) || (await voteState(ctx)).testing;
@@ -313,12 +317,11 @@ const REG_IP_PER_HOUR = 40, REG_DAILY_SMS_CAP = 1500;
 async function clubSendOtp(ctx, req, b) {
   const phone = normalizePhone(b.phone);
   if (!phone) throw new HttpError(400, 'נא להזין מספר טלפון נייד ישראלי (מתחיל ב-05)');
+  await hitAsk(ctx, req);
   if (await ctx.fsGet('phones/' + phone)) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
   await hitIp(ctx, req, 'reg-ip', REG_IP_PER_HOUR);
   await hitDay(ctx, 'reg-day', REG_DAILY_SMS_CAP);
-  // 6 digits; an old copy of the page still asks for 4
-  const min = b.digits === 6 ? 100000 : 1000;
-  const code = String(min + (crypto.getRandomValues(new Uint32Array(1))[0] % (9 * min)));
+  const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
   const rec = await newCode(ctx, 'clubRegOtps', 'r', phone, code);
   const unblock = () => ctx.fsSet('clubRegOtps/' + phone, { ...rec, sentAt: 0 }).catch(() => {});
   const msg = b.ios
@@ -332,15 +335,14 @@ const PHOTO_RE = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/;
 async function clubRegister(ctx, b) {
   const phone = normalizePhone(b.phone);
   const code = String(b.code || '').replace(/\D/g, '');
-  if (!phone || ![4, 6].includes(code.length)) throw new HttpError(400, 'קוד לא תקין');
+  if (!phone || code.length !== 6) throw new HttpError(400, 'קוד לא תקין');
   const otp = await useCode(ctx, 'clubRegOtps', 'r', phone, code);
   if (await ctx.fsGet('phones/' + phone)) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
   const doc = newMember(b.member || {}, phone, true);
   await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });
   await ctx.fsSet('members/' + doc.id, doc);
   await ctx.fsSet('phones/' + phone, { createdAt: doc.createdAt });
-  // A 4-digit code is too short to open the back office
-  return { id: doc.id, ...(code.length === 6 ? await staffLogin(ctx, phone) : {}) };
+  return { id: doc.id, ...(await staffLogin(ctx, phone)) };
 }
 // Checks the form and builds the member. verified: the phone was proven by SMS (Israel); otherwise abroad, where the city is optional
 function newMember(m, phone, verified) {

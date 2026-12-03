@@ -2613,6 +2613,7 @@ function escJsAttr(str) {
         .replace(/\\/g, '\\\\')
         .replace(/'/g, "\\'")
         .replace(/[\r\n]/g, ' ')
+        .replace(/&/g, '&amp;')   // before ": text like &#39; must not turn back into a quote
         .replace(/"/g, '&quot;');
 }
 

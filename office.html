@@ -290,7 +290,7 @@
     $('btn-out-home').addEventListener('click', () => adminSignOut());
 
     // ---------- app content: appConfig/home ----------
-    // Read by home.js (public read). Shape: { banner:{show,title,sub,url}, specials:[{date,title,place,kind,url}], updatedAt, updatedBy }
+    // Read by home.js (public read). Shape: { banner:{show,title,sub,url}, specials:[{date,title,place,kind,url}], updatedAt }
     const KINDS = [['dance', '🕎 הרקדה מיוחדת (חנוכה וכד׳)'], ['artists', '🎤 הרקדת אומנים / אורחים'], ['contest', '🏆 מצעד / תחרות'], ['event', '⭐ אירוע אחר']];
     let specials = [];
     const PICS = {};      // eventPics id → data URL (pictures that open on a tap)
@@ -396,8 +396,7 @@
         const data = {
             banner: { show: $('bn-show').checked, title: $('bn-title').value.trim().slice(0, 60), sub: $('bn-sub').value.trim().slice(0, 80), url: safeUrl($('bn-url').value) },
             specials: specials.map(s => Object.assign({ date: s.date, title: s.title.trim().slice(0, 60), place: s.place.trim().slice(0, 80), kind: s.kind, url: safeUrl(s.url) }, /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+\/]+=*$/.test(s.image || '') ? { image: s.image } : {}, picOf(s))),
-            updatedAt: new Date().toISOString(),
-            updatedBy: adminWho(firebase.app('admin').auth().currentUser)
+            updatedAt: new Date().toISOString()   // public document: never who saved it
         };
         if (JSON.stringify(data).length > 950000) { $('ct-msg').textContent = 'יותר מדי תמונות גדולות — הסירו תמונה מאירוע שעבר ונסו שוב'; $('ct-msg').className = ''; return; }
         $('ct-save').disabled = true; $('ct-msg').textContent = '';

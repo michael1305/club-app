@@ -60,6 +60,30 @@ check('no staff phone numbers in public code', ['firestore.rules', 'admin-auth.j
 check('every page that loads outside scripts has a CSP', fs.readdirSync(root).filter(f => /\.html$/.test(f) && /<script[^>]+https:/.test(read(f))).every(f => /Content-Security-Policy/.test(read(f))));
 check('service worker never stores database answers', /never data from the database/.test(read('sw.js')));
 
+// --- 2026-12-03 second review ---
+const fnBody = name => { const i = worker.indexOf('async function ' + name + '('); return i < 0 ? '' : worker.slice(i, worker.indexOf('\n}\n', i)); };
+// Who is a member / instructor must not be checkable without a limit: the count comes before any database look-up
+check('worker: number look-ups are limited before they are answered', ['sendOtp', 'voteSendOtp', 'clubSendOtp', 'clubLoginOtp', 'staffSendOtp'].every(fn => {
+  const b = fnBody(fn), limit = b.search(/hitAsk\(|hitIp\(/), look = b.search(/fsGet\(|isTester\(|memberByPhone\(/);
+  return limit > 0 && look > limit;
+}));
+check('worker: every SMS code has 6 digits', !/String\(1000 \+|\? 100000 : 1000|code\.length !== 4|\[4, 6\]/.test(worker));
+check('public documents never say which staff member saved them', !/updatedBy|sentBy/.test(rulesCode) && ['office.html', 'site-admin.html', 'admin-push.js'].every(f => !/(updatedBy|sentBy):/.test(read(f))));
+// Text inside onclick="fn('...')": the browser decodes HTML entities first, so &#39; must not become a quote
+for (const f of ['app.js', 'guest.html']) {
+  const src = (/function escJsAttr\(str\) \{[\s\S]*?;\n\s*\}/.exec(read(f)) || [''])[0];
+  const decode = s => s.replace(/&(#39|quot|lt|gt|amp);/g, (m, e) => ({ '#39': "'", quot: '"', lt: '<', gt: '>', amp: '&' }[e]));
+  const box = { hit: false, got: null };
+  vm.createContext(box);
+  const same = ["x&#39;);hit=true;//", "x');hit=true;//", '"><b>', 'a\\', 'a&amp;#39;b'].every(t => {
+    box.t = t;
+    const attr = vm.runInContext(src + '\nescJsAttr(t)', box);
+    vm.runInContext("function fn(v) { got = v; }\nfn('" + decode(attr) + "')", box);
+    return box.got === t && !attr.includes('"');
+  });
+  check(f + ': escJsAttr cannot be broken out of', same && box.hit === false);
+}
+
 // unit test of _safeDocs from app.js
 const start = appJs.indexOf('const SAFE_ID_RE');
 const end = appJs.indexOf('\n}\n', appJs.indexOf('function _safeDocs')) + 3;

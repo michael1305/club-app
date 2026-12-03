@@ -43,8 +43,7 @@ async function sendPush() {
     try {
         const id = generateId();
         await _db.collection('pushMessages').doc(id).set({
-            id, title, body, url: url || '', status: 'pending', createdAt: new Date().toISOString(),
-            sentBy: adminWho(firebase.app('admin').auth().currentUser)
+            id, title, body, url: url || '', status: 'pending', createdAt: new Date().toISOString()   // public document: never who sent it
         });
         let page = '', res = null;
         for (let i = 0; i < 200; i++) {

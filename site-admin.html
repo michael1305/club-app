@@ -424,8 +424,7 @@ async function save() {
   try {
     await db.collection('sitePages').doc(pageId).set({
       data: JSON.stringify(data),
-      updatedAt: new Date().toISOString(),
-      updatedBy: (siteApp.auth().currentUser || {}).email || ''
+      updatedAt: new Date().toISOString()   // public document: never who saved it
     });
     dirty = false;
     status('✅ נשמר ופורסם — העמוד באתר מתעדכן מיד');

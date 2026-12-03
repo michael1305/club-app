@@ -418,10 +418,9 @@ service cloud.firestore {
       // Club admins too since 2026-12-02 (unified back office office.html: "everyone sees everything" for now)
       allow write: if (siteEditor() || contentStaff())
         && pageId in ['beginners', 'harkadot']
-        && request.resource.data.keys().hasOnly(['data', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
         && request.resource.data.data is string && request.resource.data.data.size() < 300000
-        && isDateishBounded(request.resource.data.updatedAt, 40)
-        && (!('updatedBy' in request.resource.data) || (request.resource.data.updatedBy is string && request.resource.data.updatedBy.size() < 200));
+        && isDateishBounded(request.resource.data.updatedAt, 40);
     }
 
     // Pictures uploaded from site-admin.html, referenced from page content as "img:<id>".
@@ -468,7 +467,7 @@ service cloud.firestore {
     match /appConfig/{docId} {
       allow read: if true;
       allow write: if contentStaff() && docId == 'home'
-        && request.resource.data.keys().hasOnly(['banner', 'specials', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['banner', 'specials', 'updatedAt'])
         && request.resource.data.banner is map
         && request.resource.data.specials is list && request.resource.data.specials.size() <= 40
         && isDateishBounded(request.resource.data.updatedAt, 40);
@@ -643,7 +642,7 @@ service cloud.firestore {
     match /pushMessages/{msgId} {
       allow read: if true;
       allow create: if clubStaff() && safeId(msgId)
-        && request.resource.data.keys().hasOnly(['id','title','body','url','createdAt','status','sentBy'])
+        && request.resource.data.keys().hasOnly(['id','title','body','url','createdAt','status'])
         && request.resource.data.id == msgId
         && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
         && (!('body' in request.resource.data) || (request.resource.data.body is string && request.resource.data.body.size() <= 300))
