@@ -300,7 +300,7 @@ function mailChannels(m) {
 
 function avatarHtml(member, size = 44) {
     if (isSafeImageDataUrl(member.photo)) {
-        return `<img src="${member.photo}" class="avatar" style="width:${size}px;height:${size}px">`;
+        return `<img src="${escHtml(member.photo)}" class="avatar" style="width:${size}px;height:${size}px">`;
     }
     const initial = (member.name || '?').trim().charAt(0);
     return `<div class="avatar avatar-placeholder" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px">${escHtml(initial)}</div>`;
@@ -587,7 +587,7 @@ function showMemberDetails(id) {
                 ${allCheckins.slice(-5).reverse().map(c => `
                     <div class="recent-item">
                         <span>${formatDateTime(new Date(c.ts))}</span>
-                        <span>${c.label}</span>
+                        <span>${escHtml(c.label)}</span>
                     </div>
                 `).join('')}` : ''}
                 ${payments.length === 0 && allCheckins.length === 0 ? '<p style="color:#b2bec3;text-align:center;padding:20px">אין פעילות עדיין</p>' : ''}
@@ -596,7 +596,7 @@ function showMemberDetails(id) {
                 ${allActivity.length > 0 ? allActivity.slice(0, 20).map(a => `
                     <div class="recent-item">
                         <span>${formatDateTime(new Date(a.ts))}</span>
-                        <span>${a.label}</span>
+                        <span>${escHtml(a.label)}</span>
                     </div>
                 `).join('') : '<p style="color:#b2bec3;text-align:center;padding:20px">אין פעילות עדיין</p>'}
             </div>
@@ -646,7 +646,7 @@ function showEditMember(id) {
         </div>
         <div class="form-group">
             <label>תאריך לידה</label>
-            <input type="date" id="edit-birthdate" value="${member.birthDate || ''}">
+            <input type="date" id="edit-birthdate" value="${escHtml(member.birthDate || '')}">
         </div>
         ${photoFieldHtml(member.photo)}
         ${member.photo ? `<button class="btn btn-secondary" onclick="document.getElementById('photo-preview').innerHTML='<div class=&quot;avatar avatar-placeholder&quot; style=&quot;width:90px;height:90px;font-size:36px&quot;>?</div>';pendingPhotoData=null">הסר תמונה</button>` : ''}

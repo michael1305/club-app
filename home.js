@@ -500,11 +500,14 @@
     const dnName = d => (DN_EN && d.nameEn) || d.nameHe;
     const dnF = (d, k) => (DN_EN && d[k + 'En']) || d[k];
     async function fetchDancesFirestore() {
-        const base = 'https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/dances?pageSize=300';
+        // Through our server, which remembers the list; straight from the database only if it doesn't answer
+        const own = 'https://club-contest-api.contest-api.workers.dev/api/dances?page=';
+        const base = 'https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/dances?pageSize=300&pageToken=';
+        const get = async u => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
         const out = [];
         let token = '';
         for (let i = 0; i < 10; i++) {
-            const j = await (await fetch(base + (token ? '&pageToken=' + encodeURIComponent(token) : ''), { cache: 'no-store' })).json();
+            const t = encodeURIComponent(token), j = await get(own + t).catch(() => get(base + t));
             (j.documents || []).forEach(doc => {
                 const o = {};
                 Object.entries(doc.fields || {}).forEach(([k, v]) => { if (v && 'stringValue' in v) o[k] = v.stringValue; });

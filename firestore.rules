@@ -50,12 +50,12 @@ service cloud.firestore {
     // Club admins (admin.html). Phone-number admins log in as <phone>@club-admin.local.
     function isAdmin() {
       return hasUid([
-        '3RdIeBqefGeVKvkE1H7JoG31hK12',   // info@av.co.il
-        'HO0dyP1wtaP2FH4ymmH77idoHCy2',   // 0523536536@club-admin.local
-        'EhAQXpFKXgaf9HDeKlyy5BbPgym1',   // 0524444500@club-admin.local
-        'EMVUf7TXgMga31DjgRu5zECpXS92',   // 0547448240@club-admin.local
-        'gTOX6beyRGQr0n7TS41YqpU8CZw2',   // 0528588408@club-admin.local
-        'F7VHcyKWTIZ4snKIOVuWhA4002C2'    // TEMPORARY google-review@club-admin.local (store reviewers) - REMOVE right after Google Play production approval (~2026-11-26), then delete that Auth user
+        '3RdIeBqefGeVKvkE1H7JoG31hK12',
+        'HO0dyP1wtaP2FH4ymmH77idoHCy2',
+        'EhAQXpFKXgaf9HDeKlyy5BbPgym1',
+        'EMVUf7TXgMga31DjgRu5zECpXS92',
+        'gTOX6beyRGQr0n7TS41YqpU8CZw2',
+        'F7VHcyKWTIZ4snKIOVuWhA4002C2'    // TEMPORARY google-review (store reviewers) - REMOVE right after Google Play production approval (~2026-11-26), then delete that Auth user
       ]) || isStaff();
     }
 
@@ -199,7 +199,8 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if clubStaff() || guestStaff();   // guest.html marathon picker
       allow list: if contestBot() && request.query.limit <= 5;   // Worker: find a member by phone (club/login)
-      allow delete: if clubStaff() || (signedIn() && resource.data.get('balance', 0) == 0);
+      // a member who leaves: through the Worker (club/leave), which also frees the phone number
+      allow delete: if clubStaff() || (contestBot() && resource.data.get('balance', 0) == 0);
       allow create: if safeId(memberId) && (clubStaff() && memberCreateOk(request.resource.data, memberId)
         // self-registration: only through the Worker, after the SMS code proved the phone (club/register)
         || contestBot() && memberCreateOk(request.resource.data, memberId)
@@ -241,15 +242,15 @@ service cloud.firestore {
       allow list, delete: if clubStaff();
     }
 
-    // Duplicate-phone index used by register.html: anyone can check whether a phone is
-    // already registered / claim it once. It holds NO member id on purpose (a phone must
+    // Duplicate-phone index. It holds NO member id on purpose (a phone must
     // never lead to a member profile); only the admin can change or remove entries.
     match /phones/{phoneKey} {
-      allow get: if signedIn();
+      // Only staff and the Worker: a stranger could check who is a member, or free a number that is taken
+      allow get: if clubStaff() || contestBot();
       allow create: if (clubStaff() || contestBot()) && phoneKey.matches('^[0-9]{1,20}$')
         && request.resource.data.keys().hasOnly(['createdAt']);
       allow list, update: if clubStaff();
-      allow delete: if signedIn();   // removed when a member deletes their own account
+      allow delete: if clubStaff() || contestBot();
     }
 
     // ---------------- payments ----------------
@@ -406,9 +407,9 @@ service cloud.firestore {
     // then add its UID below and deploy rules.
     function siteEditor() {
       return hasUid([
-        '2WDjPCdfDDbMgKmJpjw3wmadFPA3',   // 0528114026@site-editor.local
-        '1cX8A1nCaLYPsqo0bd8zTUkc68y2',   // 0547448240@site-editor.local
-        'ifY1wNdS7getKaqDpVMDfghEZpH2'    // 0524444500@site-editor.local
+        '2WDjPCdfDDbMgKmJpjw3wmadFPA3',
+        '1cX8A1nCaLYPsqo0bd8zTUkc68y2',
+        'ifY1wNdS7getKaqDpVMDfghEZpH2'
       ]);
     }
 

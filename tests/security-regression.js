@@ -24,8 +24,8 @@ function check(name, ok) {
 // --- 2026-11-23: allowlists by email could be claimed by signing up an unused address ---
 check('rules: no access decision uses request.auth.token.email', !/token\.email/.test(rulesCode));
 check('rules: hasUid() checks request.auth.uid', /request\.auth\.uid in uids/.test(rulesCode));
-check('rules: isAdmin/siteEditor/contestBot/contestAdmin all use hasUid()',
-  ['isAdmin', 'siteEditor', 'contestBot', 'contestAdmin'].every(fn => {
+check('rules: isAdmin/siteEditor/contestBot/contentStaff all use hasUid()',
+  ['isAdmin', 'siteEditor', 'contestBot', 'contentStaff'].every(fn => {
     const i = rulesCode.indexOf('function ' + fn + '()');
     return i >= 0 && rulesCode.slice(i, rulesCode.indexOf('\n    }', i)).includes('hasUid(');
   }));
@@ -49,6 +49,16 @@ check('rules safeId() and app.js SAFE_ID_RE are identical', !!rulesRe && rulesRe
 
 // --- 2026-11-24: contest-admin self sign-up let anyone claim a listed phone first ---
 check("contest-admin.html has no self sign-up", !/createUserWithEmailAndPassword/.test(read("contest-admin.html")));
+
+// --- 2026-12-03 security review ---
+const worker = read('contest-api/src/index.js');
+check('rules: strangers cannot read or delete the phones index', !/match \/phones[\s\S]*?signedIn\(\)[\s\S]*?\n    \}/.test(rulesCode.slice(rulesCode.indexOf('match /phones'), rulesCode.indexOf('function paymentCreateOk'))));
+check('worker: a member keeps exactly the phone that was verified', !/cleanText\(m\.phone, 30\) \|\| phone/.test(worker));
+check('worker: every code check goes through useCode()', (worker.match(/safeEqual\(otp\.codeHash/g) || []).length === 1);
+check('worker: push goes only to real push services', /push\\\.apple\\\.com/.test(worker));
+check('no staff phone numbers in public code', ['firestore.rules', 'admin-auth.js', 'site-admin.html', 'office.html'].every(f => !/\b05\d{8}\b/.test(read(f))));
+check('every page that loads outside scripts has a CSP', fs.readdirSync(root).filter(f => /\.html$/.test(f) && /<script[^>]+https:/.test(read(f))).every(f => /Content-Security-Policy/.test(read(f))));
+check('service worker never stores database answers', /never data from the database/.test(read('sw.js')));
 
 // unit test of _safeDocs from app.js
 const start = appJs.indexOf('const SAFE_ID_RE');

@@ -78,6 +78,8 @@ export default {
       if (path === '/api/club/send-otp' && req.method === 'POST') return json(200, await clubSendOtp(ctx, req, await body(req)));
       if (path === '/api/club/register' && req.method === 'POST') return json(200, await clubRegister(ctx, await body(req)));
       if (path === '/api/club/register-abroad' && req.method === 'POST') return json(200, await clubRegisterAbroad(ctx, req, await body(req)));
+      if (path === '/api/club/leave' && req.method === 'POST') return json(200, await clubLeave(ctx, await body(req)));
+      if (path === '/api/dances' && req.method === 'GET') return new Response(await dancesPage(ctx, new URL(req.url).searchParams.get('page') || ''), { headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
       if (path === '/api/club/login-otp' && req.method === 'POST') return json(200, await clubLoginOtp(ctx, req, await body(req)));
       if (path === '/api/club/login' && req.method === 'POST') return json(200, await clubLogin(ctx, await body(req)));
       if (path === '/api/staff/check' && req.method === 'POST') return json(200, await staffCheck(ctx, await body(req)));
@@ -105,6 +107,41 @@ function normalizePhone(p) {
   return /^05\d{8}$/.test(d) ? d : '';
 }
 
+// ---------------- limits (every one is atomic: parallel requests cannot slip past) ----------------
+// One address. An IPv6 customer owns a whole /64, so only that part counts.
+function clientIp(req) {
+  const ip = req.headers.get('CF-Connecting-IP') || 'none';
+  if (!ip.includes(':')) return ip;
+  const [a, b] = ip.split('::'), head = a ? a.split(':') : [], tail = b ? b.split(':') : [];
+  return (b === undefined ? head : [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail]).slice(0, 4).join(':');
+}
+// Counts this call; refuses after max calls in the same hour / day
+async function hit(ctx, key, max, span, msg) {
+  if (await ctx.fsCount('contestVoteLimits/' + key + '-' + Math.floor(Date.now() / span)) > max) throw new HttpError(429, msg);
+}
+async function hitIp(ctx, req, kind, max) {
+  await hit(ctx, kind + '-' + (await ctx.hmac('ip:' + clientIp(req))).replace(/[^A-Za-z0-9]/g, '').slice(0, 24), max, 3600e3, 'יותר מדי בקשות מהרשת הזו — נסו שוב בעוד שעה');
+}
+const hitDay = (ctx, kind, max, msg) => hit(ctx, kind, max, 864e5, msg || 'המערכת עמוסה כרגע — נסו שוב מחר');
+// Saves a new code for this phone: one a minute, five an hour
+async function newCode(ctx, path, tag, phone, code, extra = {}) {
+  const codeHash = await ctx.hmac(tag + ':' + phone + ':' + code), now = Date.now();
+  return await ctx.fsTake(path + '/' + phone, prev => {
+    if (prev.sentAt && now - prev.sentAt < 60e3) throw new HttpError(429, 'קוד נשלח לפני רגע — אפשר לבקש חדש בעוד דקה');
+    const inWindow = prev.windowStart && now - prev.windowStart < 3600e3, sendCount = inWindow ? (prev.sendCount || 0) : 0;
+    if (sendCount >= 5) throw new HttpError(429, 'יותר מדי בקשות קוד — נסו שוב בעוד שעה');
+    return { codeHash, ...extra, expiresAt: now + 10 * 60e3, attempts: 0, sentAt: now, sendCount: sendCount + 1, windowStart: inWindow ? prev.windowStart : now };
+  }, true);
+}
+// Checks a code. Each guess is paid for BEFORE it is checked; a right code works once.
+async function useCode(ctx, path, tag, phone, code) {
+  const otp = await ctx.fsTake(path + '/' + phone, o => o.codeHash && o.expiresAt > Date.now() && (o.attempts || 0) < 5
+    ? { ...o, attempts: (o.attempts || 0) + 1 } : null);
+  if (!otp) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
+  if (!safeEqual(otp.codeHash, await ctx.hmac(tag + ':' + phone + ':' + code))) throw new HttpError(400, 'קוד שגוי');
+  return otp;
+}
+
 // ---------------- handlers ----------------
 
 async function sendOtp(ctx, b) {
@@ -113,21 +150,8 @@ async function sendOtp(ctx, b) {
   if (!(await ctx.fsGet('contestInstructors/' + phone))) throw new HttpError(403, 'המספר הזה לא מופיע ברשימת המרקידים');
   if (!(await ctx.stage1Open())) throw new HttpError(403, 'הבחירה נסגרה');
 
-  // Rate limit per phone: 60s between codes, 5 codes per hour.
-  const now = Date.now();
-  const prev = (await ctx.fsGet('contestOtps/' + phone)) || {};
-  if (prev.sentAt && now - prev.sentAt < 60e3) throw new HttpError(429, 'קוד נשלח לפני רגע — אפשר לבקש חדש בעוד דקה');
-  const inWindow = prev.windowStart && now - prev.windowStart < 3600e3;
-  const sendCount = inWindow ? (prev.sendCount || 0) : 0;
-  if (sendCount >= 5) throw new HttpError(429, 'יותר מדי בקשות קוד — נסו שוב בעוד שעה');
-
   const code = String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
-  const rec = {
-    codeHash: await ctx.hmac('o:' + phone + ':' + code),
-    expiresAt: now + 10 * 60e3, attempts: 0, sentAt: now,
-    sendCount: sendCount + 1, windowStart: inWindow ? prev.windowStart : now
-  };
-  await ctx.fsSet('contestOtps/' + phone, rec);
+  const rec = await newCode(ctx, 'contestOtps', 'o', phone, code);
   // If the SMS doesn't go out, don't make the person wait 60s before trying again.
   const unblock = () => ctx.fsSet('contestOtps/' + phone, { ...rec, sentAt: 0 }).catch(() => {});
 
@@ -159,14 +183,7 @@ async function verifyOtp(ctx, b) {
   const code = String(b.code || '').replace(/\D/g, '');
   if (!phone || code.length !== 4) throw new HttpError(400, 'קוד לא תקין');
 
-  const otp = await ctx.fsGet('contestOtps/' + phone);
-  if (!otp || !otp.codeHash || otp.expiresAt < Date.now() || (otp.attempts || 0) >= 5) {
-    throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
-  }
-  if (!safeEqual(otp.codeHash, await ctx.hmac('o:' + phone + ':' + code))) {
-    await ctx.fsSet('contestOtps/' + phone, { ...otp, attempts: (otp.attempts || 0) + 1 });
-    throw new HttpError(400, 'קוד שגוי');
-  }
+  const otp = await useCode(ctx, 'contestOtps', 'o', phone, code);
   await ctx.fsSet('contestOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });   // one use only
 
   const inst = await ctx.fsGet('contestInstructors/' + phone);
@@ -190,7 +207,7 @@ const VOTE_LIMITS = { circle: 4, couple: 4, line: 1 };
 // optional marketing) are given and stored once, in the club registration — not here.
 const CONSENT_TEXT = 'חבר/ת מועדון — ההסכמות נשמרות ברישום למועדון';
 const VOTE_DAILY_SMS_CAP = 3000;       // safety net against SMS abuse (Micropay costs money)
-const VOTE_IP_PER_HOUR = 6;
+const VOTE_IP_PER_HOUR = 40;   // many phones share one address (cellular, a hall's Wi-Fi)
 
 async function isTester(ctx, phone) { return !!(await ctx.fsGet('contestVoteTesters/' + phone)); }
 async function voteState(ctx) {
@@ -217,34 +234,10 @@ async function voteSendOtp(ctx, req, b) {
   const voter = await ctx.fsGet('contestVoters/' + phone);
   if (!tester && !st.testing && hasVoted(voter)) throw new HttpError(409, 'כבר הצבעת מהמספר הזה — תודה! נתראה במצעד');
 
-  const now = Date.now();
-  // Per-IP limit (hashed, never stored raw) and a daily cap for the whole vote.
-  const ip = req.headers.get('CF-Connecting-IP') || 'none';
-  const ipKey = 'contestVoteLimits/ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
-  const ipRec = (await ctx.fsGet(ipKey)) || {};
-  const ipFresh = ipRec.windowStart && now - ipRec.windowStart < 3600e3;
-  const ipCount = ipFresh ? (ipRec.count || 0) : 0;
-  if (ipCount >= VOTE_IP_PER_HOUR) throw new HttpError(429, 'יותר מדי בקשות מהרשת הזו — נסו שוב בעוד שעה');
-  const day = new Date(now + 2 * 3600e3).toISOString().slice(0, 10);
-  const dayKey = 'contestVoteLimits/day-' + day;
-  const dayRec = (await ctx.fsGet(dayKey)) || {};
-  if ((dayRec.count || 0) >= VOTE_DAILY_SMS_CAP) throw new HttpError(429, 'המערכת עמוסה כרגע — נסו שוב מחר');
-
-  const prev = (await ctx.fsGet('contestVoteOtps/' + phone)) || {};
-  if (prev.sentAt && now - prev.sentAt < 60e3) throw new HttpError(429, 'קוד נשלח לפני רגע — אפשר לבקש חדש בעוד דקה');
-  const inWindow = prev.windowStart && now - prev.windowStart < 3600e3;
-  const sendCount = inWindow ? (prev.sendCount || 0) : 0;
-  if (sendCount >= 5) throw new HttpError(429, 'יותר מדי בקשות קוד — נסו שוב בעוד שעה');
-
+  await hitIp(ctx, req, 'vote-ip', VOTE_IP_PER_HOUR);   // hashed, never stored raw
+  await hitDay(ctx, 'vote-day', VOTE_DAILY_SMS_CAP);
   const code = String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
-  const rec = {
-    codeHash: await ctx.hmac('v:' + phone + ':' + code), name, city, email,
-    expiresAt: now + 10 * 60e3, attempts: 0, sentAt: now,
-    sendCount: sendCount + 1, windowStart: inWindow ? prev.windowStart : now
-  };
-  await ctx.fsSet('contestVoteOtps/' + phone, rec);
-  await ctx.fsSet(ipKey, { count: ipCount + 1, windowStart: ipFresh ? ipRec.windowStart : now });
-  await ctx.fsSet(dayKey, { count: (dayRec.count || 0) + 1 });
+  const rec = await newCode(ctx, 'contestVoteOtps', 'v', phone, code, { name, city, email });
   const unblock = () => ctx.fsSet('contestVoteOtps/' + phone, { ...rec, sentAt: 0 }).catch(() => {});
 
   const msg = b.ios
@@ -258,12 +251,7 @@ async function voteVerify(ctx, b) {
   const phone = normalizePhone(b.phone);
   const code = String(b.code || '').replace(/\D/g, '');
   if (!phone || code.length !== 4) throw new HttpError(400, 'קוד לא תקין');
-  const otp = await ctx.fsGet('contestVoteOtps/' + phone);
-  if (!otp || !otp.codeHash || otp.expiresAt < Date.now() || (otp.attempts || 0) >= 5) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
-  if (!safeEqual(otp.codeHash, await ctx.hmac('v:' + phone + ':' + code))) {
-    await ctx.fsSet('contestVoteOtps/' + phone, { ...otp, attempts: (otp.attempts || 0) + 1 });
-    throw new HttpError(400, 'קוד שגוי');
-  }
+  const otp = await useCode(ctx, 'contestVoteOtps', 'v', phone, code);
   await ctx.fsSet('contestVoteOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });
   const test = await isTester(ctx, phone) || (await voteState(ctx)).testing;
   const voter = (await ctx.fsGet('contestVoters/' + phone)) || {};
@@ -321,33 +309,17 @@ function icsFile(q, cors) {
 
 // ---------------- club registration with an SMS code ----------------
 // The phone is proven once, here; the member doc is written by the bot only after the code checks out.
-const REG_IP_PER_HOUR = 6, REG_DAILY_SMS_CAP = 1500;
+const REG_IP_PER_HOUR = 40, REG_DAILY_SMS_CAP = 1500;
 async function clubSendOtp(ctx, req, b) {
   const phone = normalizePhone(b.phone);
   if (!phone) throw new HttpError(400, 'נא להזין מספר טלפון נייד ישראלי (מתחיל ב-05)');
   if (await ctx.fsGet('phones/' + phone)) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
-  const now = Date.now();
+  await hitIp(ctx, req, 'reg-ip', REG_IP_PER_HOUR);
+  await hitDay(ctx, 'reg-day', REG_DAILY_SMS_CAP);
   // 6 digits; an old copy of the page still asks for 4
   const min = b.digits === 6 ? 100000 : 1000;
   const code = String(min + (crypto.getRandomValues(new Uint32Array(1))[0] % (9 * min)));
-  const ip = req.headers.get('CF-Connecting-IP') || 'none';
-  const ipKey = 'contestVoteLimits/reg-ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
-  const ipRec = (await ctx.fsGet(ipKey)) || {};
-  const ipFresh = ipRec.windowStart && now - ipRec.windowStart < 3600e3;
-  const ipCount = ipFresh ? (ipRec.count || 0) : 0;
-  if (ipCount >= REG_IP_PER_HOUR) throw new HttpError(429, 'יותר מדי בקשות מהרשת הזו — נסו שוב בעוד שעה');
-  const dayKey = 'contestVoteLimits/reg-day-' + new Date(now + 2 * 3600e3).toISOString().slice(0, 10);
-  const dayRec = (await ctx.fsGet(dayKey)) || {};
-  if ((dayRec.count || 0) >= REG_DAILY_SMS_CAP) throw new HttpError(429, 'המערכת עמוסה כרגע — נסו שוב מחר');
-  const prev = (await ctx.fsGet('clubRegOtps/' + phone)) || {};
-  if (prev.sentAt && now - prev.sentAt < 60e3) throw new HttpError(429, 'קוד נשלח לפני רגע — אפשר לבקש חדש בעוד דקה');
-  const inWindow = prev.windowStart && now - prev.windowStart < 3600e3;
-  const sendCount = inWindow ? (prev.sendCount || 0) : 0;
-  if (sendCount >= 5) throw new HttpError(429, 'יותר מדי בקשות קוד — נסו שוב בעוד שעה');
-  const rec = { codeHash: await ctx.hmac('r:' + phone + ':' + code), expiresAt: now + 10 * 60e3, attempts: 0, sentAt: now, sendCount: sendCount + 1, windowStart: inWindow ? prev.windowStart : now };
-  await ctx.fsSet('clubRegOtps/' + phone, rec);
-  await ctx.fsSet(ipKey, { count: ipCount + 1, windowStart: ipFresh ? ipRec.windowStart : now });
-  await ctx.fsSet(dayKey, { count: (dayRec.count || 0) + 1 });
+  const rec = await newCode(ctx, 'clubRegOtps', 'r', phone, code);
   const unblock = () => ctx.fsSet('clubRegOtps/' + phone, { ...rec, sentAt: 0 }).catch(() => {});
   const msg = b.ios
     ? `מועדון מחול ישראלי – קוד ההרשמה שלך: ${code}\nYour Dance Club code is ${code}`
@@ -361,11 +333,7 @@ async function clubRegister(ctx, b) {
   const phone = normalizePhone(b.phone);
   const code = String(b.code || '').replace(/\D/g, '');
   if (!phone || ![4, 6].includes(code.length)) throw new HttpError(400, 'קוד לא תקין');
-  // Each guess is paid for BEFORE it is checked (see staffVerify)
-  const otp = await ctx.fsTake('clubRegOtps/' + phone, o => o.codeHash && o.expiresAt > Date.now() && (o.attempts || 0) < 5
-    ? { ...o, attempts: (o.attempts || 0) + 1 } : null);
-  if (!otp) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
-  if (!safeEqual(otp.codeHash, await ctx.hmac('r:' + phone + ':' + code))) throw new HttpError(400, 'קוד שגוי');
+  const otp = await useCode(ctx, 'clubRegOtps', 'r', phone, code);
   if (await ctx.fsGet('phones/' + phone)) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
   const doc = newMember(b.member || {}, phone, true);
   await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });
@@ -385,7 +353,7 @@ function newMember(m, phone, verified) {
   const now = new Date().toISOString();
   const rnd = crypto.getRandomValues(new Uint8Array(9));
   const id = Date.now().toString(36) + [...rnd].map(x => x.toString(36).padStart(2, '0')).join('');
-  const doc = { id, name, phone: verified && cleanText(m.phone, 30) || phone, birthDate, balance: 0, createdAt: now, registeredSelf: true, termsAt: now };
+  const doc = { id, name, phone, birthDate, balance: 0, createdAt: now, registeredSelf: true, termsAt: now };
   if (verified) doc.phoneVerifiedAt = now;
   if (city) doc.city = city;
   if (email) doc.email = email;
@@ -409,16 +377,9 @@ async function clubRegisterAbroad(ctx, req, b) {
   if (key.startsWith('972') || normalizePhone(key)) throw new HttpError(400, 'למספר נייד ישראלי נשלח קוד ב-SMS');
   if (key.length < 7 || key.length > 15) throw new HttpError(400, 'נא להזין מספר טלפון תקין');
   const doc = newMember(m, intl ? '+' + key : key, false);
-  const now = Date.now();
-  const ip = req.headers.get('CF-Connecting-IP') || 'none';
-  const limits = [['contestVoteLimits/abroad-ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24), ABROAD_IP_PER_HOUR, 3600e3],
-    ['contestVoteLimits/abroad-phone-' + key, 5, 86400e3],   // birth date guesses for one number
-    ['contestVoteLimits/abroad-day', ABROAD_PER_DAY, 86400e3]];
-  for (const [k, max, span] of limits) {
-    const r = (await ctx.fsGet(k)) || {}, fresh = r.windowStart && now - r.windowStart < span;
-    if (fresh && (r.count || 0) >= max) throw new HttpError(429, 'יותר מדי בקשות — נסו שוב מאוחר יותר');
-    await ctx.fsSet(k, { count: (fresh ? r.count || 0 : 0) + 1, windowStart: fresh ? r.windowStart : now });
-  }
+  await hitIp(ctx, req, 'abroad-ip', ABROAD_IP_PER_HOUR);
+  await hit(ctx, 'abroad-phone-' + key, 5, 864e5, 'יותר מדי בקשות — נסו שוב מחר');   // birth date guesses for one number
+  await hitDay(ctx, 'abroad-day', ABROAD_PER_DAY);
   if (await ctx.fsGet('phones/' + key)) {
     const found = await ctx.fsFind('members', 'phone', [key, '+' + key], ['birthDate', 'phoneVerifiedAt']);
     const me = found.find(x => x.birthDate === doc.birthDate && !x.phoneVerifiedAt);
@@ -428,6 +389,35 @@ async function clubRegisterAbroad(ctx, req, b) {
   await ctx.fsSet('members/' + doc.id, doc);
   await ctx.fsSet('phones/' + key, { createdAt: doc.createdAt });
   return { id: doc.id };
+}
+
+// A member leaves the club: the page deletes their history, then this removes the member and frees their phone number.
+// Knowing the (unguessable) card id is the permission; a card with paid entries goes through the team instead.
+async function clubLeave(ctx, b) {
+  const id = String(b.memberId || '');
+  if (!/^[A-Za-z0-9_.-]{4,100}$/.test(id)) throw new HttpError(404, 'הכרטיס לא נמצא');
+  const m = await ctx.fsGet('members/' + id);
+  if (!m) return { ok: true };
+  if (Number(m.balance) > 0) throw new HttpError(409, 'נשארו כניסות בכרטיס');
+  let key = String(m.phone || '').replace(/\D/g, '');
+  if (key.startsWith('972')) key = '0' + key.slice(3);
+  const base = FS_BASE.split('/v1/')[1];
+  if (!(await ctx.fsDeleteMany([base + '/members/' + id, ...(key && key.length <= 20 ? [base + '/phones/' + key] : [])]))) throw new HttpError(500, 'המחיקה נכשלה');
+  return { ok: true };
+}
+
+// ---------------- the dance catalog, kept in memory for 10 minutes ----------------
+// Every direct read costs the database one read per dance (300+); the free plan allows 50,000 a day for the whole app.
+const _dances = {};
+async function dancesPage(ctx, token) {
+  const c = _dances[token];
+  if (c && Date.now() - c.at < 600e3) return c.text;
+  const r = await fetch(FS_BASE + '/dances?pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+  if (!r.ok) throw new HttpError(r.status === 400 ? 400 : 502, 'הקטלוג לא נטען');
+  const text = await r.text();
+  if (Object.keys(_dances).length > 10) for (const k in _dances) delete _dances[k];
+  _dances[token] = { at: Date.now(), text };
+  return text;
 }
 
 // ---------------- an existing member identifies on a phone ----------------
@@ -445,27 +435,11 @@ async function memberByPhone(ctx, phone) {
 async function clubLoginOtp(ctx, req, b) {
   const phone = normalizePhone(b.phone);
   if (!phone) throw new HttpError(400, 'נא להזין מספר טלפון נייד ישראלי (מתחיל ב-05)');
-  const now = Date.now();
-  const ip = req.headers.get('CF-Connecting-IP') || 'none';
-  const ipKey = 'contestVoteLimits/login-ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
-  const ipRec = (await ctx.fsGet(ipKey)) || {};
-  const ipFresh = ipRec.windowStart && now - ipRec.windowStart < 3600e3;
-  const ipCount = ipFresh ? (ipRec.count || 0) : 0;
-  if (ipCount >= LOGIN_IP_PER_HOUR) throw new HttpError(429, 'יותר מדי בקשות מהרשת הזו — נסו שוב בעוד שעה');
-  await ctx.fsSet(ipKey, { count: ipCount + 1, windowStart: ipFresh ? ipRec.windowStart : now });   // failed tries count too
+  await hitIp(ctx, req, 'login-ip', LOGIN_IP_PER_HOUR);
   if (!(await memberByPhone(ctx, phone))) throw new HttpError(404, 'המספר הזה לא רשום במועדון');
-  const dayKey = 'contestVoteLimits/login-day-' + new Date(now + 2 * 3600e3).toISOString().slice(0, 10);
-  const dayRec = (await ctx.fsGet(dayKey)) || {};
-  if ((dayRec.count || 0) >= REG_DAILY_SMS_CAP) throw new HttpError(429, 'המערכת עמוסה כרגע — נסו שוב מחר');
-  const prev = (await ctx.fsGet('clubRegOtps/' + phone)) || {};
-  if (prev.sentAt && now - prev.sentAt < 60e3) throw new HttpError(429, 'קוד נשלח לפני רגע — אפשר לבקש חדש בעוד דקה');
-  const inWindow = prev.windowStart && now - prev.windowStart < 3600e3;
-  const sendCount = inWindow ? (prev.sendCount || 0) : 0;
-  if (sendCount >= 5) throw new HttpError(429, 'יותר מדי בקשות קוד — נסו שוב בעוד שעה');
+  await hitDay(ctx, 'login-day', REG_DAILY_SMS_CAP);
   const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
-  const rec = { codeHash: await ctx.hmac('l:' + phone + ':' + code), expiresAt: now + 10 * 60e3, attempts: 0, sentAt: now, sendCount: sendCount + 1, windowStart: inWindow ? prev.windowStart : now };
-  await ctx.fsSet('clubRegOtps/' + phone, rec);
-  await ctx.fsSet(dayKey, { count: (dayRec.count || 0) + 1 });
+  const rec = await newCode(ctx, 'clubRegOtps', 'l', phone, code);
   const msg = b.ios
     ? `מחול ישראלי – קוד הכניסה שלך: ${code}\nYour Dance Club code is ${code}`
     : `מחול ישראלי\nקוד הכניסה שלך: ${code}\nאין למסור את הקוד לאיש\n\n@club.gadibitton.co.il #${code}`;
@@ -476,11 +450,7 @@ async function clubLogin(ctx, b) {
   const phone = normalizePhone(b.phone);
   const code = String(b.code || '').replace(/\D/g, '');
   if (!phone || code.length !== 6) throw new HttpError(400, 'קוד לא תקין');
-  // Each guess is paid for BEFORE it is checked (see staffVerify)
-  const otp = await ctx.fsTake('clubRegOtps/' + phone, o => o.codeHash && o.expiresAt > Date.now() && (o.attempts || 0) < 5
-    ? { ...o, attempts: (o.attempts || 0) + 1 } : null);
-  if (!otp) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
-  if (!safeEqual(otp.codeHash, await ctx.hmac('l:' + phone + ':' + code))) throw new HttpError(400, 'קוד שגוי');
+  const otp = await useCode(ctx, 'clubRegOtps', 'l', phone, code);
   const m = await memberByPhone(ctx, phone);
   await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '' });   // one use only
   if (!m) throw new HttpError(404, 'המספר הזה לא רשום במועדון');
@@ -516,28 +486,12 @@ async function staffCheck(ctx, b) {
 async function staffSendOtp(ctx, req, b) {
   const phone = normalizePhone(b.phone);
   if (!phone) throw new HttpError(400, 'נא להזין מספר טלפון נייד');
-  const now = Date.now();
-  const ip = req.headers.get('CF-Connecting-IP') || 'none';
-  const ipKey = 'contestVoteLimits/staff-ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
-  const ipRec = (await ctx.fsGet(ipKey)) || {};
-  const ipFresh = ipRec.windowStart && now - ipRec.windowStart < 3600e3;
-  const ipCount = ipFresh ? (ipRec.count || 0) : 0;
-  if (ipCount >= STAFF_IP_PER_HOUR) throw new HttpError(429, 'יותר מדי בקשות — נסו שוב בעוד שעה');
-  await ctx.fsSet(ipKey, { count: ipCount + 1, windowStart: ipFresh ? ipRec.windowStart : now });   // failed tries count too
+  await hitIp(ctx, req, 'staff-ip', STAFF_IP_PER_HOUR);
   if (!(await ctx.fsGet('staff/' + phone))) throw new HttpError(403, 'המספר הזה לא מופיע ברשימת הצוות');
   if (!(await ctx.fsGet('phones/' + phone))) throw new HttpError(409, 'קודם צריך להירשם למועדון עם המספר הזה');
-  const dayKey = 'contestVoteLimits/staff-day-' + new Date(now + 2 * 3600e3).toISOString().slice(0, 10);
-  const dayRec = (await ctx.fsGet(dayKey)) || {};
-  if ((dayRec.count || 0) >= STAFF_DAILY_SMS_CAP) throw new HttpError(429, 'המערכת עמוסה כרגע — אפשר להיכנס עם סיסמה');
-  const prev = (await ctx.fsGet('staffOtps/' + phone)) || {};
-  if (prev.sentAt && now - prev.sentAt < 60e3) throw new HttpError(429, 'קוד נשלח לפני רגע — אפשר לבקש חדש בעוד דקה');
-  const inWindow = prev.windowStart && now - prev.windowStart < 3600e3;
-  const sendCount = inWindow ? (prev.sendCount || 0) : 0;
-  if (sendCount >= 5) throw new HttpError(429, 'יותר מדי בקשות קוד — נסו שוב בעוד שעה');
+  await hitDay(ctx, 'staff-day', STAFF_DAILY_SMS_CAP, 'המערכת עמוסה כרגע — אפשר להיכנס עם סיסמה');
   const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
-  const rec = { codeHash: await ctx.hmac('st:' + phone + ':' + code), expiresAt: now + 10 * 60e3, attempts: 0, sentAt: now, sendCount: sendCount + 1, windowStart: inWindow ? prev.windowStart : now };
-  await ctx.fsSet('staffOtps/' + phone, rec);
-  await ctx.fsSet(dayKey, { count: (dayRec.count || 0) + 1 });
+  const rec = await newCode(ctx, 'staffOtps', 'st', phone, code);
   const msg = b.ios
     ? `מועדון מחול ישראלי – קוד הכניסה למשרד האחורי: ${code}\nYour Dance Club code is ${code}`
     : `מועדון מחול ישראלי\nקוד הכניסה למשרד האחורי: ${code}\nאין למסור את הקוד לאיש\n\n@club.gadibitton.co.il #${code}`;
@@ -549,11 +503,7 @@ async function staffVerify(ctx, b) {
   const phone = normalizePhone(b.phone);
   const code = String(b.code || '').replace(/\D/g, '');
   if (!phone || code.length !== 6) throw new HttpError(400, 'קוד לא תקין');
-  // Each guess is paid for BEFORE it is checked, so parallel requests cannot squeeze in extra guesses
-  const otp = await ctx.fsTake('staffOtps/' + phone, o => o.codeHash && o.expiresAt > Date.now() && (o.attempts || 0) < 5
-    ? { ...o, attempts: (o.attempts || 0) + 1 } : null);
-  if (!otp) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
-  if (!safeEqual(otp.codeHash, await ctx.hmac('st:' + phone + ':' + code))) throw new HttpError(400, 'קוד שגוי');
+  const otp = await useCode(ctx, 'staffOtps', 'st', phone, code);
   await ctx.fsSet('staffOtps/' + phone, { ...otp, codeHash: '' });   // one use only
   if (!(await ctx.fsGet('staff/' + phone))) throw new HttpError(403, 'המספר הזה לא מופיע ברשימת הצוות');
   return staffUser(ctx, phone);
@@ -705,7 +655,8 @@ async function vapidKey(ctx) {
 // One empty push (TTL 1 day). Returns the push service's HTTP status.
 async function webPush(ctx, endpoint, jwtCache) {
   const u = new URL(endpoint);
-  if (u.protocol !== 'https:') return 400;
+  // Anyone can store an address: send only to real push services, never to a server someone typed in
+  if (u.protocol !== 'https:' || !/(^|\.)(fcm\.googleapis\.com|android\.googleapis\.com|google\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/.test(u.hostname)) return 410;
   const { priv, pubB64 } = await vapidKey(ctx);
   if (!jwtCache[u.origin]) {
     const head = b64urlText(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
@@ -714,7 +665,7 @@ async function webPush(ctx, endpoint, jwtCache) {
     jwtCache[u.origin] = head + '.' + claims + '.' + b64url(sig);
   }
   const r = await fetch(endpoint, {
-    method: 'POST',
+    method: 'POST', redirect: 'manual',
     headers: { Authorization: `vapid t=${jwtCache[u.origin]}, k=${pubB64}`, TTL: '86400', Urgency: 'normal', 'Content-Length': '0' }
   });
   return r.status;
@@ -814,19 +765,31 @@ class Ctx {
     if (!r.ok) throw new Error(`fsSet ${path}: ${r.status} ${await r.text()}`);
   }
   // Read-change-write that fails if anyone else wrote the doc in between. change() → new data, or null to refuse.
-  async fsTake(path, change) {
+  // create: a missing doc counts as {} and is created.
+  async fsTake(path, change, create = false) {
     const headers = { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' };
     const r = await fetch(`${FS_BASE}/${path}`, { headers });
-    if (r.status === 404) return null;
-    if (!r.ok) throw new Error(`fsTake ${path}: ${r.status}`);
-    const doc = await r.json(), data = change(docData(doc));
+    if (r.status === 404 && !create) return null;
+    if (!r.ok && r.status !== 404) throw new Error(`fsTake ${path}: ${r.status}`);
+    const doc = r.ok ? await r.json() : {}, data = change(docData(doc));
     if (!data) return null;
-    const w = await fetch(`${FS_BASE}/${path}?currentDocument.updateTime=${encodeURIComponent(doc.updateTime)}`, {
+    const w = await fetch(`${FS_BASE}/${path}?currentDocument.${doc.updateTime ? 'updateTime=' + encodeURIComponent(doc.updateTime) : 'exists=false'}`, {
       method: 'PATCH', headers, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFs(v)])) })
     });
     if (w.status === 400 || w.status === 409) throw new HttpError(429, 'נסו שוב בעוד רגע');
     if (!w.ok) throw new Error(`fsTake ${path}: ${w.status}`);
     return data;
+  }
+  // Adds 1 to the doc's count in one step → the new count
+  async fsCount(path) {
+    const r = await fetch(FS_BASE.replace(/\/documents$/, '/documents:commit'), {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes: [{ update: { name: FS_BASE.split('/v1/')[1] + '/' + path, fields: {} }, updateMask: { fieldPaths: [] },
+        updateTransforms: [{ fieldPath: 'count', increment: { integerValue: '1' } }] }] })
+    });
+    if (!r.ok) throw new Error(`fsCount ${path}: ${r.status} ${await r.text()}`);
+    return Number((await r.json()).writeResults[0].transformResults[0].integerValue);
   }
   // Update only the given fields (fsSet replaces the whole document)
   async fsUpdate(path, data) {
@@ -867,6 +830,7 @@ class Ctx {
       body: JSON.stringify({ writes: names.map(n => ({ delete: n })) })
     });
     if (!r.ok) console.error('fsDeleteMany', r.status, await r.text());
+    return r.ok;
   }
   // Stage 1 is open unless the admin closed it in contest-admin.html (contestConfig/main.stage1Open).
   async stage1Open() {

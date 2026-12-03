@@ -2,6 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://dance.gadibitton.co.il; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://dance.gadibitton.co.il; media-src 'self' data: blob:; connect-src 'self' data: blob: https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://dance.gadibitton.co.il https://translate.googleapis.com; frame-src 'self' https://dance.gadibitton.co.il; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
 <title>עריכת עמודי נחיתה | גדי ביטון</title>
@@ -76,7 +77,6 @@
     <input id="login-pass" type="password" autocomplete="current-password" placeholder="סיסמה" required>
     <div id="login-err"></div>
     <button id="login-btn" type="submit">כניסה</button>
-    <button id="first-btn" type="button" class="link">כניסה ראשונה? יצירת סיסמה</button>
   </form>
 </div>
 
@@ -105,8 +105,6 @@ const SITE_FB = { apiKey: "AIzaSyCOBQNSRju9Fgxy3_DZAWapzuyv0DoUUCo", projectId: 
 // so there is no second login; firestore.rules lets club admins edit these pages too (decided 2026-12-02).
 const IN_OFFICE = /[?&]office=1(&|$)/.test(location.search);
 const siteApp = (() => { const n = IN_OFFICE ? 'admin' : 'site'; try { return firebase.app(n); } catch (e) { return firebase.initializeApp(SITE_FB, n); } })();
-// Must match firestore.rules siteEditor().
-const SITE_EDITORS = ['0528114026@site-editor.local', '0547448240@site-editor.local', '0524444500@site-editor.local'];
 function editorEmail(input) {
   let d = String(input || '').replace(/\D/g, '');
   if (d.startsWith('972')) d = '0' + d.slice(3);
@@ -123,19 +121,6 @@ function requireEditor(onReady) {
         err.textContent = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(e2.code)
           ? 'טלפון או סיסמה שגויים' : e2.code === 'auth/too-many-requests' ? 'יותר מדי ניסיונות, נסו שוב מאוחר יותר' : 'שגיאת התחברות — נסו שוב';
       }).finally(() => { btn.disabled = false; });
-  });
-  // First sign-in: an allowlisted editor sets their own password (creates the Auth user).
-  document.getElementById('first-btn').addEventListener('click', () => {
-    const email = editorEmail(document.getElementById('login-phone').value);
-    const pass = document.getElementById('login-pass').value;
-    err.textContent = '';
-    if (!SITE_EDITORS.includes(email)) { err.textContent = 'המספר הזה לא מורשה לערוך את העמודים'; return; }
-    if (pass.length < 6) { err.textContent = 'כתבו בשדה הסיסמה סיסמה חדשה (לפחות 6 תווים)'; return; }
-    if (!confirm('ליצור סיסמה חדשה למספר הזה?')) return;
-    siteApp.auth().createUserWithEmailAndPassword(email, pass).catch(e2 => {
-      err.textContent = e2.code === 'auth/email-already-in-use' ? 'למספר הזה כבר יש סיסמה — השתמשו בכפתור כניסה'
-        : e2.code === 'auth/weak-password' ? 'הסיסמה חלשה מדי (לפחות 6 תווים)' : 'יצירת הסיסמה נכשלה — נסו שוב';
-    });
   });
   let started = false;
   siteApp.auth().onAuthStateChanged(user => {

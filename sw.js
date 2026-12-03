@@ -1,4 +1,4 @@
-const CACHE_NAME = 'club-v233';
+const CACHE_NAME = 'club-v234';
 const NEVER_CACHE = ['app.js', 'index.html', 'admin.html', 'home.js'];
 const ASSETS = ['./style.css', './user.html', './register.html', './guest.html', './admin-auth.js', './keyboard.js', './admin-promos.js', './admin-requests.js', './LOGO.jpg', './jsQR.js', './qrcode.min.js', './manifest.json'];
 
@@ -17,6 +17,8 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
     const url = new URL(e.request.url);
+    // Only the app's own files and scripts, fonts and pictures are kept on the device - never data from the database
+    if (e.request.method !== 'GET' || (url.origin !== location.origin && !['script', 'style', 'font', 'image'].includes(e.request.destination))) return;
     const noCache = url.pathname.endsWith('/') || NEVER_CACHE.some(f => url.pathname.endsWith(f)); // '/' = app home (index.html)
     if (noCache) {
         e.respondWith(fetch(e.request, { cache: 'no-store' }));

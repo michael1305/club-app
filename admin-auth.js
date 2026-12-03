@@ -1,3 +1,6 @@
+// Another site may not show this page inside its own (a trick to make people press buttons they don't see)
+if (window.top !== window.self) { let same = false; try { same = window.top.location.origin === location.origin; } catch (e) { /* another site */ } if (!same) { document.documentElement.style.display = 'none'; try { window.top.location = location.href; } catch (e) { /* stays hidden */ } } }
+
 // Admin sign-in gate, shared by index.html and guest.html.
 // Uses its own named Firebase app ("admin") so the admin session is kept
 // separate from the anonymous session that the public pages (user.html,
@@ -28,7 +31,7 @@ function adminLoginEmail(input) {
 // Admins whose login should land on a specific page instead of the main back office.
 // (Only applied when they sign in on admin.html; guest.html itself is unaffected.)
 const _ADMIN_LANDING = {
-    '0528588408': 'guest.html'   // guest entry
+    'gTOX6beyRGQr0n7TS41YqpU8CZw2': 'guest.html'   // guest entry
 };
 
 // What an SMS staff member may open (firestore.rules enforces the data itself)
@@ -186,7 +189,7 @@ function requireAdmin(onReady) {
                 if (!_ROLE_PAGES.content.test(location.pathname)) { location.replace('office.html'); return; }
             }
             _setAdminDevice(true);
-            const landing = _ADMIN_LANDING[adminWho(user)];
+            const landing = _ADMIN_LANDING[user.uid];
             const skipLanding = /[?&]full=1(&|$)/.test(location.search);
             if (landing && !skipLanding && /admin\.html$/.test(location.pathname)) { location.replace(landing); return; }
             overlay.hidden = true;

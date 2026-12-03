@@ -1,3 +1,5 @@
+// Another site may not show this page inside its own (a trick to make people press buttons they don't see)
+if (window.top !== window.self) { let same = false; try { same = window.top.location.origin === location.origin; } catch (e) { /* another site */ } if (!same) { document.documentElement.style.display = 'none'; try { window.top.location = location.href; } catch (e) { /* stays hidden */ } } }
 // English view of the member pages (home, registration, card, privacy, accessibility).
 // The pages are written in Hebrew; in English mode every Hebrew text on screen (also text that
 // scripts add later) is translated: exact match → patterns → known words. Text we can't translate
