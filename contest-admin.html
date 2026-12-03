@@ -110,9 +110,9 @@
     <div class="row">
       <span>מצב:</span>
       <span id="vote-stage" role="group" aria-label="מצב ההצבעה"><button type="button" class="switch" data-stage="closed">סגורה</button> <button type="button" class="switch" data-stage="testing">🧪 בדיקות</button> <button type="button" class="switch" data-stage="open">פתוחה לקהל</button></span> <span id="vote-hint"></span>
-      <span class="muted">קישור לקהל: <a href="vote.html" target="_blank">club.gadibitton.co.il/vote.html</a> · <a href="vote.html?test=1" target="_blank">תצוגת בדיקה</a></span>
+      <span class="muted">הקישור להצבעה, לבודקים ולקהל: <a href="vote.html" target="_blank">club.gadibitton.co.il/vote.html</a></span>
     </div>
-    <p class="muted" style="margin:10px 0 4px">אימתו טלפון: <b id="v-verified">0</b> · הצביעו: <b id="v-voted">0</b> <span id="v-test"></span></p>
+    <p class="muted" style="margin:10px 0 4px">אימתו טלפון: <b id="v-verified">0</b> · הצביעו: <b id="v-voted">0</b> <button type="button" id="v-refresh" class="switch">🔄 רענון</button></p>
     <div class="row" style="margin-top:8px">
       <button id="draw" class="bigbtn gold">🎁 הגרלת זוכה מבין המצביעים</button>
     </div>
@@ -126,7 +126,7 @@
     </details>
 
     <details class="box" style="margin-top:8px" open>
-      <summary>📊 תוצאות הצבעת הקהל</summary>
+      <summary>📊 <span id="res-title">תוצאות הצבעת הקהל</span></summary>
       <table><thead><tr><th>קולות</th><th>ריקוד</th><th>צורה</th></tr></thead><tbody id="vote-rows"></tbody></table>
     </details>
   </div>
@@ -159,8 +159,7 @@ requireAdmin(async d => {
       db.collection('contestConfig').doc('dances').get()
     ]);
     voteCfg = { open: false, clips: {}, ...(vcfg.exists ? vcfg.data() : {}) };
-    allVoters = vts.docs.map(x => ({ phone: x.id, ...x.data() }));
-    voters = allVoters.filter(v => !v.test);   // test phones don't count
+    setVoters(vts);
     instructors = inst.docs.map(x => ({ phone: x.id, ...x.data() })).sort((a, b) => a.name.localeCompare(b.name, 'he'));
     picks.docs.forEach(x => picksBy[x.id] = x.data());
     const c = cfg.exists ? cfg.data() : {};
@@ -242,18 +241,20 @@ function ytId(s) {
   const m = s.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/);
   return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(s) ? s : '');
 }
+// voteCfg.testing stays on when the testing stage is closed, so its results keep showing until the public stage opens
+const setVoters = snap => { allVoters = snap.docs.map(x => ({ phone: x.id, ...x.data() })); };
 const voteStage = () => !voteCfg.open ? 'closed' : voteCfg.testing ? 'testing' : 'open';
 function renderVote() {
   const st = voteStage();
+  voters = voteCfg.testing ? allVoters : allVoters.filter(v => !v.test);   // test votes count only in the testing stage
+  $('res-title').textContent = voteCfg.testing ? 'תוצאות הבדיקות (יימחקו כשפותחים לקהל)' : 'תוצאות הצבעת הקהל';
   document.querySelectorAll('[data-stage]').forEach(b => {
     b.className = 'switch' + (b.dataset.stage !== st ? '' : st === 'closed' ? ' off' : st === 'testing' ? ' test' : ' on');
     b.setAttribute('aria-pressed', b.dataset.stage === st);
   });
-  $('vote-hint').textContent = { closed: 'אי אפשר להצביע.', testing: 'אפשר להצביע כמה פעמים. הקולות לא נספרים.', open: 'כל אחד מצביע פעם אחת. הקולות נספרים.' }[st];
+  $('vote-hint').textContent = { closed: 'אי אפשר להצביע.', testing: 'אפשר להצביע שוב ושוב. התוצאות יימחקו כשפותחים לקהל.', open: 'כל אחד מצביע פעם אחת. הקולות נספרים.' }[st];
   $('v-verified').textContent = voters.length;
   $('v-voted').textContent = voters.filter(v => v.votedAt).length;
-  const nt = allVoters.filter(v => v.test && v.votedAt).length;
-  $('v-test').textContent = nt ? '(+ ' + nt + ' הצבעות בדיקה, לא נספרות)' : '';
   const ds = stageDances().slice().sort((a, b) => a.style.localeCompare(b.style, 'he') || a.name.localeCompare(b.name, 'he'));
   const clips = voteCfg.clips || {};
   $('clips-of').textContent = ds.length;
@@ -382,17 +383,45 @@ async function removeUploaded(id) {
 }
 
 async function saveVoteCfg(patch) {
-  const next = { open: !!voteCfg.open, testing: !!voteCfg.testing, clips: voteCfg.clips || {}, ...patch, updatedAt: new Date().toISOString() };
+  const next = { open: !!voteCfg.open, testing: !!voteCfg.testing, clips: voteCfg.clips || {}, ...(voteCfg.round ? { round: voteCfg.round } : {}), ...patch, updatedAt: new Date().toISOString() };
   await db.collection('contestConfig').doc('vote').set(next);
   voteCfg = next; renderVote();
+}
+$('v-refresh').onclick = async () => {
+  status('טוען…');
+  try { setVoters(await db.collection('contestVoters').get()); renderVote(); status(''); }
+  catch (e) { status('שגיאה: ' + e.message); }
+};
+// Testing → public: everything voted so far is deleted. Returns false if the user backed out.
+async function clearTestResults() {
+  setVoters(await db.collection('contestVoters').get());
+  const real = allVoters.filter(v => v.votedAt && !v.test).length, n = allVoters.filter(v => v.votedAt).length;
+  if (!confirm('לפתוח את ההצבעה לקהל?\n' + (n ? 'כל התוצאות עד עכשיו יימחקו (' + n + ' מצביעים). אי אפשר לשחזר.' : 'מתחילים מאפס.') + '\nמעכשיו כל אחד מצביע פעם אחת.')) return false;
+  // votes given while the public stage was open: one wrong click must not wipe them
+  const all = !real || confirm(real + ' מהקולות ניתנו כשההצבעה הייתה פתוחה לקהל.\nאישור = למחוק גם אותם\nביטול = להשאיר אותם');
+  const del = allVoters.filter(v => all || v.test || !v.votedAt);
+  status('מוחק…');
+  for (let i = 0; i < del.length; i += 400) {
+    const batch = db.batch();
+    del.slice(i, i + 400).forEach(v => batch.delete(db.collection('contestVoters').doc(v.phone)));
+    await batch.commit();
+  }
+  allVoters = allVoters.filter(v => !del.includes(v));
+  $('winner').innerHTML = '';
+  return true;
 }
 document.querySelectorAll('[data-stage]').forEach(b => b.onclick = async () => {
   const to = b.dataset.stage, next = to !== 'closed';
   if (to === voteStage()) return;
   if (next && !finalists.size && !confirm('עוד לא סומנו ריקודים לתחרות — הקהל יראה את כל הריקודים. לפתוח בכל זאת?')) return;
-  if (!confirm({ open: 'לפתוח את ההצבעה לקהל? מעכשיו הקולות נספרים, קול אחד לכל טלפון.', testing: 'לעבור לשלב בדיקות? הקולות לא ייספרו. מי שכבר הצביע ויצביע שוב, הקול הקודם שלו יימחק.', closed: 'לסגור את ההצבעה? לא ניתן יהיה להצביע יותר.' }[to])) return;
+  const fromTesting = to === 'open' && voteCfg.testing;
+  if (!fromTesting && !confirm({ open: 'לפתוח את ההצבעה לקהל? מעכשיו הקולות נספרים, קול אחד לכל טלפון.', testing: 'לעבור לשלב בדיקות? כל אחד יוכל להצביע שוב ושוב. התוצאות יימחקו כשפותחים לקהל.', closed: 'לסגור את ההצבעה? לא ניתן יהיה להצביע יותר.' }[to])) return;
   status('שומר…');
-  try { await saveVoteCfg({ open: next, testing: to === 'testing' }); status({ open: 'ההצבעה פתוחה לקהל', testing: 'שלב בדיקות פעיל', closed: 'ההצבעה נסגרה' }[to]); }
+  try {
+    if (fromTesting && !(await clearTestResults())) { status(''); renderVote(); return; }
+    // a new round makes phones forget the vote they remember from the testing stage
+    await saveVoteCfg({ open: next, testing: to === 'closed' ? !!voteCfg.testing : to === 'testing', ...(fromTesting ? { round: new Date().toISOString() } : {}) });
+    status({ open: 'ההצבעה פתוחה לקהל', testing: 'שלב בדיקות פעיל', closed: 'ההצבעה נסגרה' }[to]); }
   catch (e) { status('שגיאה: ' + e.message); }
 });
 $('draw').onclick = () => {

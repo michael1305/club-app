@@ -226,7 +226,7 @@
       <b class="gold display" style="font-size:22px">ההצבעה תיפתח בקרוב</b>
       <p class="muted" style="margin:6px 0 0">שמרו את הקישור וחזרו אלינו בהמשך.</p>
     </div>
-    <p class="testing-note prize" hidden>🧪 שלב בדיקות: ההצבעות עכשיו לא נספרות</p>
+    <p class="testing-note prize" hidden>🧪 שלב בדיקות: ההצבעות עכשיו הן לניסיון בלבד</p>
     <button id="go-howto" class="btn">להצבעה ←</button>
   </section>
 
@@ -338,7 +338,7 @@
     <img class="logo" src="contest-logo-2026.webp" alt="">
     <h1 class="gold">תודה<span class="nm-done"></span>!</h1>
     <p class="lead" style="margin-top:4px">ההצבעה שלך התקבלה.</p>
-    <p class="testing-note prize" hidden>🧪 שלב בדיקות: ההצבעה הזו לא נספרת</p>
+    <p class="testing-note prize" hidden>🧪 שלב בדיקות: ההצבעה הזו לניסיון בלבד</p>
     <div class="ribbon">נתראה במצעד!</div>
     <div class="when"><span>31.12.2026</span><span>חמישי</span><span>20:00</span></div>
     <div class="where">במרכז הספורט באוניברסיטת ת"א</div>
@@ -431,6 +431,7 @@ function fv(v) {
   if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, fv(x)]));
 }
 async function fsDoc(id) { const r = await fetch(FS + id); if (!r.ok) return {}; return fv({ mapValue: await r.json() }) || {}; }
+let round = null;   // null = settings didn't load
 async function loadSettings() {
   try {
     const [main, vote, added] = await Promise.all([fsDoc('main'), fsDoc('vote'), fsDoc('dances')]);
@@ -443,6 +444,7 @@ async function loadSettings() {
     clips = vote.clips || {};
     CONTEST_DANCES.forEach(d => { if (!clips[d.id] && (d.yt || d.audio)) clips[d.id] = d.audio ? { audio: d.audio } : { yt: d.yt, s: d.s || 0 }; });
     voteOpen = vote.open === true;
+    if ('open' in vote) round = vote.round || '';
     testing = voteOpen && vote.testing === true;   // everyone may vote again; nothing is counted yet
     document.querySelectorAll('.testing-note').forEach(el => el.hidden = !testing);
   } catch (e) { console.warn(e); CONTEST_DANCES.forEach(d => { if (!clips[d.id] && (d.yt || d.audio)) clips[d.id] = d.audio ? { audio: d.audio } : { yt: d.yt, s: d.s || 0 }; }); }
@@ -641,7 +643,7 @@ $('cal-ics').href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent([
   'SUMMARY:' + EV.title, 'LOCATION:' + EV.where.replace(/,/g, '\\,'), 'DESCRIPTION:' + EV.details,
   'BEGIN:VALARM', 'TRIGGER:-PT3H', 'ACTION:DISPLAY', 'DESCRIPTION:' + EV.title, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'
 ].join('\r\n'));
-$('again').onclick = () => { S = { name: S.name, phone: S.phone, email: S.email || '', city: S.city, token: '', picks: { circle: [], couple: [], line: [] }, voted: false }; keep(); show('s-welcome'); };
+$('again').onclick = () => { S = { round: S.round, name: S.name, phone: S.phone, email: S.email || '', city: S.city, token: '', picks: { circle: [], couple: [], line: [] }, voted: false }; keep(); show('s-welcome'); };
 function showDone() {
   $('again').hidden = !S.test;
   const has = total() > 0;
@@ -702,7 +704,8 @@ $('player-x').onclick = stopClip;
 (async () => {
   await loadSettings();
   // test phones: always walk the whole flow again (no SMS is sent to them anyway)
-  if (S.test || testing) { S = { name: S.name, phone: S.phone, email: S.email || '', city: S.city, token: '', picks: { circle: [], couple: [], line: [] }, voted: false }; keep(); }
+  const newRound = round !== null && round !== (S.round || '');   // results were cleared: forget the old vote
+  if (S.test || testing || newRound) { S = { round: round === null ? S.round : round, name: S.name, phone: S.phone, email: S.email || '', city: S.city, token: '', picks: { circle: [], couple: [], line: [] }, voted: false }; keep(); }
   if (S.voted) { showDone(); return; }
   if (!voteOpen && !TEST) { $('closed-note').hidden = false; $('go-howto').hidden = true; }
   if (S.token && (voteOpen || TEST)) { openPick(); return; }
