@@ -16,6 +16,9 @@
     } else { try { sessionStorage.removeItem('club_fresh'); } catch (e) { /* private mode */ } }
     function getStored() { try { return localStorage.getItem(STORE_KEY); } catch (e) { return null; } }
     function setStored(v) { try { localStorage.setItem(STORE_KEY, v); } catch (e) { /* private mode */ } }
+    // Back from the card page, phones show this page exactly as it was left: reload it if someone signed in (or out) meanwhile
+    const idAtLoad = getStored();
+    addEventListener('pageshow', e => { if (e.persisted && getStored() !== idAtLoad) location.reload(); });
     function clearStored() { try { localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ } }
 
     // ---------- navigation ----------
@@ -187,7 +190,7 @@
     if ($('screen-menu').classList.contains('active') && !onbSeen()) setTimeout(openOnb, 600);
 
     // "מועדון" tile and the gold tab: members open their card, everyone else joins
-    function openClub() { if (getStored()) openCard(); else location.href = 'register.html?v=63'; }
+    function openClub() { if (getStored()) openCard(); else location.href = 'register.html?v=64'; }
     document.querySelectorAll('[data-club]').forEach(b => b.addEventListener('click', openClub));
     if (getStored()) { $('act-club-text').textContent = 'המועדון שלי'; $('tab-join-text').textContent = 'המועדון'; }
     // "הרקדות" opens the landing page (dance.gadibitton.co.il/harkadot.html, kept up to date from site-admin)
@@ -848,7 +851,7 @@
                 idPhone = phone; idStep(true);
                 // Android reads the code from the SMS by itself
                 if ('OTPCredential' in window) navigator.credentials.get({ otp: { transport: ['sms'] }, signal: AbortSignal.timeout(120000) })
-                    .then(c => { if (idPhone && c) { $('id-code').value = c.code; $('id-form').requestSubmit(); } }).catch(() => {});
+                    .then(c => { if (idPhone && c) { $('id-code').value = c.code; $('id-btn').click(); } }).catch(() => {});
             } else {
                 await acceptId((await idCall('login', { phone: idPhone, code: $('id-code').value })).id);
             }
@@ -856,14 +859,14 @@
             // Not a member yet: the registration page opens with this as its title and the number filled in
             if (err.status === 404 && err.known && !idPhone) {
                 try { sessionStorage.setItem('club_new_phone', $('id-phone').value); } catch (e) { /* private mode */ }
-                location.href = 'register.html?v=63';
+                location.href = 'register.html?v=64';
                 return;
             }
             status(err.message, true);
         }
         finally { $('id-btn').disabled = false; }
     });
-    $('id-code').addEventListener('input', () => { if ($('id-code').value.replace(/\D/g, '').length === 6) $('id-form').requestSubmit(); });
+    $('id-code').addEventListener('input', () => { if ($('id-code').value.replace(/\D/g, '').length === 6) $('id-btn').click(); });
 
     // The personal QR and the NFC card both hold the member's card link (…user.html?id=<id>).
     function idFromText(text) {
