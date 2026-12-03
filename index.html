@@ -309,12 +309,12 @@
         .tab-join-ico svg { width: 24px; height: 24px; }
         .dd-btns .on { background: var(--ink); color: #fff; border-color: var(--ink); }
         /* compact header: back button and title on one row */
-        .ev-head-sm { padding: max(12px, env(safe-area-inset-top)) 62px 12px; gap: 0; border-radius: 0 0 22px 22px; min-height: 40px; justify-content: center; }
-        .ev-head-sm .ev-back { top: max(10px, calc(env(safe-area-inset-top) - 2px)); }
-        .ev-head-sm h1 { font-size: 1.3rem; line-height: 1.25; }
-        .ev-head-sm .ev-date { font-size: .88rem; }
+        .ev-head-sm { padding: max(8px, env(safe-area-inset-top)) 56px 8px; gap: 0; border-radius: 0 0 18px 18px; min-height: 46px; box-sizing: border-box; justify-content: center; }
+        .ev-head-sm .ev-back { top: auto; bottom: 5px; width: 36px; height: 36px; font-size: 1.15rem; }
+        .ev-head-sm h1 { font-size: 1.2rem; line-height: 1.2; }
+        .ev-head-sm .ev-date { display: none; } /* one line only — the subtitle was the extra black */
         .ev-head:not(.ev-head-sm) { padding-top: max(46px, calc(env(safe-area-inset-top) + 36px)); padding-bottom: 20px; }
-        .dn-q { width: 100%; box-sizing: border-box; margin-top: 16px; padding: 13px 16px; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; font: inherit; font-size: 1rem; }
+        .dn-q { width: 100%; box-sizing: border-box; margin-top: 10px; padding: 13px 16px; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; font: inherit; font-size: 1rem; }
         .dn-forms { margin: 10px 0 12px; }
         .dn-list { display: flex; flex-direction: column; gap: 8px; }
         .dn { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
@@ -326,7 +326,7 @@
         .dn-more a { background: var(--red); color: #fff; text-decoration: none; border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: .9rem; }
         .dn-more a.alt { background: #f1ece3; color: var(--ink); }
         .dn-more p { width: 100%; margin: 4px 0 0; color: var(--muted); font-size: .85rem; }
-        .cal-legend { display: flex; gap: 14px; margin: 16px 4px 4px; color: var(--muted); font-size: .88rem; }
+        .cal-legend { display: flex; gap: 14px; margin: 10px 4px 2px; color: var(--muted); font-size: .88rem; }
         .cal-legend i, .cal-ev i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-left: 6px; }
         .k-dance { background: var(--ink); } .k-event { background: var(--red); } .k-hol { background: var(--gold); }
         .cal-month { margin-top: 18px; }
@@ -696,6 +696,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
-    <script src="home.js?v=48"></script>
+    <script src="home.js?v=49"></script>
 </body>
 </html>
