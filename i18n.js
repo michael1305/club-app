@@ -85,7 +85,7 @@
         // dances catalog
         'ריקודי העם שחיבר גדי ביטון': 'Folk dances choreographed by Gadi Bitton', 'חיפוש לפי שם, זמר או שנה': 'Search by name, singer or year', 'מעגלים': 'Circles', 'זוגות': 'Couples', 'שורות': 'Lines',
         'כוריאוגרף': 'Choreographer', 'צורת הריקוד': 'Dance type', 'שנת חיבור': 'Year', 'מבצע השיר': 'Performer', 'משורר': 'Lyricist', 'לחן': 'Composer', 'הריקוד': 'The dance', 'הקליפ': 'The clip',
-        '🎤 מילות השיר': '🎤 Lyrics', 'להמשך המילים ⌄': 'Show all lyrics ⌄', 'אין עדיין מילים לשיר הזה במערכת': 'No lyrics for this song yet', 'לא נמצאו ריקודים': 'No dances found', 'לקטלוג באתר': 'Catalog on the website',
+        '🎤 מילות השיר': '🎤 Lyrics', 'להמשך המילים ⌄': 'Show all lyrics ⌄', 'לא נמצאו ריקודים': 'No dances found', 'לקטלוג באתר': 'Catalog on the website',
         // calendar
         'לוח שנתי': 'Yearly calendar', 'הרקדות, אירועים וחגים': 'Dance nights, events and holidays', 'הרקדות': 'Dance nights', 'אירועים': 'Events', 'חגים': 'Holidays', 'כל שבוע': 'Every week', 'הרקדות קבועות': 'Regular dance nights',
         'ייתכן שינוי בהרקדה — נעדכן': 'The dance night may change — we will update', 'חנוכה (נר ראשון)': 'Hanukkah (first candle)', 'ט״ו בשבט': "Tu BiShvat", 'פורים': 'Purim', 'פסח': 'Passover', 'שביעי של פסח': 'Last day of Passover',
