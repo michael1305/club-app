@@ -77,7 +77,8 @@ service cloud.firestore {
     function isStaff() { return staffIs('admin'); }
     function guestStaff() { return staffIs('guests'); }
     function clubStaff() { return isAdmin() || staffIs('club'); }
-    function contentStaff() { return isAdmin() || staffIs('content'); }
+    // Everything except the club (members, payments, check-ins). The UID is Gil's password login.
+    function contentStaff() { return isAdmin() || hasUid(['llzwbBrU7zO8FhyWmKbiDN7nCuS2']) || staffIs('content'); }
     // Who may edit the staff list
     function staffOwner() {
       return hasUid([
@@ -85,14 +86,20 @@ service cloud.firestore {
         'EhAQXpFKXgaf9HDeKlyy5BbPgym1'
       ]) || (isStaff() && get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('owner', false) == true);
     }
+    // Who may see the staff list: the owners, Gadi's password login, and staff marked team:true (view only)
+    function staffViewer() {
+      return staffOwner() || hasUid(['gTOX6beyRGQr0n7TS41YqpU8CZw2'])
+        || (isStaff() && get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('team', false) == true);
+    }
     match /staff/{phone} {
-      allow read: if contestBot() || isAdmin();
+      allow read: if contestBot() || staffViewer();
       // everyone on the list may read their own entry (the page needs to know the role)
       allow get: if request.auth != null
         && exists(/databases/$(database)/documents/staffAuth/$(request.auth.uid))
         && staffPhone() == phone;
       allow create, update: if staffOwner() && phone.matches('^05[0-9]{8}$')
-        && request.resource.data.keys().hasOnly(['name', 'owner', 'role', 'landing', 'addedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'role', 'team', 'landing', 'addedAt'])
+        && request.resource.data.get('team', false) is bool
         && request.resource.data.get('landing', 'home') in ['home', 'club', 'guests']
         && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests']
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
@@ -485,15 +492,9 @@ service cloud.firestore {
       return hasUid(['JGlxshuLiZQfF9mEzCITSFkhr983']);   // contest-bot@club-contest.local
     }
 
-    // Who may use contest-admin.html: every club admin, plus contest-only admins who get NO
-    // access to members/payments/etc. They log in through the same club admin login
-    // (<phone>@club-admin.local). Access is decided only here, by UID.
+    // Who may use contest-admin.html
     function contestAdmin() {
-      // Contest-only admins by UID (create the Auth user first, confirm it is really theirs,
-      // then add the UID here).
-      return contentStaff() || hasUid([
-        'llzwbBrU7zO8FhyWmKbiDN7nCuS2'    // Gil, 0528114026@club-admin.local (created 2026-11-24, confirmed by owner)
-      ]);
+      return contentStaff();
     }
 
     // Allowlist of instructors who may log in. Doc id = phone (05XXXXXXXX). Holds names + phones,

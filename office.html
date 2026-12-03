@@ -230,7 +230,7 @@
                     <h2>הוספת איש צוות</h2>
                     <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
                     <div class="field"><span>טלפון נייד</span><input type="text" inputmode="tel" id="stf-phone" maxlength="20" dir="ltr" required></div>
-                    <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option></select></div>
+                    <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="team">גישה מלאה + רואה את הצוות</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option></select></div>
                     <div class="field"><span>עמוד פתיחה</span><select id="stf-landing"><option value="home">נפתח בראשי</option><option value="club">נפתח במועדון</option><option value="guests">נפתח באורחים</option></select></div>
                     <button class="btn red" type="submit">➕ הוספה לצוות</button>
                 </form>
@@ -246,7 +246,7 @@
 </div>
 
 <script src="keyboard.js?v=1"></script>
-<script src="admin-auth.js?v=12"></script>
+<script src="admin-auth.js?v=13"></script>
 <script>
 (function () {
     const $ = id => document.getElementById(id);
@@ -254,14 +254,14 @@
     // The existing back-office screens open inside the shell (same login: they all use the
     // "admin" Firebase app session from admin-auth.js).
     // ?v= forces a fresh copy (an old cached admin.html broke out of the frame)
-    const FV = '6';
+    const FV = '7';
     const FRAMES = { club: 'admin.html?full=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
     const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
     let db = null;
 
     // Sections per permission (admin: everything)
-    const ROLE_SECTIONS = { club: ['home', 'club'], content: ['home', 'content', 'dances', 'site', 'contest'], contest: ['home', 'contest'] };
-    const may = page => !ROLE_SECTIONS[staffRole] || ROLE_SECTIONS[staffRole].includes(page);
+    const ROLE_SECTIONS = { club: ['home', 'club'], content: ['home', 'content', 'dances', 'site', 'contest'] };
+    const may = page => page === 'staff' ? staffTeam : !ROLE_SECTIONS[staffRole] || ROLE_SECTIONS[staffRole].includes(page);
     function applyRole() {
         document.querySelectorAll('[data-page], [data-go]').forEach(el => { el.hidden = !may(el.dataset.page || el.dataset.go); });
         document.querySelectorAll('.side-sep').forEach(el => { el.hidden = !!ROLE_SECTIONS[staffRole]; });
@@ -622,7 +622,10 @@
     // ---------- staff list: staff/{phone} (firestore.rules staffOwner() decides who may edit) ----------
     const normPhone = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return /^05\d{8}$/.test(d) ? d : ''; };
     const OWNER_UIDS = ['3RdIeBqefGeVKvkE1H7JoG31hK12', 'EhAQXpFKXgaf9HDeKlyy5BbPgym1'];   // same as staffOwner() in firestore.rules
-    const ROLES = [['admin', 'גישה מלאה'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד']];
+    const ROLES = [['admin', 'גישה מלאה'], ['team', 'גישה מלאה + רואה את הצוות'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד']];
+    // "team" is saved as role admin + team:true
+    const roleOf = r => r.team && (r.role || 'admin') === 'admin' ? 'team' : r.role || 'admin';
+    const roleData = v => ({ role: v === 'team' ? 'admin' : v, team: v === 'team' });
     const LANDINGS = [['home', 'נפתח בראשי'], ['club', 'נפתח במועדון'], ['guests', 'נפתח באורחים']];
     const pick = (phone, key, opts, v) => '<select data-phone="' + esc(phone) + '" data-key="' + key + '" aria-label="' + (key === 'role' ? 'הרשאה' : 'עמוד פתיחה') + '">' +
         opts.map(o => '<option value="' + o[0] + '"' + ((v || opts[0][0]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
@@ -635,14 +638,14 @@
                 await db.collection('staff').doc(me).set({ name: 'מנהל ראשי', owner: true, addedAt: new Date().toISOString() });
                 snap = await db.collection('staff').get();
             }
-            const rows = await Promise.all(snap.docs.map(async x => ({ phone: x.id, ...x.data(), member: (await db.collection('phones').doc(x.id).get()).exists })));
+            const rows = await Promise.all(snap.docs.map(async x => ({ phone: x.id, ...x.data(), member: await db.collection('phones').doc(x.id).get().then(p => p.exists, () => false) })));
             const owner = OWNER_UIDS.includes(u.uid) || rows.some(r => r.phone === me && r.owner);
             $('stf-form').hidden = !owner;
             $('stf-title').textContent = 'מי בצוות עכשיו (' + rows.length + ')';
             $('stf-list').innerHTML = rows.map(r => '<div class="stf"><div><b>' + esc(r.name) + '</b> <span dir="ltr">' + esc(r.phone) + '</span><small' + (r.member ? '' : ' class="no"') + '>' +
-                (r.owner ? 'גישה מלאה, כולל ניהול הצוות · ' : owner ? '' : (ROLES.find(o => o[0] === (r.role || 'admin')) || ['', ''])[1] + ' · ') + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
-                (owner && !r.owner ? '<div class="stf-opts">' + pick(r.phone, 'role', ROLES, r.role) + pick(r.phone, 'landing', LANDINGS, r.landing) +
-                    '<button class="btn light" type="button" data-nm="' + esc(r.phone) + '" aria-label="שינוי שם">✏️</button><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button></div>' : '') + '</div>').join('') || '<p class="hint">הרשימה ריקה</p>';
+                (r.owner ? 'גישה מלאה, כולל ניהול הצוות · ' : owner ? '' : (ROLES.find(o => o[0] === roleOf(r)) || ['', ''])[1] + ' · ') + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
+                (owner && !r.owner ? '<div class="stf-opts">' + pick(r.phone, 'role', ROLES, roleOf(r)) + pick(r.phone, 'landing', LANDINGS, r.landing) +
+                    '<button class="btn light" type="button" data-nm="' + esc(r.phone) + '" aria-label="שינוי שם">✏️</button><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button></div>' : '') + '</div>').join('') || '<p class="hint">עדיין אין אף אחד ברשימה. מוסיפים כאן למטה.</p>';
         } catch (e) { $('stf-list').innerHTML = '<p class="hint">הרשימה לא נטענה: ' + esc(e.code || e.message) + '</p>'; }
     }
     $('stf-form').addEventListener('submit', async e => {
@@ -652,14 +655,14 @@
         try {
             const ref = db.collection('staff').doc(phone);
             if ((await ref.get()).exists) { $('stf-msg').textContent = 'המספר כבר ברשימה'; return; }
-            await ref.set({ name, role: $('stf-role').value, landing: $('stf-landing').value, addedAt: new Date().toISOString() });
+            await ref.set({ name, ...roleData($('stf-role').value), landing: $('stf-landing').value, addedAt: new Date().toISOString() });
             $('stf-form').reset(); $('stf-msg').textContent = name + ' נוסף לצוות ✓';
             loadStaff();
         } catch (err) { $('stf-msg').textContent = 'ההוספה נכשלה: ' + (err.code || err.message); }
     });
     $('stf-list').addEventListener('change', async e => {
         const s = e.target.closest('[data-key]'); if (!s) return;
-        try { await db.collection('staff').doc(s.dataset.phone).update({ [s.dataset.key]: s.value }); const sm = s.closest('.stf').querySelector('small'); sm.textContent = sm.textContent.replace(' · נשמר ✓', '') + ' · נשמר ✓'; }
+        try { await db.collection('staff').doc(s.dataset.phone).update(s.dataset.key === 'role' ? roleData(s.value) : { [s.dataset.key]: s.value }); const sm = s.closest('.stf').querySelector('small'); sm.textContent = sm.textContent.replace(' · נשמר ✓', '') + ' · נשמר ✓'; }
         catch (err) { $('stf-msg').textContent = 'השמירה נכשלה: ' + (err.code || err.message); loadStaff(); }
     });
     $('stf-list').addEventListener('click', async e => {
