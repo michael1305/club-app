@@ -223,6 +223,7 @@
                     <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
                     <div class="field"><span>טלפון נייד</span><input type="text" inputmode="tel" id="stf-phone" maxlength="20" dir="ltr" required></div>
                     <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option></select></div>
+                    <div class="field"><span>עמוד פתיחה</span><select id="stf-landing"><option value="home">נפתח בראשי</option><option value="club">נפתח במועדון</option><option value="guests">נפתח באורחים</option></select></div>
                     <button class="btn red" type="submit">➕ הוספה לצוות</button>
                 </form>
                 <p class="hint" id="stf-msg" role="status"></p>
@@ -621,7 +622,7 @@
         try {
             const ref = db.collection('staff').doc(phone);
             if ((await ref.get()).exists) { $('stf-msg').textContent = 'המספר כבר ברשימה'; return; }
-            await ref.set({ name, role: $('stf-role').value, addedAt: new Date().toISOString() });
+            await ref.set({ name, role: $('stf-role').value, landing: $('stf-landing').value, addedAt: new Date().toISOString() });
             $('stf-form').reset(); $('stf-msg').textContent = name + ' נוסף לצוות ✓';
             loadStaff();
         } catch (err) { $('stf-msg').textContent = 'ההוספה נכשלה: ' + (err.code || err.message); }
