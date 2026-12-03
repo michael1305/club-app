@@ -1,3 +1,4 @@
+// dateField(): a birth date that is typed (31/12/1980) or picked from the calendar button.
 // Country + city fields: type two letters and pick the city (register.html, and the member form in admin.html).
 // Localities: Israel's official list on data.gov.il (2026-12). Towns that are not listed can still be typed.
 (function () {
@@ -21,6 +22,52 @@
         list.forEach(x => select.add(new Option(x[1], x[0])));
         select.value = value || 'ישראל';
     }
+
+    // input: an <input type="date">. It keeps the value (yyyy-mm-dd) and becomes the calendar button; people type in the new
+    // text field next to it (id + '-text').
+    window.dateField = function (input) {
+        if (!document.getElementById('date-css')) {
+            const st = document.createElement('style'); st.id = 'date-css';
+            st.textContent = '.date-wrap{display:flex;gap:8px;align-items:stretch}.date-wrap>input[type=text]{flex:1;min-width:0;text-align:start}' +
+                '.date-pick{position:relative;flex:none;width:52px;border:1.5px solid #ddd5c7;border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:1.3rem;overflow:hidden}' +
+                '.date-pick:focus-within{outline:3px solid #c8202f;outline-offset:2px}' +
+                '.date-pick input[type=date]{position:absolute;inset:0;width:100%!important;height:100%;min-width:0;margin:0;padding:0;border:0;opacity:0;cursor:pointer}' +
+                '.date-pick input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}';
+            document.head.appendChild(st);
+        }
+        const text = document.createElement('input'), wrap = document.createElement('div'), pick = document.createElement('div');
+        text.type = 'text'; text.id = input.id + '-text'; text.inputMode = 'numeric'; text.maxLength = 10; text.autocomplete = 'bday';
+        text.placeholder = 'יום / חודש / שנה'; text.dir = 'ltr';
+        ['aria-required', 'aria-describedby'].forEach(a => { if (input.hasAttribute(a)) text.setAttribute(a, input.getAttribute(a)); });
+        const label = document.querySelector('label[for="' + input.id + '"]');
+        if (label) label.htmlFor = text.id; else text.setAttribute('aria-label', 'תאריך לידה');
+        wrap.className = 'date-wrap'; pick.className = 'date-pick'; pick.append('📅');
+        input.before(wrap); pick.append(input); wrap.append(text, pick);
+        input.setAttribute('aria-label', 'בחירה מלוח שנה'); input.removeAttribute('aria-required');
+        const today = new Date(), iso = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        input.min = '1900-01-01'; input.max = iso(today.getFullYear(), today.getMonth() + 1, today.getDate());
+        const show = () => { text.value = input.value.split('-').reverse().join('/'); text.classList.remove('error'); };
+        if (input.value) show();
+        let last = text.value;
+        text.addEventListener('input', () => {
+            let v = text.value;
+            const iso8 = /^(\d{4})-(\d\d)-(\d\d)$/.exec(v);   // filled in by the browser
+            if (iso8) v = iso8[3] + '/' + iso8[2] + '/' + iso8[1];
+            else if (v.length > last.length) {   // add the slashes while typing, never while deleting
+                v = v.replace(/[^\d]+/g, '/').replace(/^\//, '');
+                if (/^\d{5,8}$/.test(v)) v = v.slice(0, 2) + '/' + v.slice(2, 4) + '/' + v.slice(4);
+                v = v.replace(/^(\d)\//, '0$1/').replace(/^([4-9])$/, '0$1').replace(/^(\d\d)(?=\d|$)/, '$1/')
+                    .replace(/^(\d\d\/)(\d)\//, '$10$2/').replace(/^(\d\d\/)([2-9])$/, '$10$2').replace(/^(\d\d\/\d\d)(?=\d|$)/, '$1/');
+            }
+            text.value = last = v.slice(0, 10);
+            const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(text.value), s = m ? iso(m[3], m[2], m[1]) : '';
+            const ok = m && new Date(+m[3], m[2] - 1, +m[1]).getDate() === +m[1] && +m[2] >= 1 && +m[2] <= 12 && s >= input.min && s <= input.max;
+            input.value = ok ? s : '';
+            if (ok) text.classList.remove('error');
+        });
+        input.addEventListener('change', () => { show(); last = text.value; });
+        input.addEventListener('click', () => { try { input.showPicker(); } catch (e) { /* opens by itself */ } });
+    };
 
     // input: the city field; select: the country field next to it (suggestions are for Israel only)
     window.cityField = function (input, select, value) {

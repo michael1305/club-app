@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=32"></script>
+    <script src="i18n.js?v=33"></script>
     <script src="keyboard.js?v=2"></script>
-    <script src="cities.js?v=1"></script>
+    <script src="cities.js?v=2"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=21">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -183,7 +183,7 @@
         .reg-field input[type="text"], .reg-field input[type="tel"], .reg-field input[type="email"], .reg-field input[type="date"], .reg-field select {
             width: 100%; padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: #fbf9f5; font-size: 1rem; font-family: inherit; box-sizing: border-box; color: var(--ink); }
         .reg-field input:focus { border-color: var(--ink); background: #fff; }
-        .reg-field input.error { border-color: var(--red); background: #fff6f6; }
+        .reg-field input.error, .reg-field select.error { border-color: var(--red); background: #fff6f6; }
         .photo-preview { border-color: var(--gold); }
         .photo-placeholder { background: #f1ece3; border: 2px dashed var(--gold); }
         .photo-btn { background: #f1ece3; color: var(--ink); border-radius: 999px; padding: 8px 16px; }
@@ -226,6 +226,11 @@
                 </div>
 
                 <div class="reg-field">
+                    <label for="reg-country">ארץ</label>
+                    <select id="reg-country"></select>
+                </div>
+
+                <div class="reg-field">
                     <label for="reg-phone">טלפון</label>
                     <input type="tel" id="reg-phone" aria-required="true" aria-describedby="err-phone" placeholder="050-0000000" autocomplete="tel">
                     <div class="reg-error" id="err-phone" role="alert">נא להזין מספר טלפון תקין</div>
@@ -236,12 +241,7 @@
                     <input type="email" id="reg-email" placeholder="israel@example.com" autocomplete="email">
                 </div>
 
-                <div class="reg-field">
-                    <label for="reg-country">ארץ</label>
-                    <select id="reg-country"></select>
-                </div>
-
-                <div class="reg-field">
+                <div class="reg-field" id="reg-city-field">
                     <label for="reg-city">יישוב מגורים</label>
                     <input type="text" id="reg-city" aria-required="true" aria-describedby="err-city" maxlength="60" placeholder="מקלידים 2 אותיות ובוחרים" autocomplete="off">
                     <div class="reg-error" id="err-city" role="alert">נא להזין יישוב מגורים</div>
@@ -334,6 +334,15 @@
 
             let _photoDataUrl = null;
             cityField(document.getElementById('reg-city'), document.getElementById('reg-country'));
+            dateField(document.getElementById('reg-birthdate'));
+            // Living abroad: no city and no SMS code
+            const countrySel = document.getElementById('reg-country'), phoneIn = document.getElementById('reg-phone');
+            const isAbroad = () => countrySel.value !== 'ישראל';
+            function countryChanged() {
+                document.getElementById('reg-city-field').hidden = isAbroad();
+                phoneIn.placeholder = isAbroad() ? '+1 212 555 0123' : '050-0000000';
+            }
+            countrySel.addEventListener('change', countryChanged);
             // From the contest vote page: ?next=vote (+ name/phone/email to prefill)
             const _qs = new URLSearchParams(location.search);
             const NEXT_VOTE = _qs.get('next') === 'vote';
@@ -350,7 +359,11 @@
                 sessionStorage.removeItem('club_new_phone');
                 if (p) {
                     document.getElementById('reg-phone').value = p.slice(0, 20);
-                    document.querySelector('.reg-hero h1').textContent = 'המספר הזה לא רשום במועדון';
+                    if (/^\s*(\+|00)(?!972)/.test(p)) {   // a number from abroad: they choose their country
+                        countrySel.add(new Option('בחרו ארץ', ''), 0); countrySel.value = '';
+                        countryChanged();
+                        document.querySelector('.reg-hero h1').textContent = 'כניסה מחו"ל';
+                    } else document.querySelector('.reg-hero h1').textContent = 'המספר הזה לא רשום במועדון';
                 }
             } catch (e) { /* private mode */ }
             if (NEXT_VOTE) {
@@ -458,7 +471,7 @@
                 if (!e.target.checked) return;
                 document.getElementById('reg-terms-box').classList.remove('bad');
                 document.getElementById('err-terms').classList.remove('show');
-                if (!document.querySelector('.reg-field input.error')) document.getElementById('reg-btn-err').textContent = '';
+                if (!document.querySelector('.reg-field .error')) document.getElementById('reg-btn-err').textContent = '';
             });
 
             // Submit
@@ -466,8 +479,8 @@
                 const name = document.getElementById('reg-name').value.trim();
                 const phone = document.getElementById('reg-phone').value.trim();
                 const email = document.getElementById('reg-email').value.trim();
-                const birthDate = document.getElementById('reg-birthdate').value;
-                const city = document.getElementById('reg-city').value.trim().slice(0, 60);
+                const birthDate = document.getElementById('reg-birthdate').value, abroad = isAbroad();
+                const city = abroad ? '' : document.getElementById('reg-city').value.trim().slice(0, 60);
                 let valid = true;
 
                 document.getElementById('err-phone').textContent = 'נא להזין מספר טלפון תקין';
@@ -480,10 +493,13 @@
                 document.getElementById('reg-phone').classList.toggle('error', !phoneOk);
                 if (!phoneOk) valid = false;
 
-                const cityOk = city.length >= 2;
+                const cityOk = abroad || city.length >= 2;
                 document.getElementById('err-city').classList.toggle('show', !cityOk);
                 document.getElementById('reg-city').classList.toggle('error', !cityOk);
                 if (!cityOk) valid = false;
+
+                countrySel.classList.toggle('error', !countrySel.value);
+                if (!countrySel.value) valid = false;
 
                 const termsOk = document.getElementById('reg-terms').checked;
                 document.getElementById('err-terms').classList.toggle('show', !termsOk);
@@ -491,23 +507,24 @@
                 if (!termsOk) valid = false;
 
                 document.getElementById('err-birthdate').classList.toggle('show', !birthDate);
-                document.getElementById('reg-birthdate').classList.toggle('error', !birthDate);
+                document.getElementById('reg-birthdate-text').classList.toggle('error', !birthDate);
                 if (!birthDate) valid = false;
 
                 // A missing field may be far above the button: say so here and take them to it
-                const fieldsOk = !document.querySelector('.reg-field input.error');
+                const fieldsOk = !document.querySelector('.reg-field .error');
                 const termsMsg = NEXT_VOTE ? 'יש לסמן את אישור מדיניות הפרטיות ותקנון ההצבעה' : 'יש לסמן את אישור מדיניות הפרטיות';
                 document.getElementById('reg-btn-err').textContent = valid ? '' : !fieldsOk ? 'חסרים פרטים — מסומן באדום למעלה' : termsMsg;
                 if (!valid) {
-                    const bad = document.querySelector('.reg-field input.error') || (termsOk ? null : document.getElementById('reg-terms'));
+                    const bad = document.querySelector('.reg-field .error') || (termsOk ? null : document.getElementById('reg-terms'));
                     if (bad) { bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => bad.focus({ preventScroll: true }), 400); }
                     return;
                 }
 
                 const btn = document.getElementById('reg-btn');
                 const normPhone = normalizePhone(phone);
-                if (!/^05\d{8}$/.test(normPhone)) {
-                    document.getElementById('err-phone').textContent = 'נא להזין מספר נייד ישראלי (מתחיל ב-05) — אליו יישלח קוד אימות';
+                const israeli = /^05\d{8}$/.test(normPhone);
+                if (!israeli && !abroad) {
+                    document.getElementById('err-phone').textContent = 'נא להזין מספר נייד ישראלי (מתחיל ב-05). גרים בחו"ל? בחרו למעלה את הארץ';
                     document.getElementById('err-phone').classList.add('show');
                     document.getElementById('reg-phone').classList.add('error');
                     document.getElementById('reg-btn-err').textContent = 'חסרים פרטים — מסומן באדום למעלה';
@@ -518,7 +535,7 @@
                 _pending = {
                     phone: normPhone,
                     member: {
-                        name, phone, email, city, country: document.getElementById('reg-country').value, birthDate, photo: _photoDataUrl || '',
+                        name, phone, email, city, country: countrySel.value, birthDate, photo: _photoDataUrl || '',
                         terms: true, termsVote: NEXT_VOTE,
                         marketingConsent: !!document.getElementById('reg-marketing').checked,
                         consentText: MARKETING_TEXT
@@ -526,6 +543,14 @@
                     back: { name, phone, email }
                 };
                 btn.disabled = true;
+                if (!israeli) {   // abroad: straight in, without a code
+                    btn.textContent = 'שולח...';
+                    api('/register-abroad', { phone, member: _pending.member }).then(j => {
+                        try { localStorage.setItem('club_member_id', j.id); } catch (e) { /* private mode */ }
+                        location.href = 'index.html';
+                    }).catch(e => { document.getElementById('reg-btn-err').textContent = e.message; btn.disabled = false; btn.textContent = 'הרשמה'; });
+                    return;
+                }
                 btn.textContent = 'שולח קוד...';
                 sendCode().finally(() => { btn.disabled = false; btn.textContent = 'הרשמה'; });
             });

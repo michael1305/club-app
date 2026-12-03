@@ -13,6 +13,7 @@
 //   POST /api/vote/verify   {phone, code}            → {token, voted, picks}
 //   POST /api/club/send-otp {phone, ios}            → SMS code to a NEW club member (phone not registered yet)
 //   POST /api/club/register {phone, code, member}   → checks the code, creates members/{id} + phones/{phone} → {id}
+//   POST /api/club/register-abroad {phone, member}  → a member living abroad: no SMS, no city (never an Israeli mobile) → {id}
 //   POST /api/club/login-otp {phone, ios}           → 6-digit SMS code to an EXISTING member (new phone, no card at hand)
 //   POST /api/club/login    {phone, code}           → {id, staff?} that member's card (staff: their back-office user)
 //   POST /api/staff/check    {memberId}              → {staff, phone?, role?}: is this club member on the staff list
@@ -76,6 +77,7 @@ export default {
       if (path === '/api/ics' && req.method === 'GET') return icsFile(new URL(req.url).searchParams, cors);
       if (path === '/api/club/send-otp' && req.method === 'POST') return json(200, await clubSendOtp(ctx, req, await body(req)));
       if (path === '/api/club/register' && req.method === 'POST') return json(200, await clubRegister(ctx, await body(req)));
+      if (path === '/api/club/register-abroad' && req.method === 'POST') return json(200, await clubRegisterAbroad(ctx, req, await body(req)));
       if (path === '/api/club/login-otp' && req.method === 'POST') return json(200, await clubLoginOtp(ctx, req, await body(req)));
       if (path === '/api/club/login' && req.method === 'POST') return json(200, await clubLogin(ctx, await body(req)));
       if (path === '/api/staff/check' && req.method === 'POST') return json(200, await staffCheck(ctx, await body(req)));
@@ -361,28 +363,67 @@ async function clubRegister(ctx, b) {
   if (!otp) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
   if (!safeEqual(otp.codeHash, await ctx.hmac('r:' + phone + ':' + code))) throw new HttpError(400, 'קוד שגוי');
   if (await ctx.fsGet('phones/' + phone)) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
-  const m = b.member || {};
+  const doc = newMember(b.member || {}, phone, true);
+  await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });
+  await ctx.fsSet('members/' + doc.id, doc);
+  await ctx.fsSet('phones/' + phone, { createdAt: doc.createdAt });
+  // A 4-digit code is too short to open the back office
+  return { id: doc.id, ...(code.length === 6 ? await staffLogin(ctx, phone) : {}) };
+}
+// Checks the form and builds the member. verified: the phone was proven by SMS (Israel); otherwise abroad, where the city is optional
+function newMember(m, phone, verified) {
   const name = cleanText(m.name, 110), city = cleanText(m.city, 60), country = cleanText(m.country, 60), email = cleanText(m.email, 190);
   const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(String(m.birthDate || '')) ? m.birthDate : '';
   if (name.length < 2) throw new HttpError(400, 'נא להזין שם מלא');
-  if (city.length < 2) throw new HttpError(400, 'נא להזין יישוב מגורים');
+  if (city.length < 2 && (!country || country === 'ישראל')) throw new HttpError(400, 'נא להזין יישוב מגורים');
   if (!birthDate) throw new HttpError(400, 'נא להזין תאריך לידה');
   if (!m.terms) throw new HttpError(400, 'יש לסמן את אישור מדיניות הפרטיות');
-  await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });
   const now = new Date().toISOString();
   const rnd = crypto.getRandomValues(new Uint8Array(9));
   const id = Date.now().toString(36) + [...rnd].map(x => x.toString(36).padStart(2, '0')).join('');
-  const doc = { id, name, phone: cleanText(m.phone, 30) || phone, city, birthDate, balance: 0, createdAt: now, registeredSelf: true, phoneVerifiedAt: now, termsAt: now };
+  const doc = { id, name, phone: verified && cleanText(m.phone, 30) || phone, birthDate, balance: 0, createdAt: now, registeredSelf: true, termsAt: now };
+  if (verified) doc.phoneVerifiedAt = now;
+  if (city) doc.city = city;
   if (email) doc.email = email;
   if (country) doc.country = country;
   if (m.termsVote) doc.termsVote = true;
   if (typeof m.photo === 'string' && m.photo.length < 900000 && PHOTO_RE.test(m.photo)) doc.photo = m.photo;
   doc.marketingConsent = !!m.marketingConsent;
   if (doc.marketingConsent) { doc.consentText = cleanText(m.consentText, 590); doc.consentAt = now; }
-  await ctx.fsSet('members/' + id, doc);
-  await ctx.fsSet('phones/' + phone, { createdAt: now });
-  // A 4-digit code is too short to open the back office
-  return { id, ...(code.length === 6 ? await staffLogin(ctx, phone) : {}) };
+  return doc;
+}
+
+// Members abroad cannot get our SMS, so their number is not proven: no phoneVerifiedAt (voting still needs a code), and an
+// Israeli mobile is refused here, so nobody can take an Israeli number by choosing another country.
+// Coming back on a new phone: the same number with the same birth date opens the existing card.
+const ABROAD_IP_PER_HOUR = 10, ABROAD_PER_DAY = 300;
+async function clubRegisterAbroad(ctx, req, b) {
+  const m = b.member || {}, raw = String(b.phone || '').trim();
+  const key = raw.replace(/\D/g, '').replace(/^00/, ''), intl = /^(\+|00)/.test(raw);
+  const country = cleanText(m.country, 60);
+  if (!country || country === 'ישראל') throw new HttpError(400, 'נא לבחור ארץ');
+  if (key.startsWith('972') || normalizePhone(key)) throw new HttpError(400, 'למספר נייד ישראלי נשלח קוד ב-SMS');
+  if (key.length < 7 || key.length > 15) throw new HttpError(400, 'נא להזין מספר טלפון תקין');
+  const doc = newMember(m, intl ? '+' + key : key, false);
+  const now = Date.now();
+  const ip = req.headers.get('CF-Connecting-IP') || 'none';
+  const limits = [['contestVoteLimits/abroad-ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24), ABROAD_IP_PER_HOUR, 3600e3],
+    ['contestVoteLimits/abroad-phone-' + key, 5, 86400e3],   // birth date guesses for one number
+    ['contestVoteLimits/abroad-day', ABROAD_PER_DAY, 86400e3]];
+  for (const [k, max, span] of limits) {
+    const r = (await ctx.fsGet(k)) || {}, fresh = r.windowStart && now - r.windowStart < span;
+    if (fresh && (r.count || 0) >= max) throw new HttpError(429, 'יותר מדי בקשות — נסו שוב מאוחר יותר');
+    await ctx.fsSet(k, { count: (fresh ? r.count || 0 : 0) + 1, windowStart: fresh ? r.windowStart : now });
+  }
+  if (await ctx.fsGet('phones/' + key)) {
+    const found = await ctx.fsFind('members', 'phone', [key, '+' + key], ['birthDate', 'phoneVerifiedAt']);
+    const me = found.find(x => x.birthDate === doc.birthDate && !x.phoneVerifiedAt);
+    if (me) return { id: me.id };
+    throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
+  }
+  await ctx.fsSet('members/' + doc.id, doc);
+  await ctx.fsSet('phones/' + key, { createdAt: doc.createdAt });
+  return { id: doc.id };
 }
 
 // ---------------- an existing member identifies on a phone ----------------

@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="הכרטיסיה שלי">
     <link rel="apple-touch-icon" href="icon-192.png">
     <title>הכרטיסיה שלי</title>
-    <script src="i18n.js?v=32"></script>
+    <script src="i18n.js?v=33"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=14">
     <!-- open the connections to Google now, in parallel with the scripts - the card opens faster after an NFC tap -->
@@ -28,6 +28,11 @@
             padding: 20px;
             min-height: 100vh;
         }
+        .u-ask { border: 0; border-radius: 20px; padding: 22px 18px; width: min(360px, calc(100vw - 32px)); box-sizing: border-box; margin: auto; text-align: center; background: #fff; color: #1d1b19; font-family: inherit; }
+        .u-ask::backdrop { background: rgba(0,0,0,.55); }
+        .u-ask h2 { font-size: 1.2rem; margin: 0 0 10px; line-height: 1.4; } .u-ask p { margin: 0 0 18px; line-height: 1.6; }
+        .u-ask button { display: block; width: 100%; padding: 14px; margin-top: 10px; border-radius: 14px; font: inherit; font-weight: 700; cursor: pointer; }
+        .u-yes { background: #c8202f; color: #fff; border: 0; } .u-no { background: #fff; color: #1d1b19; border: 1.5px solid #bdb4a5; }
         .club-logo {
             text-align: center;
             margin-bottom: 12px;
@@ -644,13 +649,24 @@
             }
             // A card that still holds paid entries cannot be deleted on the spot (the rules
             // enforce this too): the member sends a deletion request for the team to handle.
+            // Replaces confirm()/alert(): their buttons follow the phone's language (OK / Cancel)
+            function uAsk(title, text, yes, no) {
+                return new Promise(done => {
+                    const d = document.createElement('dialog'); d.className = 'u-ask';
+                    const add = (tag, s, cls, val) => { if (!s) return; const x = document.createElement(tag); x.textContent = s; x.className = cls || '';
+                        if (tag === 'button') { x.type = 'button'; x.onclick = () => d.close(val); } d.append(x); };
+                    add('h2', title); add('p', text); add('button', yes, 'u-yes', 'yes'); add('button', no || (yes ? '' : 'סגירה'), 'u-no', '');
+                    d.addEventListener('close', () => { d.remove(); done(d.returnValue === 'yes'); });
+                    document.body.append(d); d.showModal(); d.querySelector('.u-no').focus();
+                });
+            }
             async function uRequestDeletion(bal) {
-                if (!confirm('לצאת מהמועדון ולמחוק את הכרטיס?\n\nנשארו בו ' + bal + ' כניסות. הכרטיס ייעלם ממך מיד, והמחיקה הסופית של הפרטים תתבצע לאחר טיפול הצוות ביתרה.')) return;
+                if (!await uAsk('לצאת מהמועדון ולמחוק את הכרטיס?', 'נשארו בו ' + bal + ' כניסות. הכרטיס ייעלם ממך מיד, והמחיקה הסופית של הפרטים תתבצע לאחר טיפול הצוות ביתרה.', 'כן, לצאת מהמועדון', 'ביטול')) return;
                 try {
                     await db.collection('deletionRequests').doc(id).set({ memberId: id, createdAt: new Date().toISOString() });
-                    alert('הכרטיס נמחק. הצוות ייצור איתך קשר לגבי היתרה.');
+                    await uAsk('הכרטיס נמחק. הצוות ייצור איתך קשר לגבי היתרה.');
                 } catch (e) {
-                    alert('לא הצלחנו לשלוח את הבקשה כרגע. נסו שוב מאוחר יותר או פנו לצוות בהרקדה.');
+                    await uAsk('לא הצלחנו לשלוח את הבקשה כרגע. נסו שוב מאוחר יותר או פנו לצוות בהרקדה.');
                 }
             }
             async function uDeleteAccount() {
@@ -658,9 +674,8 @@
                 const bal = Number(_member.balance) || 0;
                 if (bal > 0) { await uRequestDeletion(bal); return; }
                 const btn = document.getElementById('btn-delete-account');
-                if (!confirm('לצאת מהמועדון ולמחוק את הכרטיס?\n\nיימחקו השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות, ויתרת הכניסות תאבד. הפעולה אינה הפיכה.')) return;
-                const typed = prompt('לאישור סופי, כתבו: מחק');
-                if (typed === null || typed.trim() !== 'מחק') { alert('המחיקה בוטלה.'); return; }
+                if (!await uAsk('לצאת מהמועדון ולמחוק את הכרטיס?', 'יימחקו השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות, ויתרת הכניסות תאבד. הפעולה אינה הפיכה.', 'כן, לצאת מהמועדון', 'ביטול')) return;
+                if (!await uAsk('למחוק סופית?', 'אי אפשר לשחזר את הכרטיס אחרי המחיקה.', 'כן, למחוק', 'ביטול')) return;
                 if (btn) btn.disabled = true;
                 try {
                     const memRef = db.collection('members').doc(id);
@@ -676,11 +691,11 @@
                     try {
                         localStorage.removeItem('club_member_id');
                     } catch (e) { /* ignore */ }
-                    alert('הכרטיס נמחק.');
+                    await uAsk('הכרטיס נמחק.');
                     location.href = 'index.html';
                 } catch (e) {
                     if (btn) btn.disabled = false;
-                    alert('לא הצלחנו למחוק כרגע. נסו שוב מאוחר יותר או פנו אלינו.');
+                    await uAsk('לא הצלחנו למחוק כרגע. נסו שוב מאוחר יותר או פנו אלינו.');
                 }
             }
 

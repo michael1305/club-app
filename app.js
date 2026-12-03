@@ -464,6 +464,7 @@ function showAddMember() {
         <button class="btn btn-primary btn-block" onclick="addMember()">הוסף משתתף</button>
     `);
     cityField(document.getElementById('member-city'), document.getElementById('member-country'));
+    dateField(document.getElementById('member-birthdate'));
     setTimeout(() => document.getElementById('member-name').focus(), 300);
 }
 
@@ -652,6 +653,7 @@ function showEditMember(id) {
         <button class="btn btn-primary btn-block" onclick="updateMember('${id}')" style="margin-top:12px">שמור שינויים</button>
     `);
     cityField(document.getElementById('edit-city'), document.getElementById('edit-country'), member.country);
+    dateField(document.getElementById('edit-birthdate'));
 }
 
 function updateMember(id) {
