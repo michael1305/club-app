@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=34"></script>
+    <script src="i18n.js?v=35"></script>
     <script src="keyboard.js?v=2"></script>
     <script src="cities.js?v=3"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
@@ -285,7 +285,7 @@
             </div>
             <div id="reg-code-section" hidden>
                 <div class="code-title">אימות הטלפון</div>
-                <p id="code-known" class="code-sub" hidden style="color:var(--red);font-weight:700">המספר הזה כבר רשום במועדון. הקלידו את הקוד, והכרטיס שלכם ייפתח.</p>
+                <p id="code-known" class="code-sub" hidden style="color:var(--red);font-weight:700">המספר הזה כבר רשום במועדון. הקלידו את הקוד, והכרטיס שלכם ייפתח עם הפרטים שמילאתם. תאריך הלידה נשאר כפי שנרשם בפעם הראשונה.</p>
                 <p class="code-sub">שלחנו קוד בן 6 ספרות ב-SMS למספר <b id="code-phone" dir="ltr"></b>. אם לא הגיע תוך דקה, בדקו ב"שולחים לא מוכרים".</p>
                 <p id="code-test" class="code-sub" hidden style="color:#8a6a1f;font-weight:700">🧪 מספר בדיקה — לא נשלח SMS, הקוד כבר ממולא</p>
                 <div class="reg-field">
@@ -576,7 +576,7 @@
                     const ask = { phone: _pending.phone, ios: IS_IOS, digits: 6 };
                     _known = false;
                     const j = await api('/send-otp', ask).catch(async e => {
-                        if (e.status !== 409 || NEXT_VOTE) throw e;
+                        if (e.status !== 409) throw e;
                         // Already a member: send the sign-in code right away (no card found for the number = the first message stays)
                         const l = await api('/login-otp', ask).catch(e2 => { throw e2.status === 404 ? e : e2; });
                         _known = true;
@@ -610,7 +610,7 @@
                 if (code.length !== 6) { err.textContent = 'נא להקליד את 6 הספרות מה-SMS'; return; }
                 btn.disabled = true; btn.textContent = 'בודק...'; err.textContent = '';
                 try {
-                    const j = _known ? await api('/login', { phone: _pending.phone, code }) : await api('/register', { phone: _pending.phone, code, member: _pending.member });
+                    const j = _known ? await api('/login', { phone: _pending.phone, code, member: _pending.member }) : await api('/register', { phone: _pending.phone, code, member: _pending.member });
                     try { localStorage.setItem('club_member_id', j.id); } catch (e) { /* private mode */ }
                     await staffSignIn(j.staff);
                     if (NEXT_VOTE) { location.href = VOTE_URL(_pending.back); return; }

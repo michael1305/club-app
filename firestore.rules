@@ -215,6 +215,10 @@ service cloud.firestore {
       allow update: if clubStaff() && memberUpdateOk(request.resource.data, resource.data, memberId)
         || signedIn() && memberUpdateOk(request.resource.data, resource.data, memberId)
            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp'])
+        // a member who registers again (Worker, after the SMS code; abroad: phone + birth date): new details, but the first birth date stays
+        || contestBot() && memberUpdateOk(request.resource.data, resource.data, memberId)
+           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','email','city','country','photo','birthDate','marketingConsent','consentText','consentAt','phoneVerifiedAt'])
+           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['birthDate']) || resource.data.get('birthDate', '') in ['', null])
         || guestStaff() && memberUpdateOk(request.resource.data, resource.data, memberId)
            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marathonSlots']);
 

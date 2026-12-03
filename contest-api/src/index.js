@@ -385,7 +385,10 @@ async function clubRegisterAbroad(ctx, req, b) {
   if (await ctx.fsGet('phones/' + key)) {
     const found = await ctx.fsFind('members', 'phone', [key, '+' + key], ['birthDate', 'phoneVerifiedAt']);
     const me = found.find(x => x.birthDate === doc.birthDate && !x.phoneVerifiedAt);
-    if (me) return { id: me.id };
+    if (me) {
+      if (found.length === 1) await updateDetails(ctx, me.id, m, false);
+      return { id: me.id };
+    }
     throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
   }
   await ctx.fsSet('members/' + doc.id, doc);
@@ -432,7 +435,23 @@ async function memberByPhone(ctx, phone) {
   const spellings = [phone, ...tails.flatMap(t => [a + '-' + t, a + ' ' + t]), '972' + n + b, '+972' + n + b,
     ...tails.flatMap(t => ['+972-' + n + '-' + t, '+972 ' + n + '-' + t, '+972 ' + n + ' ' + t])];
   const found = await ctx.fsFind('members', 'phone', spellings, ['balance']);
-  return found.sort((x, y) => (Number(y.balance) || 0) - (Number(x.balance) || 0))[0] || null;
+  const best = found.sort((x, y) => (Number(y.balance) || 0) - (Number(x.balance) || 0))[0];
+  return best ? { ...best, shared: found.length > 1 } : null;
+}
+// A member who fills in the registration form again: the new details replace the old ones on their card.
+// The birth date is kept as first given (it earns the free birthday entry); it is only filled in when missing.
+// verified: the phone was just proven by SMS. firestore.rules allows the bot exactly these fields.
+async function updateDetails(ctx, id, form, verified) {
+  try {
+    const old = await ctx.fsGet('members/' + id);
+    const f = newMember(form, '', verified), set = {};   // same checks as a new registration
+    for (const k of ['name', 'email', 'city', 'country', 'photo']) if (f[k] && f[k] !== old[k]) set[k] = f[k];
+    if (f.country && f.country !== 'ישראל' && !f.city && old.city) set.city = '';   // moved abroad
+    if (!old.birthDate) set.birthDate = f.birthDate;
+    if (f.marketingConsent && !old.marketingConsent) Object.assign(set, { marketingConsent: true, consentText: f.consentText, consentAt: f.consentAt });   // an empty box never cancels a consent
+    if (verified && !old.phoneVerifiedAt) set.phoneVerifiedAt = f.phoneVerifiedAt;
+    if (Object.keys(set).length) await ctx.fsUpdate('members/' + id, set);
+  } catch (e) { console.error('updateDetails', e && e.message); }   // never block the sign-in itself
 }
 async function clubLoginOtp(ctx, req, b) {
   const phone = normalizePhone(b.phone);
@@ -456,6 +475,8 @@ async function clubLogin(ctx, b) {
   const m = await memberByPhone(ctx, phone);
   await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '' });   // one use only
   if (!m) throw new HttpError(404, 'המספר הזה לא רשום במועדון');
+  // from the registration form. A number shared by several members: we can't tell whose details these are
+  if (b.member && typeof b.member === 'object' && !m.shared) await updateDetails(ctx, m.id, b.member, true);
   return { id: m.id, ...(await staffLogin(ctx, phone)) };
 }
 // The phone was just proven by a 6-digit SMS code: staff get their back-office user too, so one code is enough
