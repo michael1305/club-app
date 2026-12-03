@@ -187,7 +187,7 @@
     if ($('screen-menu').classList.contains('active') && !onbSeen()) setTimeout(openOnb, 600);
 
     // "מועדון" tile and the gold tab: members open their card, everyone else joins
-    function openClub() { if (getStored()) openCard(); else location.href = 'register.html'; }
+    function openClub() { if (getStored()) openCard(); else location.href = 'register.html?v=63'; }
     document.querySelectorAll('[data-club]').forEach(b => b.addEventListener('click', openClub));
     if (getStored()) { $('act-club-text').textContent = 'המועדון שלי'; $('tab-join-text').textContent = 'המועדון'; }
     // "הרקדות" opens the landing page (dance.gadibitton.co.il/harkadot.html, kept up to date from site-admin)
@@ -856,7 +856,7 @@
             // Not a member yet: the registration page opens with this as its title and the number filled in
             if (err.status === 404 && err.known && !idPhone) {
                 try { sessionStorage.setItem('club_new_phone', $('id-phone').value); } catch (e) { /* private mode */ }
-                location.href = 'register.html';
+                location.href = 'register.html?v=63';
                 return;
             }
             status(err.message, true);

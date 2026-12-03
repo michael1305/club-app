@@ -1,4 +1,4 @@
-const CACHE_NAME = 'club-v222';
+const CACHE_NAME = 'club-v223';
 const NEVER_CACHE = ['app.js', 'index.html', 'admin.html', 'home.js'];
 const ASSETS = ['./style.css', './user.html', './register.html', './guest.html', './admin-auth.js', './admin-promos.js', './admin-requests.js', './LOGO.jpg', './jsQR.js', './qrcode.min.js', './manifest.json'];
 
@@ -22,8 +22,9 @@ self.addEventListener('fetch', e => {
         e.respondWith(fetch(e.request, { cache: 'no-store' }));
         return;
     }
+    // Pages: always ask the server if there is a newer copy (the browser alone keeps an old one for 10 minutes)
     e.respondWith(
-        fetch(e.request)
+        (url.origin === location.origin && url.pathname.endsWith('.html') ? fetch(e.request, { cache: 'no-cache' }) : fetch(e.request))
             .then(response => {
                 const copy = response.clone();
                 caches.open(CACHE_NAME).then(c => c.put(e.request, copy));
