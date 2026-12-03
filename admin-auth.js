@@ -28,8 +28,26 @@ function adminLoginEmail(input) {
 // Admins whose login should land on a specific page instead of the main back office.
 // (Only applied when they sign in on admin.html; guest.html itself is unaffected.)
 const _ADMIN_LANDING = {
-    '0528588408@club-admin.local': 'guest.html'   // guest entry
+    '0528588408': 'guest.html'   // guest entry
 };
+
+// Who is signed in, for display: the phone (SMS users are s<phone>-xxxx@club-staff.local) or the email
+function adminWho(user) {
+    const e = String(user && user.email || '').toLowerCase();
+    const m = /^s?(05\d{8})(?:-[a-z0-9]+)?@club-(?:staff|admin)\.local$/.exec(e);
+    return m ? m[1] : e.replace('@club-admin.local', '');
+}
+
+// Staff login by SMS (contest-api Worker): the phone must be on the staff list (office.html → צוות)
+const _STAFF_API = 'https://club-contest-api.contest-api.workers.dev/api/staff';
+async function _staffCall(path, data) {
+    let r;
+    try { r = await fetch(_STAFF_API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); }
+    catch (e) { throw new Error('אין חיבור לשרת — נסו שוב, או היכנסו עם סיסמה'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'שגיאה — נסו שוב');
+    return j;
+}
 
 // Routing hint only (NOT a permission): once an admin has signed in on this device, the
 // front-office "כניסה" button (home.js) sends straight to admin.html. Real protection is
@@ -53,16 +71,21 @@ function requireAdmin(onReady) {
     // One login for the whole back office (office.html and the pages inside it): phone + password
     overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f5f1ea;display:flex;align-items:center;justify-content:center;padding:20px;direction:rtl;font-family:Assistant,Heebo,Arial,sans-serif';
     const inp = 'width:100%;box-sizing:border-box;padding:13px 14px;margin-bottom:10px;border:1.5px solid #ebe4d8;border-radius:12px;background:#fbf9f5;font-size:16px;font-family:inherit;';
+    const err = id => '<div id="' + id + '" role="alert" style="color:#c8202f;font-size:14px;font-weight:700;min-height:20px;margin-bottom:8px"></div>';
+    const red = 'width:100%;padding:13px;border:none;border-radius:12px;background:#c8202f;color:#fff;font-size:17px;font-weight:700;font-family:inherit;cursor:pointer';
+    const link = 'display:block;width:100%;text-align:center;margin-top:14px;color:#6b655c;background:none;border:none;font:inherit;font-weight:600;text-decoration:none;cursor:pointer';
     overlay.innerHTML =
         '<form id="admin-login-form" style="background:#fff;padding:28px 24px;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.08);width:100%;max-width:360px">' +
         '<img src="LOGO.jpg" alt="" style="display:block;width:64px;height:64px;border-radius:50%;margin:0 auto 10px;box-shadow:0 0 0 2px #c9a24a">' +
         '<h2 style="margin:0 0 6px;color:#141414;text-align:center;font-size:1.5rem">כניסה למשרד האחורי</h2>' +
-        '<p style="margin:0 0 18px;color:#6b655c;font-size:15px;text-align:center">מספר הטלפון והסיסמה שקיבלת מגדי</p>' +
-        '<input id="admin-email" type="text" inputmode="tel" autocomplete="username" placeholder="מספר טלפון" aria-label="מספר טלפון" required style="' + inp + 'direction:ltr;text-align:right">' +
-        '<input id="admin-password" type="password" autocomplete="current-password" placeholder="סיסמה" aria-label="סיסמה" required style="' + inp + 'direction:ltr;text-align:right">' +
-        '<div id="admin-login-error" role="alert" style="color:#c8202f;font-size:14px;font-weight:700;min-height:20px;margin-bottom:8px"></div>' +
-        '<button id="admin-login-btn" type="submit" style="width:100%;padding:13px;border:none;border-radius:12px;background:#c8202f;color:#fff;font-size:17px;font-weight:700;font-family:inherit;cursor:pointer">כניסה</button>' +
-        '<a href="index.html" target="_top" style="display:block;text-align:center;margin-top:14px;color:#6b655c;text-decoration:none;font-weight:600">→ חזרה לאפליקציה</a>' +
+        '<p id="admin-login-sub" style="margin:0 0 18px;color:#6b655c;font-size:15px;text-align:center"></p>' +
+        '<input id="admin-email" type="text" inputmode="tel" autocomplete="username" placeholder="מספר טלפון" aria-label="מספר טלפון" style="' + inp + 'direction:ltr;text-align:right">' +
+        '<input id="admin-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 ספרות" aria-label="הקוד מה-SMS" style="' + inp + 'direction:ltr;text-align:center">' +
+        '<input id="admin-password" type="password" autocomplete="current-password" placeholder="סיסמה" aria-label="סיסמה" style="' + inp + 'direction:ltr;text-align:right">' +
+        err('admin-login-error') +
+        '<button id="admin-login-btn" type="submit" style="' + red + '"></button>' +
+        '<button id="admin-login-alt" type="button" style="' + link + '"></button>' +
+        '<a href="index.html" target="_top" style="' + link + '">→ חזרה לאפליקציה</a>' +
         '</form>';
     document.body.appendChild(overlay);
     overlay.hidden = true;
@@ -70,27 +93,66 @@ function requireAdmin(onReady) {
     const form = overlay.querySelector('#admin-login-form');
     const errEl = overlay.querySelector('#admin-login-error');
     const btn = overlay.querySelector('#admin-login-btn');
+    const alt = overlay.querySelector('#admin-login-alt');
+    const phoneEl = overlay.querySelector('#admin-email'), codeEl = overlay.querySelector('#admin-code'), passEl = overlay.querySelector('#admin-password');
 
-    form.addEventListener('submit', e => {
+    // Three steps on one form: phone → SMS code, or phone + password
+    let mode = '';
+    function setMode(m) {
+        mode = m;
+        errEl.textContent = '';
+        phoneEl.style.display = m === 'code' ? 'none' : '';
+        codeEl.style.display = m === 'code' ? '' : 'none';
+        passEl.style.display = m === 'pass' ? '' : 'none';
+        overlay.querySelector('#admin-login-sub').textContent = m === 'code' ? 'שלחנו קוד ב-SMS למספר ' + phoneEl.value
+            : m === 'pass' ? 'מספר הטלפון והסיסמה שלך' : 'נשלח לך קוד ב-SMS, פעם אחת בכל מכשיר';
+        btn.textContent = m === 'phone' ? 'שליחת קוד' : 'כניסה';
+        alt.textContent = m === 'phone' ? 'כניסה עם סיסמה' : m === 'code' ? 'שליחת קוד חדש' : 'כניסה עם קוד ב-SMS';
+        if (m === 'code') { codeEl.value = ''; codeEl.focus(); }
+    }
+    setMode('phone');
+    alt.addEventListener('click', () => setMode(mode === 'phone' ? 'pass' : 'phone'));
+    codeEl.addEventListener('input', () => { if (codeEl.value.replace(/\D/g, '').length === 6 && !btn.disabled) form.requestSubmit(); });
+
+    form.addEventListener('submit', async e => {
         e.preventDefault();
         errEl.textContent = '';
         btn.disabled = true;
-        auth.signInWithEmailAndPassword(
-            adminLoginEmail(overlay.querySelector('#admin-email').value),
-            overlay.querySelector('#admin-password').value
-        ).catch(err => {
-            const bad = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'];
-            errEl.textContent = bad.includes(err.code) ? 'אימייל או סיסמה שגויים'
+        try {
+            if (mode === 'phone') {
+                const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                await _staffCall('/send-otp', { phone: phoneEl.value, ios });
+                setMode('code');
+                // Android reads the code from the SMS by itself
+                if ('OTPCredential' in window) navigator.credentials.get({ otp: { transport: ['sms'] }, signal: AbortSignal.timeout(120000) })
+                    .then(c => { if (mode === 'code' && c) { codeEl.value = c.code; form.requestSubmit(); } }).catch(() => {});
+            } else if (mode === 'code') {
+                const c = await _staffCall('/verify', { phone: phoneEl.value, code: codeEl.value });
+                await auth.signInWithEmailAndPassword(c.email, c.password);
+            } else {
+                await auth.signInWithEmailAndPassword(adminLoginEmail(phoneEl.value), passEl.value);
+            }
+        } catch (err) {
+            const bad = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/missing-password', 'auth/invalid-login-credentials'];
+            errEl.textContent = !err.code ? err.message
+                : bad.includes(err.code) ? 'מספר הטלפון או הסיסמה שגויים'
                 : err.code === 'auth/too-many-requests' ? 'יותר מדי ניסיונות, נסה שוב מאוחר יותר'
                 : 'שגיאת התחברות — נסה שוב';
-        }).finally(() => { btn.disabled = false; });
+        } finally { btn.disabled = false; }
     });
+
+    // A club member on this device: fill in their phone
+    function prefill() {
+        let id = null;
+        try { id = localStorage.getItem('club_member_id'); } catch (e) { /* private mode */ }
+        if (id && !phoneEl.value) _staffCall('/check', { memberId: id }).then(r => { if (r.staff && !phoneEl.value) phoneEl.value = r.phone; }).catch(() => {});
+    }
 
     let started = false;
     auth.onAuthStateChanged(user => {
         if (user && !user.isAnonymous) {
             _setAdminDevice(true);
-            const landing = _ADMIN_LANDING[(user.email || '').toLowerCase()];
+            const landing = _ADMIN_LANDING[adminWho(user)];
             const skipLanding = /[?&]full=1(&|$)/.test(location.search);
             if (landing && !skipLanding && /admin\.html$/.test(location.pathname)) { location.replace(landing); return; }
             overlay.hidden = true;
@@ -99,6 +161,7 @@ function requireAdmin(onReady) {
         } else {
             overlay.hidden = false;
             overlay.style.display = 'flex';
+            prefill();
         }
     });
 }

@@ -13,6 +13,9 @@
 //   POST /api/vote/verify   {phone, code}            → {token, voted, picks}
 //   POST /api/club/send-otp {phone, ios}            → SMS code to a NEW club member (phone not registered yet)
 //   POST /api/club/register {phone, code, member}   → checks the code, creates members/{id} + phones/{phone} → {id}
+//   POST /api/staff/check    {memberId}              → {staff, phone?}: is this club member on the staff list
+//   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
+//   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
 //   POST /api/vote/member   {memberId}               → the member's club details {name, phone, email, city} (SMS still required)
 //   POST /api/vote/submit   (Bearer vote token) {picks:{circle:[],couple:[],line:[]}} → final, once
 // Voters live in contestVoters/{phone}. Open/closed = contestConfig/vote.open (admin page);
@@ -69,6 +72,9 @@ export default {
       if (path === '/api/ics' && req.method === 'GET') return icsFile(new URL(req.url).searchParams, cors);
       if (path === '/api/club/send-otp' && req.method === 'POST') return json(200, await clubSendOtp(ctx, req, await body(req)));
       if (path === '/api/club/register' && req.method === 'POST') return json(200, await clubRegister(ctx, await body(req)));
+      if (path === '/api/staff/check' && req.method === 'POST') return json(200, await staffCheck(ctx, await body(req)));
+      if (path === '/api/staff/send-otp' && req.method === 'POST') return json(200, await staffSendOtp(ctx, req, await body(req)));
+      if (path === '/api/staff/verify' && req.method === 'POST') return json(200, await staffVerify(ctx, await body(req)));
       if (path === '/api/vote/member' && req.method === 'POST') return json(200, await voteMember(ctx, await body(req)));
       if (path === '/api/vote/submit' && req.method === 'POST') return json(200, await voteSubmit(ctx, req, await body(req)));
       if (path === '/api/fb-login' && req.method === 'POST') return json(200, await fbLogin(ctx, req));
@@ -376,6 +382,69 @@ async function clubRegister(ctx, b) {
   return { id };
 }
 
+// ---------------- back office login for staff ----------------
+// staff/{phone} is edited only by the owners (office.html → צוות). The SMS code proves the phone; then
+// staffAuth/{uid} ties that person's own Firebase user to it. firestore.rules isStaff() needs BOTH docs,
+// so removing a phone from the list locks that person out at once.
+// Testers get no shortcut here: the code is never returned to the page.
+const STAFF_IP_PER_HOUR = 10, STAFF_DAILY_SMS_CAP = 100;
+
+async function staffCheck(ctx, b) {
+  const id = String(b.memberId || '');
+  if (!/^[A-Za-z0-9_.-]{4,100}$/.test(id)) return { staff: false };
+  const m = await ctx.fsGet('members/' + id);
+  const phone = m && normalizePhone(m.phone);
+  return phone && await ctx.fsGet('staff/' + phone) ? { staff: true, phone } : { staff: false };
+}
+
+async function staffSendOtp(ctx, req, b) {
+  const phone = normalizePhone(b.phone);
+  if (!phone) throw new HttpError(400, 'נא להזין מספר טלפון נייד');
+  const now = Date.now();
+  const ip = req.headers.get('CF-Connecting-IP') || 'none';
+  const ipKey = 'contestVoteLimits/staff-ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
+  const ipRec = (await ctx.fsGet(ipKey)) || {};
+  const ipFresh = ipRec.windowStart && now - ipRec.windowStart < 3600e3;
+  const ipCount = ipFresh ? (ipRec.count || 0) : 0;
+  if (ipCount >= STAFF_IP_PER_HOUR) throw new HttpError(429, 'יותר מדי בקשות — נסו שוב בעוד שעה');
+  await ctx.fsSet(ipKey, { count: ipCount + 1, windowStart: ipFresh ? ipRec.windowStart : now });   // failed tries count too
+  if (!(await ctx.fsGet('staff/' + phone))) throw new HttpError(403, 'המספר הזה לא מופיע ברשימת הצוות');
+  if (!(await ctx.fsGet('phones/' + phone))) throw new HttpError(409, 'קודם צריך להירשם למועדון עם המספר הזה');
+  const dayKey = 'contestVoteLimits/staff-day-' + new Date(now + 2 * 3600e3).toISOString().slice(0, 10);
+  const dayRec = (await ctx.fsGet(dayKey)) || {};
+  if ((dayRec.count || 0) >= STAFF_DAILY_SMS_CAP) throw new HttpError(429, 'המערכת עמוסה כרגע — אפשר להיכנס עם סיסמה');
+  const prev = (await ctx.fsGet('staffOtps/' + phone)) || {};
+  if (prev.sentAt && now - prev.sentAt < 60e3) throw new HttpError(429, 'קוד נשלח לפני רגע — אפשר לבקש חדש בעוד דקה');
+  const inWindow = prev.windowStart && now - prev.windowStart < 3600e3;
+  const sendCount = inWindow ? (prev.sendCount || 0) : 0;
+  if (sendCount >= 5) throw new HttpError(429, 'יותר מדי בקשות קוד — נסו שוב בעוד שעה');
+  const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+  const rec = { codeHash: await ctx.hmac('st:' + phone + ':' + code), expiresAt: now + 10 * 60e3, attempts: 0, sentAt: now, sendCount: sendCount + 1, windowStart: inWindow ? prev.windowStart : now };
+  await ctx.fsSet('staffOtps/' + phone, rec);
+  await ctx.fsSet(dayKey, { count: (dayRec.count || 0) + 1 });
+  const msg = b.ios
+    ? `מועדון מחול ישראלי – קוד הכניסה למשרד האחורי: ${code}\nYour Dance Club code is ${code}`
+    : `מועדון מחול ישראלי\nקוד הכניסה למשרד האחורי: ${code}\nאין למסור את הקוד לאיש\n\n@club.gadibitton.co.il #${code}`;
+  await sendSms(ctx, phone, msg, () => ctx.fsSet('staffOtps/' + phone, { ...rec, sentAt: 0 }).catch(() => {}));
+  return { ok: true };
+}
+
+async function staffVerify(ctx, b) {
+  const phone = normalizePhone(b.phone);
+  const code = String(b.code || '').replace(/\D/g, '');
+  if (!phone || code.length !== 6) throw new HttpError(400, 'קוד לא תקין');
+  // Each guess is paid for BEFORE it is checked, so parallel requests cannot squeeze in extra guesses
+  const otp = await ctx.fsTake('staffOtps/' + phone, o => o.codeHash && o.expiresAt > Date.now() && (o.attempts || 0) < 5
+    ? { ...o, attempts: (o.attempts || 0) + 1 } : null);
+  if (!otp) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
+  if (!safeEqual(otp.codeHash, await ctx.hmac('st:' + phone + ':' + code))) throw new HttpError(400, 'קוד שגוי');
+  await ctx.fsSet('staffOtps/' + phone, { ...otp, codeHash: '' });   // one use only
+  if (!(await ctx.fsGet('staff/' + phone))) throw new HttpError(403, 'המספר הזה לא מופיע ברשימת הצוות');
+  const u = await fbUser(ctx, 's', 'club-staff.local', phone);
+  await ctx.fsSet('staffAuth/' + u.uid, { phone });
+  return { email: u.email, password: u.password };
+}
+
 async function voteSubmit(ctx, req, b) {
   const phone = await ctx.readToken(req, 'v');
   if (!phone) throw new HttpError(401, 'יש להתחבר מחדש');
@@ -414,9 +483,18 @@ async function sendSms(ctx, phone, msg, unblock) {
 
 // The instructor's own Firebase user (created on first use) + the contestAuth mapping doc.
 async function fbCreds(ctx, phone, name) {
-  const tag = (await ctx.hmac('fe:' + phone)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12).toLowerCase();
-  const email = `i${phone}-${tag}@club-contest.local`;
-  const password = (await ctx.hmac('fp:' + phone)).slice(0, 32);
+  const { uid, email, password } = await fbUser(ctx, 'i', 'club-contest.local', phone);
+  await ctx.fsSet('contestAuth/' + uid, { phone, name: String(name).slice(0, 119) });
+  return { email, password };
+}
+
+// One Firebase user per phone and kind ('i' instructor, 's' staff), created on first use.
+// Email and password come from SESSION_SECRET: nobody can guess them or sign up first.
+async function fbUser(ctx, kind, domain, phone) {
+  const salt = kind === 'i' ? '' : kind + ':';   // instructors keep the credentials they already have
+  const tag = (await ctx.hmac('fe:' + salt + phone)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12).toLowerCase();
+  const email = `${kind}${phone}-${tag}@${domain}`;
+  const password = (await ctx.hmac('fp:' + salt + phone)).slice(0, 32);
   const idt = (op, extra = {}) => fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${op}?key=${FB_API_KEY}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Referer: SITE_ORIGIN + '/' },
@@ -425,8 +503,7 @@ async function fbCreds(ctx, phone, name) {
   let j = await idt('signInWithPassword');
   if (!j.localId) j = await idt('signUp');
   if (!j.localId) throw new Error('firebase user: ' + JSON.stringify(j.error || j));
-  await ctx.fsSet('contestAuth/' + j.localId, { phone, name: String(name).slice(0, 119) });
-  return { email, password };
+  return { uid: j.localId, email, password };
 }
 
 async function fbLogin(ctx, req) {
@@ -620,6 +697,21 @@ class Ctx {
       body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFs(v)])) })
     });
     if (!r.ok) throw new Error(`fsSet ${path}: ${r.status} ${await r.text()}`);
+  }
+  // Read-change-write that fails if anyone else wrote the doc in between. change() → new data, or null to refuse.
+  async fsTake(path, change) {
+    const headers = { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' };
+    const r = await fetch(`${FS_BASE}/${path}`, { headers });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`fsTake ${path}: ${r.status}`);
+    const doc = await r.json(), data = change(docData(doc));
+    if (!data) return null;
+    const w = await fetch(`${FS_BASE}/${path}?currentDocument.updateTime=${encodeURIComponent(doc.updateTime)}`, {
+      method: 'PATCH', headers, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFs(v)])) })
+    });
+    if (w.status === 400 || w.status === 409) throw new HttpError(429, 'נסו שוב בעוד רגע');
+    if (!w.ok) throw new Error(`fsTake ${path}: ${w.status}`);
+    return data;
   }
   // Update only the given fields (fsSet replaces the whole document)
   async fsUpdate(path, data) {

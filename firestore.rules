@@ -56,7 +56,45 @@ service cloud.firestore {
         'EMVUf7TXgMga31DjgRu5zECpXS92',   // 0547448240@club-admin.local
         'gTOX6beyRGQr0n7TS41YqpU8CZw2',   // 0528588408@club-admin.local
         'F7VHcyKWTIZ4snKIOVuWhA4002C2'    // TEMPORARY google-review@club-admin.local (store reviewers) - REMOVE right after Google Play production approval (~2026-11-26), then delete that Auth user
-      ]);
+      ]) || isStaff();
+    }
+
+    // Staff who sign in with an SMS code (office.html). Two docs are needed:
+    //   staffAuth/{uid} = {phone}  - written only by the Worker, after the SMS code proved the phone
+    //   staff/{phone}              - the list the owners edit; removing a phone locks the person out at once
+    function staffPhone() {
+      return get(/databases/$(database)/documents/staffAuth/$(request.auth.uid)).data.phone;
+    }
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && exists(/databases/$(database)/documents/staffAuth/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/staff/$(staffPhone()));
+    }
+    // Who may edit the staff list
+    function staffOwner() {
+      return hasUid([
+        '3RdIeBqefGeVKvkE1H7JoG31hK12',
+        'EhAQXpFKXgaf9HDeKlyy5BbPgym1'
+      ]) || (isStaff() && get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('owner', false) == true);
+    }
+    match /staff/{phone} {
+      allow read: if contestBot() || isAdmin();
+      allow create, update: if staffOwner() && phone.matches('^05[0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'addedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && (!('owner' in request.resource.data) || request.resource.data.owner is bool)
+        && isDateishBounded(request.resource.data.addedAt, 40);
+      allow delete: if staffOwner() && resource.data.get('owner', false) != true;
+    }
+    match /staffAuth/{uid} {
+      allow read: if contestBot();
+      allow create, update: if contestBot()
+        && request.resource.data.keys().hasOnly(['phone'])
+        && request.resource.data.phone is string && request.resource.data.phone.matches('^05[0-9]{8}$');
+    }
+    match /staffOtps/{phone} {
+      allow read, write: if contestBot() && phone.matches('^05[0-9]{8}$');
     }
 
     // Ids the app generates (generateId / genId) are lowercase base36; old ids may also hold

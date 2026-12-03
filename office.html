@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#141414">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://dance.gadibitton.co.il; connect-src 'self' https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://dance.gadibitton.co.il; connect-src 'self' https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
     <title>משרד אחורי · מחול ישראלי</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -62,8 +62,8 @@
         .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
         .quick a, .quick button { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; color: var(--ink); text-decoration: none; font-weight: 600; cursor: pointer; }
         @media (max-width: 860px) {
-            .side { position: fixed; inset: 0 0 0 auto; z-index: 20; transform: translateX(100%); transition: transform .2s; box-shadow: -10px 0 30px rgba(0,0,0,.3); }
-            .side.open { transform: none; }
+            .side { position: fixed; inset: 0 0 0 auto; z-index: 20; transform: translateX(100%); transition: transform .2s; }
+            .side.open { transform: none; box-shadow: -10px 0 30px rgba(0,0,0,.3); }
             .topbar { display: flex; }
             .page { padding: 16px 12px; }
             .row { grid-template-columns: 1fr 1fr; }
@@ -89,6 +89,9 @@
         .dn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
         textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #fbf9f5; font: inherit; line-height: 1.6; }
         @media (max-width: 860px) { .dn-grid { grid-template-columns: 1fr; } }
+        .stf { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+        .stf small { display: block; color: #2e7d32; } .stf small.no { color: #c8202f; }
+        #stf-form { margin-top: 16px; }
         /* restyle the shared login (admin-auth.js) */
         #admin-login-form { border-radius: 22px !important; font-family: "Assistant", Arial, sans-serif; }
         #admin-login-form h2 { color: var(--ink) !important; font-size: 1.5rem; }
@@ -110,6 +113,7 @@
         <button class="nav" data-page="club"><i>👥</i>מועדון</button>
         <button class="nav" data-page="site"><i>🗓️</i>אתר ההרקדות</button>
         <button class="nav" data-page="contest"><i>🏆</i>מצעד הריקודים</button>
+        <button class="nav" data-page="staff"><i>🔑</i>צוות</button>
         <div class="side-sep"></div>
         <a class="nav" href="index.html?member=1" target="_blank" rel="noopener"><i>👁</i>תצוגת חבר</a>
         <a class="nav" href="index.html"><i>←</i>יציאה לאפליקציה</a>
@@ -207,13 +211,27 @@
             </form>
         </div>
 
+        <section class="page" id="page-staff" hidden>
+            <h1>צוות</h1>
+            <p class="sub">מי שברשימה נכנס למשרד האחורי עם קוד ב-SMS, ורואה את כל הנתונים. הוא חייב להיות חבר מועדון.</p>
+            <div class="card">
+                <div id="stf-list"></div>
+                <form id="stf-form" hidden>
+                    <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
+                    <div class="field"><span>טלפון נייד</span><input type="text" inputmode="tel" id="stf-phone" maxlength="20" dir="ltr" required></div>
+                    <button class="btn red" type="submit">➕ הוספה לצוות</button>
+                </form>
+                <p class="hint" id="stf-msg" role="status"></p>
+            </div>
+        </section>
+
         <section class="page frame" id="page-club" hidden></section>
         <section class="page frame" id="page-site" hidden></section>
         <section class="page frame" id="page-contest" hidden></section>
     </div>
 </div>
 
-<script src="admin-auth.js?v=6"></script>
+<script src="admin-auth.js?v=7"></script>
 <script>
 (function () {
     const $ = id => document.getElementById(id);
@@ -223,7 +241,7 @@
     // ?v= forces a fresh copy (an old cached admin.html broke out of the frame)
     const FV = '2';
     const FRAMES = { club: 'admin.html?full=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
-    const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', site: 'אתר ההרקדות', contest: 'מצעד הריקודים' };
+    const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
     let db = null;
 
     function go(page, fromHistory) {
@@ -233,6 +251,7 @@
         $('top-title').textContent = TITLES[page];
         const holder = $('page-' + page);
         if (page === 'dances' && db) loadDancesAdmin();
+        if (page === 'staff' && db) loadStaff();
         if (FRAMES[page] && !holder.querySelector('iframe')) holder.innerHTML = '<iframe src="' + FRAMES[page] + '" title="' + TITLES[page] + '"></iframe>';
         $('side').classList.remove('open');
         // Each section is a history entry, so the phone's Back returns to the previous section (and to "ראשי")
@@ -319,7 +338,7 @@
             banner: { show: $('bn-show').checked, title: $('bn-title').value.trim().slice(0, 60), sub: $('bn-sub').value.trim().slice(0, 80), url: safeUrl($('bn-url').value) },
             specials: specials.map(s => Object.assign({ date: s.date, title: s.title.trim().slice(0, 60), place: s.place.trim().slice(0, 80), kind: s.kind, url: safeUrl(s.url) }, /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+\/]+=*$/.test(s.image || '') ? { image: s.image } : {})),
             updatedAt: new Date().toISOString(),
-            updatedBy: (firebase.app('admin').auth().currentUser || {}).email || ''
+            updatedBy: adminWho(firebase.app('admin').auth().currentUser)
         };
         if (JSON.stringify(data).length > 950000) { $('ct-msg').textContent = 'יותר מדי תמונות גדולות — הסירו תמונה מאירוע שעבר ונסו שוב'; $('ct-msg').className = ''; return; }
         $('ct-save').disabled = true; $('ct-msg').textContent = '';
@@ -538,12 +557,51 @@
         }
     });
 
+    // ---------- staff list: staff/{phone} (firestore.rules staffOwner() decides who may edit) ----------
+    const normPhone = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return /^05\d{8}$/.test(d) ? d : ''; };
+    const OWNER_UIDS = ['3RdIeBqefGeVKvkE1H7JoG31hK12', 'EhAQXpFKXgaf9HDeKlyy5BbPgym1'];   // same as staffOwner() in firestore.rules
+    async function loadStaff() {
+        const u = firebase.app('admin').auth().currentUser, me = adminWho(u);
+        try {
+            let snap = await db.collection('staff').get();
+            // First visit of an owner: put their own phone on the list
+            if (snap.empty && OWNER_UIDS.includes(u.uid) && normPhone(me)) {
+                await db.collection('staff').doc(me).set({ name: 'מנהל ראשי', owner: true, addedAt: new Date().toISOString() });
+                snap = await db.collection('staff').get();
+            }
+            const rows = await Promise.all(snap.docs.map(async x => ({ phone: x.id, ...x.data(), member: (await db.collection('phones').doc(x.id).get()).exists })));
+            const owner = OWNER_UIDS.includes(u.uid) || rows.some(r => r.phone === me && r.owner);
+            $('stf-form').hidden = !owner;
+            $('stf-list').innerHTML = rows.map(r => '<div class="stf"><div><b>' + esc(r.name) + '</b> <span dir="ltr">' + esc(r.phone) + '</span><small' + (r.member ? '' : ' class="no"') + '>' +
+                (r.owner ? 'מנהל ראשי · ' : '') + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
+                (owner && !r.owner ? '<button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button>' : '') + '</div>').join('') || '<p class="hint">הרשימה ריקה</p>';
+        } catch (e) { $('stf-msg').textContent = 'שגיאה בטעינה: ' + (e.code || e.message); }
+    }
+    $('stf-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const phone = normPhone($('stf-phone').value), name = $('stf-name').value.trim();
+        if (!phone || !name) { $('stf-msg').textContent = 'נא למלא שם ומספר נייד תקין'; return; }
+        try {
+            const ref = db.collection('staff').doc(phone);
+            if ((await ref.get()).exists) { $('stf-msg').textContent = 'המספר כבר ברשימה'; return; }
+            await ref.set({ name, addedAt: new Date().toISOString() });
+            $('stf-form').reset(); $('stf-msg').textContent = name + ' נוסף לצוות ✓';
+            loadStaff();
+        } catch (err) { $('stf-msg').textContent = 'ההוספה נכשלה: ' + (err.code || err.message); }
+    });
+    $('stf-list').addEventListener('click', async e => {
+        const b = e.target.closest('[data-stf]');
+        if (!b || !confirm('להסיר את ' + b.dataset.stf + ' מהצוות?')) return;
+        try { await db.collection('staff').doc(b.dataset.stf).delete(); $('stf-msg').textContent = 'הוסר ✓'; loadStaff(); }
+        catch (err) { $('stf-msg').textContent = 'ההסרה נכשלה: ' + (err.code || err.message); }
+    });
+
     // ---------- start after login ----------
     requireAdmin(async d => {
         db = d;
         $('shell').hidden = false;
         const u = firebase.app('admin').auth().currentUser;
-        $('who').textContent = (u && u.email || '').replace('@club-admin.local', '');
+        $('who').textContent = adminWho(u);
         const first = location.hash.replace('#', '') || 'home';
         if (first !== 'home') { try { history.replaceState({ page: 'home' }, '', '#home'); history.pushState({ page: first }, '', '#' + first); } catch (e) {} }
         go(first, true);

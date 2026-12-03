@@ -132,7 +132,24 @@
     // The app now opens straight on the home screen (no welcome/"כניסה" step):
     // a staff device still goes to the back office, and first-timers get the short walkthrough.
     // Staff device: the app works as usual, with a button to the back office (no forced redirect — they could not get out)
-    if (isAdminDevice()) { const f = $('staff-fab'); if (f) f.hidden = false; }
+    // Same button for a club member whose phone is on the staff list. Only shows the way in: office.html still asks for an SMS code.
+    const showFab = on => { const f = $('staff-fab'); if (f) f.hidden = !(on || isAdminDevice()); };
+    (async () => {
+        const id = getStored(), KEY = 'club_staff_check', day = new Date().toISOString().slice(0, 10);
+        let c = {};
+        try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* none */ }
+        const mine = !!id && c.id === id;
+        showFab(mine && c.staff);
+        if (!id || (mine && c.day === day && c.staff)) return;   // a "no" is asked again, so a new staff member sees it on the next open
+        if (mine && c.at && Date.now() - c.at < 600e3) return;
+        try {
+            const r = await fetch('https://club-contest-api.contest-api.workers.dev/api/staff/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId: id }) });
+            if (!r.ok) return;
+            const staff = !!(await r.json()).staff;
+            showFab(staff);
+            localStorage.setItem(KEY, JSON.stringify({ id, staff, day, at: Date.now() }));
+        } catch (e) { /* offline */ }
+    })();
     if ($('screen-menu').classList.contains('active') && !onbSeen()) setTimeout(openOnb, 600);
 
     // "מועדון" tile and the gold tab: members open their card, everyone else joins
