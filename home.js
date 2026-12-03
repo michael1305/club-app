@@ -22,10 +22,15 @@
         const h = location.hash.replace('#', '');
         return SCREENS.indexOf(h) >= 0 ? h : 'menu'; // no welcome screen any more: the app opens on the home screen
     }
+    let opened = false;
     function show(name, fromHistory) {
         if (SCREENS.indexOf(name) < 0) name = 'menu';
         document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
         window.scrollTo(0, 0);
+        // Screen readers and keyboard: continue from the title of the screen that opened
+        const title = opened && document.querySelector('#screen-' + name + ' h1, #screen-' + name + ' h2');
+        if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+        opened = true;
         setTimeout(() => { if (ON_SHOW[name]) ON_SHOW[name](); }, 0); // checked later: ON_SHOW is filled further down
         if (!fromHistory) {
             try { history.pushState({ screen: name }, '', name === 'welcome' ? location.pathname + location.search : '#' + name); } catch (e) { /* ignore */ }
@@ -56,6 +61,21 @@
         mv.style.display = 'block';
         mv.addEventListener('click', () => show('menu'));
     }
+    // Sheets: focus moves in when one opens and back when it closes; Esc closes
+    document.querySelectorAll('.sheet-bg').forEach(bg => {
+        let from = null, was = false;
+        new MutationObserver(() => {
+            const open = bg.classList.contains('open');
+            if (open === was) return;
+            was = open;
+            if (open) { from = document.activeElement; const h = bg.querySelector('h3'); h.tabIndex = -1; h.focus({ preventScroll: true }); }
+            else if (from) from.focus({ preventScroll: true });
+        }).observe(bg, { attributes: true, attributeFilter: ['class'] });
+    });
+    document.addEventListener('keydown', e => {
+        const bg = e.key === 'Escape' && document.querySelector('.sheet-bg.open');
+        if (bg) bg.querySelector('[id*="close"]').click();
+    });
     // ---------- first-run walkthrough ----------
     const ONB_KEY = 'club_onboarded_v1';
     // Each step points a bubble at one menu button (target: null = centered welcome card)

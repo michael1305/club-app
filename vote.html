@@ -200,7 +200,11 @@
     background: #fff8e1; color: var(--dark-ink); border-radius: 12px; padding: 12px 14px; text-align: center; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
   .cal { display: grid; gap: 10px; margin-top: 16px; }
   .cal a { text-decoration: none; text-align: center; }
-  footer { text-align: center; margin-top: 26px; color: rgba(255,255,255,.45); font-size: 13px; }
+  footer { text-align: center; margin-top: 26px; color: rgba(255,255,255,.72); font-size: 13px; }
+  footer a { color: var(--gold); }
+  :focus-visible { outline: 3px solid var(--gold-l) !important; outline-offset: 2px; }
+  [tabindex="-1"]:focus { outline: none !important; }
+  .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border-radius: 10px; }
 </style>
 </head>
 <body>
@@ -258,7 +262,7 @@
       <input id="f-city" class="in" autocomplete="address-level2" maxlength="60" required>
       <p class="muted" style="margin:12px 0 0;font-size:15px">ההצבעה לחברי מועדון מחול ישראלי בלבד (ההצטרפות חינם). עוד לא חברים? <a id="join-link" href="register.html?next=vote" style="color:var(--gold);font-weight:700">להצטרפות למועדון</a></p>
       <p class="muted" style="margin:8px 0 0;font-size:14px">ההצבעה וההגרלה בכפוף ל<a href="contest-rules.html" style="color:var(--gold)">תקנון</a>.</p>
-      <div id="details-err" class="err"></div>
+      <div id="details-err" class="err" role="alert"></div>
     </div>
     <button class="btn" type="submit">המשך ←</button>
     <button class="link" type="button" data-back="s-howto">חזרה</button>
@@ -272,7 +276,7 @@
       <label class="f" for="m-city">יישוב מגורים</label>
       <input id="m-city" class="in" autocomplete="address-level2" maxlength="60" required>
       <p class="muted" style="margin:8px 0 0;font-size:14px">ההצבעה וההגרלה בכפוף ל<a href="contest-rules.html" style="color:var(--gold)">תקנון</a>.</p>
-      <div id="city-err" class="err"></div>
+      <div id="city-err" class="err" role="alert"></div>
     </div>
     <button id="city-btn" class="btn" type="submit">המשך ←</button>
     <button class="link" type="button" data-back="s-howto">חזרה</button>
@@ -290,7 +294,7 @@
         <dt>יישוב</dt><dd id="c-city"></dd>
       </dl>
       <p class="muted" style="margin:14px 0 0">נשלח קוד אימות ב-SMS למספר הזה.</p>
-      <div id="confirm-err" class="err"></div>
+      <div id="confirm-err" class="err" role="alert"></div>
     </div>
     <button id="send-code" class="btn">כן, שלחו לי קוד ←</button>
     <button class="btn ghost" data-back="s-details">לא, אני רוצה לתקן</button>
@@ -303,8 +307,8 @@
     <div class="card">
       <p class="muted" style="margin:0 0 10px">שלחנו קוד בן 4 ספרות ב-SMS למספר <b id="code-phone" dir="ltr"></b>. אם הוא לא מגיע תוך דקה, בדקו ב"שולחים לא מוכרים".</p>
       <div id="test-code" class="prize" style="margin:0 0 12px" hidden></div>
-      <input id="f-code" class="in code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••" required>
-      <div id="code-err" class="err"></div>
+      <input id="f-code" aria-label="קוד בן 4 ספרות" class="in code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••" required>
+      <div id="code-err" class="err" role="alert"></div>
     </div>
     <button id="code-btn" class="btn" type="submit">אישור ←</button>
     <button class="link" type="button" data-back="s-confirm">לא קיבלתי / שליחה מחדש</button>
@@ -315,7 +319,7 @@
     <img class="logo sm" src="contest-logo-2026.webp" alt="">
     <h2 class="gold"><span class="nm"></span>בחר/י את הריקודים שלך</h2>
     <p class="lead" style="margin-top:0">עד 4 ריקודי מעגל · עד 4 ריקודי זוגות · ריקוד שורות אחד. לחצו ▶ כדי לשמוע קטע מהשיר.</p>
-    <input id="search" class="search" type="search" placeholder="🔍 חיפוש לפי שם ריקוד או מבצע">
+    <input id="search" aria-label="חיפוש ריקוד" class="search" type="search" placeholder="🔍 חיפוש לפי שם ריקוד או מבצע">
     <div id="list"></div>
   </section>
 
@@ -323,7 +327,7 @@
   <section id="s-summary" class="screen" hidden>
     <img class="logo sm" src="contest-logo-2026.webp" alt="">
     <h2 class="gold"><span class="nm"></span>זו ההצבעה שלך</h2>
-    <div class="card"><div id="summary"></div><div id="sum-left" class="muted" style="margin-top:12px"></div><div id="submit-err" class="err"></div></div>
+    <div class="card"><div id="summary"></div><div id="sum-left" class="muted" style="margin-top:12px"></div><div id="submit-err" class="err" role="alert"></div></div>
     <button id="submit" class="btn">שליחת ההצבעה ✓</button>
     <button class="btn ghost" data-back="s-pick">חזרה לשינוי הבחירה</button>
   </section>
@@ -344,12 +348,12 @@
     <button id="again" class="btn ghost" type="button" hidden>🧪 הצבעה נוספת (מספר בדיקה)</button>
   </section>
 
-  <footer>gadibitton · מצעד ריקודי העם הארצי 2026</footer>
+  <footer>gadibitton · מצעד ריקודי העם הארצי 2026<br><a href="accessibility.html">הצהרת נגישות</a> · <a href="privacy.html">פרטיות</a></footer>
 </main>
 
 <div id="bar" class="bar" hidden>
   <div class="in">
-    <div class="left"><b id="picked-n">0</b> נבחרו<br><span id="left-txt"></span></div>
+    <div class="left" role="status"><b id="picked-n">0</b> נבחרו<br><span id="left-txt"></span></div>
     <button id="finish" class="btn" type="button">סיימתי ←</button>
   </div>
 </div>
@@ -360,7 +364,7 @@
   <span id="player-t"></span>
   <button id="player-x" type="button" aria-label="עצירה">⏹</button>
 </div>
-<div id="toast" class="toast" hidden></div>
+<div id="toast" class="toast" role="alert" hidden></div>
 
 <script src="contest-dances.js?v=7"></script>
 <script>
@@ -387,6 +391,7 @@ function keep() { try { localStorage.setItem(STATE_KEY, JSON.stringify(S)); } ca
 let dances = CONTEST_DANCES, clips = {}, voteOpen = false;
 
 function first() { return String(S.name || '').trim().split(/\s+/)[0] || ''; }
+let shown = false;
 function show(id) {
   const f = first();
   document.querySelectorAll('.nm').forEach(el => el.textContent = f ? f + ', ' : '');
@@ -395,6 +400,9 @@ function show(id) {
   $('bar').hidden = id !== 's-pick';
   if (id !== 's-pick') stopClip();
   scrollTo(0, 0);
+  const h = shown && $(id).querySelector('h1, h2');   // screen readers continue from the new step's title
+  if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  shown = true;
 }
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => show(b.dataset.back));
 let toastT; function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3200); }
@@ -553,6 +561,8 @@ function leftText() {
 function norm(s) { return String(s).replace(/["'״׳\-]/g, '').toLowerCase(); }
 $('list').innerHTML = GROUPS.map(g => `<section class="grp ${g.key}" data-key="${g.key}"><h3 class="grp-h"><span class="dot"></span>${g.title}<small></small></h3><div class="items"></div></section>`).join('');
 function render() {
+  // The list is redrawn: keep the keyboard / screen reader where it was
+  const at = document.activeElement.closest('#list .dance'), atSel = at && `#list .dance[data-id="${at.dataset.id}"] ` + (document.activeElement.matches('.play') ? '.play' : '.pick');
   const q = norm($('search').value.trim());
   GROUPS.forEach(g => {
     const sec = $('list').querySelector(`.grp[data-key="${g.key}"]`);
@@ -563,13 +573,16 @@ function render() {
     sec.querySelector('small').textContent = `נבחרו ${sel.length} מתוך ${g.max}`;
     sec.querySelector('.items').innerHTML = rows.length ? rows.map(d => {
       const on = sel.includes(d.id), c = clips[d.id];
-      return `<div class="dance${on ? ' on' : ''}${full && !on ? ' full' : ''}" data-id="${d.id}" role="checkbox" aria-checked="${on}" tabindex="0">
-        <span class="box">${on ? '✓' : ''}</span>
+      return `<div class="dance${on ? ' on' : ''}${full && !on ? ' full' : ''}" data-id="${d.id}">
+        <div class="pick" role="checkbox" aria-checked="${on}" tabindex="0">
+        <span class="box" aria-hidden="true">${on ? '✓' : ''}</span>
         <span class="info"><div class="name">${esc(d.name)}</div>${d.singer ? '<div class="by">' + esc(d.singer) + '</div>' : ''}</span>
+        </div>
         <button class="play${playing === d.id ? ' on' : ''}" type="button" data-play="${d.id}" ${c && (c.yt || c.audio || c.file) ? '' : 'disabled'} aria-label="השמעת קטע מהשיר ${esc(d.name)}">${playing === d.id ? '⏸' : '▶'}</button>
       </div>`;
     }).join('') : `<div class="empty">${q ? 'אין תוצאות בחיפוש' : ''}</div>`;
   });
+  if (atSel) document.querySelector(atSel)?.focus({ preventScroll: true });
   $('picked-n').textContent = total();
   $('left-txt').textContent = leftText();
 }
@@ -585,7 +598,7 @@ $('list').addEventListener('click', e => {
   const p = e.target.closest('[data-play]'); if (p) { e.stopPropagation(); playClip(p.dataset.play); return; }
   const el = e.target.closest('.dance'); if (el) toggle(el.dataset.id);
 });
-$('list').addEventListener('keydown', e => { const el = e.target.closest('.dance'); if (el && e.target === el && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); toggle(el.dataset.id); } });
+$('list').addEventListener('keydown', e => { const el = e.target.closest('.pick'); if (el && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); toggle(el.parentElement.dataset.id); } });
 $('search').oninput = render;
 function openPick() { render(); show('s-pick'); }
 $('finish').onclick = () => {

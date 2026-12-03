@@ -664,7 +664,9 @@ function updateMember(id) {
 }
 
 function deleteMember(id) {
-    if (!confirm('למחוק את המשתתף? הפעולה לא ניתנת לביטול.')) return;
+    const m = getMembers().find(x => x.id === id);
+    const bal = num(m?.balance);
+    if (!confirm('למחוק את ' + (m ? m.name : 'המשתתף') + '?' + (bal > 0 ? '\n\n⚠️ נשארו בכרטיס ' + bal + ' כניסות, והן יימחקו יחד איתו.' : '') + '\n\nהפעולה לא ניתנת לביטול.')) return;
     _deleteMemberDoc(id);
     closeModal();
     showToast('משתתף נמחק');

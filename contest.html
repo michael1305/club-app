@@ -103,7 +103,7 @@
   <form id="step-phone" class="card" hidden>
     <h2>כניסת מרקידים</h2>
     <p>הקלידו את מספר הטלפון שלכם. נשלח אליכם קוד בהודעת SMS.</p>
-    <input id="phone" class="big" type="tel" inputmode="tel" autocomplete="tel" placeholder="050-0000000" required>
+    <input id="phone" aria-label="מספר טלפון" class="big" type="tel" inputmode="tel" autocomplete="tel" placeholder="050-0000000" required>
     <div id="phone-err" class="err"></div>
     <button id="phone-btn" class="main" type="submit">שלחו לי קוד</button>
   </form>
@@ -112,7 +112,7 @@
   <form id="step-code" class="card" hidden>
     <h2>הקלידו את הקוד</h2>
     <p id="code-sent">שלחנו קוד בן 4 ספרות ב-SMS. אם הוא לא מגיע תוך דקה, כדאי לבדוק בתיקיית הספאם או "שולחים לא מוכרים".</p>
-    <input id="code" class="big" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••" required>
+    <input id="code" aria-label="קוד בן 4 ספרות" class="big" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••" required>
     <div id="code-err" class="err"></div>
     <button id="code-btn" class="main" type="submit">כניסה</button>
     <button id="code-back" class="link" type="button">מספר אחר / שליחה מחדש</button>
@@ -125,7 +125,7 @@
     <div id="closed" class="closed" hidden>הבחירה נסגרה. אפשר לראות את מה שבחרתם, אבל אי אפשר לשנות.</div>
     <details id="mine" class="mine" hidden><summary>הריקודים שבחרתי (<span id="mine-n">0</span>)</summary><ol id="mine-list"></ol></details>
     <div class="tools">
-      <input id="search" type="search" placeholder="🔍 חיפוש לפי שם ריקוד או יוצר">
+      <input id="search" aria-label="חיפוש ריקוד" type="search" placeholder="🔍 חיפוש לפי שם ריקוד או יוצר">
     </div>
     <div id="list" class="list"></div>
   </section>

@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="manifest" href="manifest.json">
     <title>מועדון מחול ישראלי</title>
-    <script src="i18n.js?v=21"></script>
+    <script src="i18n.js?v=22"></script>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <style>
@@ -52,7 +52,7 @@
         .quick { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; width: 100%; margin-top: 22px; }
         .quick a, .quick button { display: flex; flex-direction: column; align-items: center; gap: 6px; background: #fff; border: 1px solid #e3e6ea; border-radius: 14px; padding: 14px 6px; font-size: .92rem; font-weight: 700; color: var(--text); text-decoration: none; cursor: pointer; font-family: inherit; }
         .quick .ico { font-size: 1.5rem; }
-        .btn-wa { background: #25d366; color: #fff; }
+        .btn-wa { background: #15803d; color: #fff; }
         .btn-wa:active { background: #1ebe5a; }
         .session { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.07); }
         .session h3 { margin: 0 0 4px; color: var(--primary); }
@@ -218,7 +218,7 @@
         .sch-row b { flex: none; width: 46px; font-variant-numeric: tabular-nums; }
         .dd-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
         .dd-more a { text-align: center; text-decoration: none; color: var(--ink); background: #f1ece3; border-radius: 12px; padding: 10px 6px; font-weight: 700; font-size: .88rem; }
-        .dd-more a.wa { background: #1fa855; color: #fff; }
+        .dd-more a.wa { background: #15803d; color: #fff; }
         .dd-more a:only-child { grid-column: 1 / -1; }
         .days-hint { text-align: center; color: var(--muted); font-size: .85rem; margin: 6px 0 0; }
         .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -274,7 +274,7 @@
         .vid b { padding: 0 12px; font-size: 1.05rem; }
         .vid small { padding: 0 12px; color: var(--muted); font-size: .8rem; }
         #bg-detail .ev-btn:last-child { grid-column: auto; }
-        .ev-btn.wa { grid-column: 1 / -1; background: #1fa855; border-color: #1fa855; color: #fff; font-size: 1.05rem; }
+        .ev-btn.wa { grid-column: 1 / -1; background: #15803d; border-color: #15803d; color: #fff; font-size: 1.05rem; }
         /* --- 2026-12 round 2 --- */
         body, button, input, select, textarea { font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; }
         h1, h2, h3, .greet-name, .cb-text b, .soon-text b { text-wrap: balance; }
@@ -385,6 +385,7 @@
         @media (prefers-reduced-motion: reduce) { .h-bar, .day-detail { transition: none; animation: none; } }
         /* accessibility (IS 5568 / WCAG AA): clear keyboard focus ring */
         :focus-visible { outline: 3px solid #c8202f !important; outline-offset: 2px; }
+        [tabindex="-1"]:focus { outline: none !important; }
     </style>
 </head>
 <body>
@@ -537,7 +538,7 @@
             <div class="ev-date" id="dn-count">ריקודי העם שחיבר גדי ביטון</div>
         </header>
         <div class="ev-body">
-            <input type="search" id="dn-q" class="dn-q" placeholder="חיפוש לפי שם, זמר או שנה" autocomplete="off">
+            <input type="search" id="dn-q" class="dn-q" aria-label="חיפוש לפי שם, זמר או שנה" placeholder="חיפוש לפי שם, זמר או שנה" autocomplete="off">
             <div class="bg-tabs dn-forms" id="dn-forms">
                 <button class="bg-tab on" data-form=""><b>הכל</b></button>
                 <button class="bg-tab" data-form="מעגלים"><b>מעגלים</b></button>
@@ -669,7 +670,7 @@
     </div>
 
     <div class="sheet-bg" id="contact">
-        <div class="sheet" role="dialog" aria-modal="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="צור קשר">
             <h3>צור קשר</h3>
             <p>נשמח לענות על כל שאלה</p>
             <a class="btn btn-wa" href="https://wa.me/972524444700" target="_blank" rel="noopener">💬 שליחת הודעה בוואטסאפ</a>
@@ -680,7 +681,7 @@
 
     <!-- Identify sheet (shown when this device doesn't know the member yet) -->
     <div class="sheet-bg" id="identify">
-        <div class="sheet" role="dialog" aria-modal="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="זיהוי לכרטיסיה">
             <h3>זיהוי לכרטיסיה</h3>
             <p>כדי להציג את הכרטיסיה שלכם, זהו את עצמכם באחת הדרכים:</p>
             <button class="btn" id="btn-nfc">📱 הצמדת כרטיס NFC</button>
@@ -697,6 +698,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
     <script src="push-client.js?v=1"></script>
-    <script src="home.js?v=55"></script>
+    <script src="home.js?v=56"></script>
 </body>
 </html>

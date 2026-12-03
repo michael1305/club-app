@@ -44,7 +44,7 @@ function approveDeletion(memberId) {
     if (m) {
         const bal = num(m.balance);
         const msg = 'למחוק לצמיתות את ' + m.name + '?' +
-            (bal > 0 ? '\n\n⚠️ נשארו לו ' + bal + ' כניסות. ודא שהסדרת איתו את היתרה (ניצול או החזר) לפני המחיקה.' : '');
+            (bal > 0 ? '\n\n⚠️ נשארו לו ' + bal + ' כניסות. ודא שהסדרת איתו את היתרה לפני המחיקה.' : '');
         if (!confirm(msg)) return;
         _deleteMemberDoc(memberId);   // also clears the phone index and the member's history copy
     }
