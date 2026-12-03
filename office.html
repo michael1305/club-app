@@ -224,8 +224,6 @@
             <h1>צוות</h1>
             <p class="sub">מי שברשימה נכנס עם קוד ב-SMS, וחייב להיות חבר מועדון. לכל אחד בוחרים מה הוא יכול לעשות.</p>
             <div class="card">
-                <h2 id="stf-title">מי בצוות עכשיו</h2>
-                <div id="stf-list"><p class="hint">טוען...</p></div>
                 <form id="stf-form" hidden>
                     <h2>הוספת איש צוות</h2>
                     <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
@@ -236,6 +234,8 @@
                 </form>
                 <p class="hint" id="stf-msg" role="status"></p>
                 <p class="hint"><b>מועדון בלבד:</b> חברים, תשלומים, כניסות, אורחים, מבצעים והתראות.<br><b>תוכן ומצעד בלבד:</b> תוכן האפליקציה, הריקודים שלי, אתר ההרקדות והמצעד.</p>
+                <h2 style="margin-top:26px" id="stf-title">מי בצוות עכשיו</h2>
+                <div id="stf-list"><p class="hint">טוען...</p></div>
             </div>
         </section>
 
@@ -645,7 +645,7 @@
             $('stf-list').innerHTML = rows.map(r => '<div class="stf"><div><b>' + esc(r.name) + '</b> <span dir="ltr">' + esc(r.phone) + '</span><small' + (r.member ? '' : ' class="no"') + '>' +
                 (r.owner ? 'גישה מלאה, כולל ניהול הצוות · ' : owner ? '' : (ROLES.find(o => o[0] === roleOf(r)) || ['', ''])[1] + ' · ') + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
                 (owner && !r.owner ? '<div class="stf-opts">' + pick(r.phone, 'role', ROLES, roleOf(r)) + pick(r.phone, 'landing', LANDINGS, r.landing) +
-                    '<button class="btn light" type="button" data-nm="' + esc(r.phone) + '" aria-label="שינוי שם">✏️</button><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button></div>' : '') + '</div>').join('') || '<p class="hint">עדיין אין אף אחד ברשימה. מוסיפים כאן למטה.</p>';
+                    '<button class="btn light" type="button" data-nm="' + esc(r.phone) + '" aria-label="שינוי שם">✏️</button><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button></div>' : '') + '</div>').join('') || '<p class="hint">עדיין אין אף אחד ברשימה. מוסיפים כאן למעלה.</p>';
         } catch (e) { $('stf-list').innerHTML = '<p class="hint">הרשימה לא נטענה: ' + esc(e.code || e.message) + '</p>'; }
     }
     $('stf-form').addEventListener('submit', async e => {
