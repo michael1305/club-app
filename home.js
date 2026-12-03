@@ -8,6 +8,12 @@
     const STORE_KEY = 'club_member_id';
     const $ = id => document.getElementById(id);
 
+    // The phone kept an old copy of the page while this script is new: buttons would do nothing. Load the page afresh, once.
+    if (!$('id-form') || !$('cw-label')) {
+        let tried = true;
+        try { tried = sessionStorage.getItem('club_fresh') === '1'; sessionStorage.setItem('club_fresh', '1'); } catch (e) { /* private mode */ }
+        if (!tried) { fetch(location.pathname + location.search, { cache: 'reload' }).catch(() => {}).then(() => location.reload()); return; }
+    } else { try { sessionStorage.removeItem('club_fresh'); } catch (e) { /* private mode */ } }
     function getStored() { try { return localStorage.getItem(STORE_KEY); } catch (e) { return null; } }
     function setStored(v) { try { localStorage.setItem(STORE_KEY, v); } catch (e) { /* private mode */ } }
     function clearStored() { try { localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ } }
@@ -726,12 +732,13 @@
     async function loadMember() {
         const id = getStored();
         if (!id) return;
+        $('cw-label').textContent = 'הכרטיסייה שלי';
         $('cw-main').textContent = 'טוען...';
         $('club-chip').style.display = 'none';   // members already have "פרופיל" at the bottom
         try {
             const db = await getDb();
             const doc = await db.collection('members').doc(id).get();
-            if (!doc.exists) { $('cw-main').textContent = 'הזדהות לכרטיסייה'; $('club-chip').style.display = ''; return; }
+            if (!doc.exists) { $('cw-label').textContent = 'כבר חברים?'; $('cw-main').textContent = 'הזדהות למועדון'; $('club-chip').style.display = ''; return; }
             const m = doc.data();
             const first = String(m.name || '').trim().split(/\s+/)[0];
             if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
