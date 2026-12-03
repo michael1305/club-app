@@ -337,6 +337,15 @@
                 const v = (_qs.get(k) || '').slice(0, 120);
                 if (v && document.getElementById(id)) document.getElementById(id).value = v;
             });
+            // Sent here from "identify" on the home page: the number is not registered yet
+            try {
+                const p = sessionStorage.getItem('club_new_phone');
+                sessionStorage.removeItem('club_new_phone');
+                if (p) {
+                    document.getElementById('reg-phone').value = p.slice(0, 20);
+                    document.querySelector('.reg-hero h1').textContent = 'המספר הזה לא רשום במועדון';
+                }
+            } catch (e) { /* private mode */ }
             if (NEXT_VOTE) {
                 const sub = document.querySelector('.reg-hero p');
                 if (sub) sub.textContent = 'ההצבעה למצעד לחברי מועדון בלבד — נרשמים פעם אחת וחוזרים להצביע';

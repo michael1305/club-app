@@ -826,7 +826,7 @@
         try { r = await fetch('https://club-contest-api.contest-api.workers.dev/api/club/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); }
         catch (e) { throw new Error('שגיאת חיבור — נסו שוב.'); }
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error || 'שגיאה — נסו שוב.');
+        if (!r.ok) throw Object.assign(new Error(j.error || 'שגיאה — נסו שוב.'), { status: r.status, known: !!j.error });
         return j;
     }
     $('id-form').addEventListener('submit', async e => {
@@ -845,7 +845,15 @@
             } else {
                 await acceptId((await idCall('login', { phone: idPhone, code: $('id-code').value })).id);
             }
-        } catch (err) { status(err.message, true); }
+        } catch (err) {
+            // Not a member yet: the registration page opens with this as its title and the number filled in
+            if (err.status === 404 && err.known && !idPhone) {
+                try { sessionStorage.setItem('club_new_phone', $('id-phone').value); } catch (e) { /* private mode */ }
+                location.href = 'register.html';
+                return;
+            }
+            status(err.message, true);
+        }
         finally { $('id-btn').disabled = false; }
     });
     $('id-code').addEventListener('input', () => { if ($('id-code').value.replace(/\D/g, '').length === 6) $('id-form').requestSubmit(); });
