@@ -50,15 +50,19 @@ function requireAdmin(onReady) {
     const auth = app.auth();
 
     const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f8f9fa;display:flex;align-items:center;justify-content:center;padding:20px;direction:rtl;font-family:Arial,sans-serif';
+    // One login for the whole back office (office.html and the pages inside it): phone + password
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f5f1ea;display:flex;align-items:center;justify-content:center;padding:20px;direction:rtl;font-family:Assistant,Heebo,Arial,sans-serif';
+    const inp = 'width:100%;box-sizing:border-box;padding:13px 14px;margin-bottom:10px;border:1.5px solid #ebe4d8;border-radius:12px;background:#fbf9f5;font-size:16px;font-family:inherit;';
     overlay.innerHTML =
-        '<form id="admin-login-form" style="background:#fff;padding:28px 24px;border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.1);width:100%;max-width:340px">' +
-        '<h2 style="margin:0 0 6px;color:#6c5ce7;text-align:center">כניסת מנהל</h2>' +
-        '<p style="margin:0 0 18px;color:#636e72;font-size:14px;text-align:center">יש להתחבר כדי לנהל את המועדון</p>' +
-        '<input id="admin-email" type="text" inputmode="email" autocomplete="username" placeholder="אימייל או טלפון" required style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:10px;border:1px solid #dfe6e9;border-radius:8px;font-size:16px;direction:ltr">' +
-        '<input id="admin-password" type="password" autocomplete="current-password" placeholder="סיסמה" required style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:10px;border:1px solid #dfe6e9;border-radius:8px;font-size:16px;direction:ltr">' +
-        '<div id="admin-login-error" style="color:#d63031;font-size:14px;min-height:20px;margin-bottom:8px"></div>' +
-        '<button id="admin-login-btn" type="submit" style="width:100%;padding:12px;border:none;border-radius:8px;background:#6c5ce7;color:#fff;font-size:16px;cursor:pointer">התחבר</button>' +
+        '<form id="admin-login-form" style="background:#fff;padding:28px 24px;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.08);width:100%;max-width:360px">' +
+        '<img src="LOGO.jpg" alt="" style="display:block;width:64px;height:64px;border-radius:50%;margin:0 auto 10px;box-shadow:0 0 0 2px #c9a24a">' +
+        '<h2 style="margin:0 0 6px;color:#141414;text-align:center;font-size:1.5rem">כניסה למשרד האחורי</h2>' +
+        '<p style="margin:0 0 18px;color:#6b655c;font-size:15px;text-align:center">מספר הטלפון והסיסמה שקיבלת מגדי</p>' +
+        '<input id="admin-email" type="text" inputmode="tel" autocomplete="username" placeholder="מספר טלפון" aria-label="מספר טלפון" required style="' + inp + 'direction:ltr;text-align:right">' +
+        '<input id="admin-password" type="password" autocomplete="current-password" placeholder="סיסמה" aria-label="סיסמה" required style="' + inp + 'direction:ltr;text-align:right">' +
+        '<div id="admin-login-error" role="alert" style="color:#c8202f;font-size:14px;font-weight:700;min-height:20px;margin-bottom:8px"></div>' +
+        '<button id="admin-login-btn" type="submit" style="width:100%;padding:13px;border:none;border-radius:12px;background:#c8202f;color:#fff;font-size:17px;font-weight:700;font-family:inherit;cursor:pointer">כניסה</button>' +
+        '<a href="index.html" target="_top" style="display:block;text-align:center;margin-top:14px;color:#6b655c;text-decoration:none;font-weight:600">→ חזרה לאפליקציה</a>' +
         '</form>';
     document.body.appendChild(overlay);
     overlay.hidden = true;

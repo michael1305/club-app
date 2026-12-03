@@ -31,6 +31,7 @@
         .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
         .topbar { display: none; align-items: center; justify-content: space-between; background: var(--ink); color: #fff; padding: 10px 14px; }
         .topbar button { background: none; border: none; color: #fff; font-size: 1.5rem; cursor: pointer; }
+        .top-btns { display: flex; gap: 6px; } .top-exit { color: #fff; text-decoration: none; }
         .topbar .top-home { font-size: .95rem; font-weight: 700; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 5px 12px; }
         .page { flex: 1; overflow-y: auto; padding: 24px; }
         .page.frame { padding: 0; overflow: hidden; }
@@ -96,6 +97,7 @@
         /* accessibility (IS 5568 / WCAG AA): clear keyboard focus ring */
         :focus-visible { outline: 3px solid #c8202f !important; outline-offset: 2px; }
     </style>
+<link rel="stylesheet" href="admin-mobile.css?v=1">
 </head>
 <body>
 <div class="shell" id="shell" hidden>
@@ -110,10 +112,11 @@
         <button class="nav" data-page="contest"><i>🏆</i>מצעד הריקודים</button>
         <div class="side-sep"></div>
         <a class="nav" href="index.html?member=1" target="_blank" rel="noopener"><i>👁</i>תצוגת חבר</a>
+        <a class="nav" href="index.html"><i>←</i>יציאה לאפליקציה</a>
         <div class="side-foot"><div id="who"></div><button id="btn-out">התנתקות</button></div>
     </aside>
     <div class="main">
-        <div class="topbar"><button id="btn-menu" aria-label="תפריט">☰</button><b id="top-title">משרד אחורי</b><button id="btn-home" class="top-home">🏠 ראשי</button></div>
+        <div class="topbar"><button id="btn-menu" aria-label="תפריט">☰</button><b id="top-title">משרד אחורי</b><span class="top-btns"><button id="btn-home" class="top-home">🏠 ראשי</button><a href="index.html" class="top-home top-exit">יציאה ←</a></span></div>
 
         <section class="page" id="page-home">
             <h1>שלום 👋</h1>
@@ -210,7 +213,7 @@
     </div>
 </div>
 
-<script src="admin-auth.js?v=2"></script>
+<script src="admin-auth.js?v=6"></script>
 <script>
 (function () {
     const $ = id => document.getElementById(id);

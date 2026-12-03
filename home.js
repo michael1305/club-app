@@ -131,7 +131,8 @@
     });
     // The app now opens straight on the home screen (no welcome/"כניסה" step):
     // a staff device still goes to the back office, and first-timers get the short walkthrough.
-    if (isAdminDevice() && !location.hash) { location.replace('office.html'); return; }
+    // Staff device: the app works as usual, with a button to the back office (no forced redirect — they could not get out)
+    if (isAdminDevice()) { const f = $('staff-fab'); if (f) f.hidden = false; }
     if ($('screen-menu').classList.contains('active') && !onbSeen()) setTimeout(openOnb, 600);
 
     // "מועדון" tile and the gold tab: members open their card, everyone else joins

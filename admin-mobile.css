@@ -1,0 +1,11 @@
+/* Back office on a phone: nothing may spill sideways. Shared by office.html and the pages inside it
+   (admin.html, site-admin.html, contest-admin.html). Wide tables scroll inside themselves. */
+@media (max-width: 760px) {
+    html, body { max-width: 100%; overflow-x: hidden; }
+    table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    img, video, iframe, canvas { max-width: 100%; }
+    input, select, textarea, button { max-width: 100%; box-sizing: border-box; }
+    input, select, textarea { font-size: 16px !important; } /* iPhone zooms into smaller fields */
+    pre, code { white-space: pre-wrap; word-break: break-word; }
+    main, .container, .card, section { max-width: 100%; box-sizing: border-box; }
+}
