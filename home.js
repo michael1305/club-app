@@ -51,6 +51,7 @@
         else show(b.dataset.go);
     }));
     window.addEventListener('popstate', e => {
+        if ($('ev-pic').classList.contains('open')) { $('ev-pic').classList.remove('open'); return; } // Back closes the picture only
         $('contact').classList.remove('open');
         $('notif').classList.remove('open');
         closeIdentify();
@@ -400,12 +401,38 @@
         $('ev-strip').onclick = e => {
             const b = e.target.closest('[data-sp]'); if (!b) return;
             const x = list[Number(b.dataset.sp)];
+            if (x.pic) { openPic(x.pic, x.title); return; }
             const s = upcoming().find(y => y.dow === x.dow);
             if (s && isoDay(s.date) === x.date) { openDay = x.dow; renderDays(); $('btn-dances').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
             else show('calendar'); // not this week yet: show it in the yearly calendar
         };
     }
     renderStrip();
+
+    // An event without a link can open a picture on the whole screen (eventPics/{id}, set in the back office)
+    const _pics = {};
+    async function openPic(id, title) {
+        const box = $('ev-pic'), img = $('ev-pic-img'), st = $('ev-pic-st');
+        img.hidden = true; img.removeAttribute('src'); img.alt = title; st.textContent = 'טוען...'; st.hidden = false;
+        box.dataset.id = id; box.classList.add('open'); $('ev-pic-close').focus({ preventScroll: true });
+        try { history.pushState(Object.assign({}, history.state, { pic: 1 }), ''); } catch (e) { /* ignore */ }
+        try {
+            if (!_pics[id]) {
+                const r = await fetch('https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/eventPics/' + encodeURIComponent(id));
+                const d = r.ok && (await r.json()).fields.data.stringValue;
+                if (!/^data:image\/jpeg;base64,/.test(d || '')) throw new Error('no picture');
+                _pics[id] = d;
+            }
+            if (box.dataset.id !== id) return;
+            img.src = _pics[id]; img.hidden = false; st.hidden = true;
+        } catch (e) { if (box.dataset.id === id) st.textContent = 'שגיאה — נסו שוב.'; }
+    }
+    function closePic() {
+        if (history.state && history.state.pic) history.back(); // popstate hides it
+        else $('ev-pic').classList.remove('open');
+    }
+    $('ev-pic').addEventListener('click', e => { if (e.target.id !== 'ev-pic-img') closePic(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('ev-pic').classList.contains('open')) closePic(); });
 
     // ---------- beginners class page (same details as dance.gadibitton.co.il/beginners.html) ----------
     const BEGINNERS = [
@@ -618,7 +645,7 @@
             SPECIALS.forEach(x => {
                 if (x.date !== ymd(d)) return;
                 const s = SESSIONS.find(z => z.dow === d.getDay());   // our dance night that day → its time and hall
-                mo.items.push({ k: 'event', day: new Date(d), title: x.ico + ' ' + x.title, note: x.url ? (s ? s.short + ' · ' + s.time : '') : x.place + (s ? ' · ' + s.time : ''), url: x.url,
+                mo.items.push({ k: 'event', day: new Date(d), title: x.ico + ' ' + x.title, note: x.url ? (s ? s.short + ' · ' + s.time : '') : x.place + (s ? ' · ' + s.time : ''), url: x.url, pic: x.url ? '' : x.pic,
                     cal: s ? { title: x.title, date: x.date, time: s.time, mins: s.durationMin, place: s.place } : { title: x.title, from: x.date, to: x.date, place: x.place } });
             });
         }
@@ -627,9 +654,9 @@
             mo.items.sort((a, b) => a.day - b.day);
             if (!mo.items.length) return '';
             return '<section class="cal-month"><h2>' + MONTHS[mo.m] + ' ' + mo.yy + '</h2><div class="cal-box">' +
-                mo.items.map(it => { if (it.cal) CAL_ADD.push(it.cal); return '<div class="cal-ev' + (it.warn ? ' warn' : '') + ((it.screen || it.url) ? ' cal-link' : '') + '"' + (it.screen ? ' data-cal-screen="' + it.screen + '"' : '') + (it.url ? ' data-cal-url="' + esc(it.url) + '"' : '') + '>' +
+                mo.items.map(it => { if (it.cal) CAL_ADD.push(it.cal); return '<div class="cal-ev' + (it.warn ? ' warn' : '') + ((it.screen || it.url || it.pic) ? ' cal-link' : '') + '"' + (it.screen ? ' data-cal-screen="' + it.screen + '"' : '') + (it.url ? ' data-cal-url="' + esc(it.url) + '"' : '') + (it.pic ? ' data-cal-pic="' + it.pic + '"' : '') + '>' +
                     '<span class="cd"><i class="k-' + it.k + '"></i>' + WD[it.day.getDay()] + ' ' + it.day.getDate() + '.' + (it.day.getMonth() + 1) + '</span>' +
-                    '<span class="cal-txt"><b>' + esc(it.title) + ((it.screen || it.url) ? ' <span class="cal-more">←</span>' : '') + '</b>' + (it.note ? '<small>' + esc(it.note) + '</small>' : '') + (it.warn ? '<small>ייתכן שינוי בהרקדה — נעדכן</small>' : '') + '</span>' +
+                    '<span class="cal-txt"><b>' + esc(it.title) + ((it.screen || it.url || it.pic) ? ' <span class="cal-more">←</span>' : '') + '</b>' + (it.note ? '<small>' + esc(it.note) + '</small>' : '') + (it.warn ? '<small>ייתכן שינוי בהרקדה — נעדכן</small>' : '') + '</span>' +
                     (it.cal ? '<button type="button" class="cal-add" data-cal-add="' + (CAL_ADD.length - 1) + '" aria-label="הוספה ליומן: ' + esc(it.title) + '">📅 ליומן</button>' : '') + '</div>'; }).join('') +
                 '</div></section>';
         }).join('');
@@ -639,6 +666,8 @@
         if (a) { addToCalendar(CAL_ADD[Number(a.dataset.calAdd)]); return; }
         const r = e.target.closest('[data-cal-screen]');
         if (r) { show(r.dataset.calScreen); return; }
+        const p = e.target.closest('[data-cal-pic]');
+        if (p) { openPic(p.dataset.calPic, p.querySelector('b').textContent.replace('←', '').trim()); return; }
         const u = e.target.closest('[data-cal-url]');
         if (u) location.href = u.dataset.calUrl;
     });
@@ -696,7 +725,7 @@
                 const onDanceNight = (x.kind === 'dance' || x.kind === 'artists') && SESSIONS.some(s => s.dow === wd);
                 const url = /^(https:\/\/|[a-z0-9-]+\.html)/i.test(str(x.url)) ? str(x.url) : '';
                 const image = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+\/]+=*$/.test(str(x.image)) ? str(x.image) : undefined;
-                return { date: str(x.date), title: str(x.title), place: str(x.place), kind: look[0], ico: look[1], dow: onDanceNight ? wd : undefined, url: url || undefined, image };
+                return { date: str(x.date), title: str(x.title), place: str(x.place), kind: look[0], ico: look[1], dow: onDanceNight ? wd : undefined, url: url || undefined, image, pic: /^[a-z0-9]{4,40}$/.test(str(x.pic)) ? str(x.pic) : undefined };
             });
             SPECIALS.splice(0, SPECIALS.length, ...list);
             renderStrip(); renderDays();

@@ -464,6 +464,18 @@ service cloud.firestore {
         && isDateishBounded(request.resource.data.updatedAt, 40);
     }
 
+    // The big picture an upcoming event opens (office.html → home.js). Own document per picture:
+    // all of appConfig/home together may not pass 1MB.
+    match /eventPics/{picId} {
+      allow get: if true;
+      allow create, update: if contentStaff() && safeId(picId)
+        && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 400000
+        && request.resource.data.data.matches('^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$')
+        && isDateishBounded(request.resource.data.updatedAt, 40);
+      allow delete: if contentStaff();
+    }
+
     // ---------------- annual dance contest (מצעד הריקודים) ----------------
     // Stage 1: instructors log in with SMS (Micropay) on contest.html. SMS + code checking
     // run on a small Cloudflare Worker (contest-api/), which reads/writes these collections signed

@@ -42,7 +42,7 @@
         'יישוב מגורים': 'City of residence', 'נא להזין יישוב מגורים': 'Please enter your city', 'עוד פרט אחד': 'One more detail', 'תל אביב': 'Tel Aviv',
         'כבר חברים במועדון?': 'Already a club member?', 'להצבעה ←': 'To the vote ←', 'ההצבעה למצעד לחברי מועדון בלבד — נרשמים פעם אחת וחוזרים להצביע': 'Voting is for club members only — register once and come back to vote',
         'מועדון מחול ישראלי': 'Israeli Dance Club', 'מחול ישראלי - גדי ביטון': 'Israeli Dance - Gadi Bitton', 'גדי ביטון · מחול ישראלי': 'Gadi Bitton · Israeli Dance', 'גדי ביטון': 'Gadi Bitton', 'מחול ישראלי': 'Israeli Dance', 'גדי ביטון ·': 'Gadi Bitton ·',
-        'חזרה': 'Back', 'חזרה ←': '← Back', 'חזרה לאפליקציה': 'Back to the app', 'סגירה': 'Close', 'סגור': 'Close', 'ביטול': 'Cancel', 'טוען...': 'Loading...', 'רגע...': 'One moment...', 'שולח...': 'Sending...',
+        'חזרה': 'Back', 'חזרה ←': '← Back', 'חזרה לאפליקציה': 'Back to the app', 'סגירה': 'Close', 'תמונת האירוע': 'Event picture', 'סגור': 'Close', 'ביטול': 'Cancel', 'טוען...': 'Loading...', 'רגע...': 'One moment...', 'שולח...': 'Sending...',
         'הבא': 'Next', 'דילוג': 'Skip', 'יאללה': "Let's go", 'סיימנו! 💃': 'All done! 💃', 'בקרוב': 'Coming soon', 'חדש': 'New', 'הכל': 'All', 'או': 'or',
         // welcome / tour
         'ברוכים הבאים': 'Welcome', 'ברוכים הבאים!': 'Welcome!', 'למועדון מחול ישראלי': 'to the Israeli Dance Club', 'שמחים לראות אתכם': 'Great to see you', 'כניסה': 'Enter', '👤 תצוגת חבר': '👤 Member view',
