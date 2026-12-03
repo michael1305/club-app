@@ -226,6 +226,7 @@
       <b class="gold display" style="font-size:22px">ההצבעה תיפתח בקרוב</b>
       <p class="muted" style="margin:6px 0 0">שמרו את הקישור וחזרו אלינו בהמשך.</p>
     </div>
+    <p class="testing-note prize" hidden>🧪 שלב בדיקות: ההצבעות עכשיו לא נספרות</p>
     <button id="go-howto" class="btn">להצבעה ←</button>
   </section>
 
@@ -237,7 +238,7 @@
       <ol class="steps">
         <li><b>ממלאים פרטים.</b></li>
         <li><b>מקלידים את הקוד</b> שנשלח אליכם ב-SMS.</li>
-        <li><b>בוחרים ריקודים:</b><br><span style="white-space:nowrap">4 מעגלים, 4 זוגות ושורות אחד.</span></li>
+        <li><b>בוחרים ריקודים:</b><br><span style="white-space:nowrap">עד 4 מעגלים, 4 זוגות ושורות אחד.</span></li>
         <li><b>שולחים</b> — וזהו, נתראה במצעד!</li>
       </ol>
       <div class="prize">🎁 בין כל המצביעים יוגרל פרס יקר ערך<br><small style="font-weight:600">בכפוף ל<a href="contest-rules.html" style="color:var(--gold)">תקנון</a></small></div>
@@ -318,7 +319,7 @@
   <section id="s-pick" class="screen" hidden>
     <img class="logo sm" src="contest-logo-2026.webp" alt="">
     <h2 class="gold"><span class="nm"></span>בחר/י את הריקודים שלך</h2>
-    <p class="lead" style="margin-top:0">עד 4 ריקודי מעגל · עד 4 ריקודי זוגות · ריקוד שורות אחד. לחצו ▶ כדי לשמוע קטע מהשיר.</p>
+    <p class="lead" style="margin-top:0">עד 4 ריקודי מעגל · עד 4 ריקודי זוגות · ריקוד שורות אחד. לא חייבים לבחור את כולם. לחצו ▶ כדי לשמוע קטע מהשיר.</p>
     <input id="search" aria-label="חיפוש ריקוד" class="search" type="search" placeholder="🔍 חיפוש לפי שם ריקוד או מבצע">
     <div id="list"></div>
   </section>
@@ -337,6 +338,7 @@
     <img class="logo" src="contest-logo-2026.webp" alt="">
     <h1 class="gold">תודה<span class="nm-done"></span>!</h1>
     <p class="lead" style="margin-top:4px">ההצבעה שלך התקבלה.</p>
+    <p class="testing-note prize" hidden>🧪 שלב בדיקות: ההצבעה הזו לא נספרת</p>
     <div class="ribbon">נתראה במצעד!</div>
     <div class="when"><span>31.12.2026</span><span>חמישי</span><span>20:00</span></div>
     <div class="where">במרכז הספורט באוניברסיטת ת"א</div>
@@ -345,7 +347,7 @@
       <a id="cal-ics" class="btn ghost" download="מצעד-ריקודי-העם-2026.ics">📅 אייפון / אאוטלוק</a>
     </div>
     <div class="card" id="done-sum-card" hidden><div id="done-sum"></div></div>
-    <button id="again" class="btn ghost" type="button" hidden>🧪 הצבעה נוספת (מספר בדיקה)</button>
+    <button id="again" class="btn ghost" type="button" hidden>🧪 הצבעה נוספת (בדיקה)</button>
   </section>
 
   <footer>gadibitton · מצעד ריקודי העם הארצי 2026<br><a href="accessibility.html">הצהרת נגישות</a> · <a href="privacy.html">פרטיות</a></footer>
@@ -388,7 +390,7 @@ let S = { name: '', phone: '', email: '', city: '', token: '', picks: { circle: 
 try { Object.assign(S, JSON.parse(localStorage.getItem(STATE_KEY)) || {}); } catch (e) {}
 { const q = new URLSearchParams(location.search); ['name', 'phone', 'email'].forEach(k => { const x = (q.get(k) || '').slice(0, 120); if (x && !S[k]) S[k] = k === 'phone' ? x.replace(/\D/g, '') : x; }); }
 function keep() { try { localStorage.setItem(STATE_KEY, JSON.stringify(S)); } catch (e) {} }
-let dances = CONTEST_DANCES, clips = {}, voteOpen = false;
+let dances = CONTEST_DANCES, clips = {}, voteOpen = false, testing = false;
 
 function first() { return String(S.name || '').trim().split(/\s+/)[0] || ''; }
 let shown = false;
@@ -441,6 +443,8 @@ async function loadSettings() {
     clips = vote.clips || {};
     CONTEST_DANCES.forEach(d => { if (!clips[d.id] && (d.yt || d.audio)) clips[d.id] = d.audio ? { audio: d.audio } : { yt: d.yt, s: d.s || 0 }; });
     voteOpen = vote.open === true;
+    testing = voteOpen && vote.testing === true;   // everyone may vote again; nothing is counted yet
+    document.querySelectorAll('.testing-note').forEach(el => el.hidden = !testing);
   } catch (e) { console.warn(e); CONTEST_DANCES.forEach(d => { if (!clips[d.id] && (d.yt || d.audio)) clips[d.id] = d.audio ? { audio: d.audio } : { yt: d.yt, s: d.s || 0 }; }); }
   const known = new Set(dances.map(d => d.id));
   GROUPS.forEach(g => S.picks[g.key] = (S.picks[g.key] || []).filter(id => known.has(id)));
@@ -698,7 +702,7 @@ $('player-x').onclick = stopClip;
 (async () => {
   await loadSettings();
   // test phones: always walk the whole flow again (no SMS is sent to them anyway)
-  if (S.test) { S = { name: S.name, phone: S.phone, email: S.email || '', city: S.city, token: '', picks: { circle: [], couple: [], line: [] }, voted: false }; keep(); }
+  if (S.test || testing) { S = { name: S.name, phone: S.phone, email: S.email || '', city: S.city, token: '', picks: { circle: [], couple: [], line: [] }, voted: false }; keep(); }
   if (S.voted) { showDone(); return; }
   if (!voteOpen && !TEST) { $('closed-note').hidden = false; $('go-howto').hidden = true; }
   if (S.token && (voteOpen || TEST)) { openPick(); return; }

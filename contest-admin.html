@@ -28,6 +28,8 @@
   .pill.off { background: #eee; color: #888; text-decoration: line-through; }
   .switch { font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; background: #fff; }
   .switch.on { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .switch.test { background: #a15c00; border-color: #a15c00; color: #fff; }
+  #vote-hint { font-weight: 700; }
   .switch.off { background: var(--bad); border-color: var(--bad); color: #fff; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
@@ -107,7 +109,7 @@
     <h2>שלב ב׳ — הצבעת הקהל</h2>
     <div class="row">
       <span>מצב:</span>
-      <button id="vote-btn" class="switch">…</button>
+      <span id="vote-stage" role="group" aria-label="מצב ההצבעה"><button type="button" class="switch" data-stage="closed">סגורה</button> <button type="button" class="switch" data-stage="testing">🧪 בדיקות</button> <button type="button" class="switch" data-stage="open">פתוחה לקהל</button></span> <span id="vote-hint"></span>
       <span class="muted">קישור לקהל: <a href="vote.html" target="_blank">club.gadibitton.co.il/vote.html</a> · <a href="vote.html?test=1" target="_blank">תצוגת בדיקה</a></span>
     </div>
     <p class="muted" style="margin:10px 0 4px">אימתו טלפון: <b id="v-verified">0</b> · הצביעו: <b id="v-voted">0</b> <span id="v-test"></span></p>
@@ -240,10 +242,14 @@ function ytId(s) {
   const m = s.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/);
   return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(s) ? s : '');
 }
+const voteStage = () => !voteCfg.open ? 'closed' : voteCfg.testing ? 'testing' : 'open';
 function renderVote() {
-  const vb = $('vote-btn');
-  vb.textContent = voteCfg.open ? '🟢 ההצבעה פתוחה (לחצו לסגירה)' : '🔴 ההצבעה סגורה (לחצו לפתיחה)';
-  vb.className = 'switch ' + (voteCfg.open ? 'on' : 'off');
+  const st = voteStage();
+  document.querySelectorAll('[data-stage]').forEach(b => {
+    b.className = 'switch' + (b.dataset.stage !== st ? '' : st === 'closed' ? ' off' : st === 'testing' ? ' test' : ' on');
+    b.setAttribute('aria-pressed', b.dataset.stage === st);
+  });
+  $('vote-hint').textContent = { closed: 'אי אפשר להצביע.', testing: 'אפשר להצביע כמה פעמים. הקולות לא נספרים.', open: 'כל אחד מצביע פעם אחת. הקולות נספרים.' }[st];
   $('v-verified').textContent = voters.length;
   $('v-voted').textContent = voters.filter(v => v.votedAt).length;
   const nt = allVoters.filter(v => v.test && v.votedAt).length;
@@ -376,18 +382,19 @@ async function removeUploaded(id) {
 }
 
 async function saveVoteCfg(patch) {
-  const next = { open: !!voteCfg.open, clips: voteCfg.clips || {}, ...patch, updatedAt: new Date().toISOString() };
+  const next = { open: !!voteCfg.open, testing: !!voteCfg.testing, clips: voteCfg.clips || {}, ...patch, updatedAt: new Date().toISOString() };
   await db.collection('contestConfig').doc('vote').set(next);
   voteCfg = next; renderVote();
 }
-$('vote-btn').onclick = async () => {
-  const next = !voteCfg.open;
+document.querySelectorAll('[data-stage]').forEach(b => b.onclick = async () => {
+  const to = b.dataset.stage, next = to !== 'closed';
+  if (to === voteStage()) return;
   if (next && !finalists.size && !confirm('עוד לא סומנו ריקודים לתחרות — הקהל יראה את כל הריקודים. לפתוח בכל זאת?')) return;
-  if (!confirm(next ? 'לפתוח את ההצבעה לקהל?' : 'לסגור את ההצבעה? לא ניתן יהיה להצביע יותר.')) return;
+  if (!confirm({ open: 'לפתוח את ההצבעה לקהל? מעכשיו הקולות נספרים, קול אחד לכל טלפון.', testing: 'לעבור לשלב בדיקות? הקולות לא ייספרו. מי שכבר הצביע ויצביע שוב, הקול הקודם שלו יימחק.', closed: 'לסגור את ההצבעה? לא ניתן יהיה להצביע יותר.' }[to])) return;
   status('שומר…');
-  try { await saveVoteCfg({ open: next }); status(next ? 'ההצבעה פתוחה לקהל' : 'ההצבעה נסגרה'); }
+  try { await saveVoteCfg({ open: next, testing: to === 'testing' }); status({ open: 'ההצבעה פתוחה לקהל', testing: 'שלב בדיקות פעיל', closed: 'ההצבעה נסגרה' }[to]); }
   catch (e) { status('שגיאה: ' + e.message); }
-};
+});
 $('draw').onclick = () => {
   const pool = voters.filter(v => v.votedAt);
   if (!pool.length) { $('winner').innerHTML = '<div class="winner">עדיין אין מצביעים</div>'; return; }

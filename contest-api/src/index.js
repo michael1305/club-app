@@ -21,6 +21,8 @@
 // Voters live in contestVoters/{phone}. Open/closed = contestConfig/vote.open (admin page);
 // Testers = contestVoteTesters/{phone}: NO SMS is sent (the code comes back on screen), they may
 // vote while it's closed and vote again; their votes are marked test:true and left out of results.
+// Testing stage = contestConfig/vote {open, testing}: everyone may vote again and again (real SMS),
+// all votes are marked test:true. Once it ends, those people vote for real, once.
 //
 // After login the page reads/writes contestPicks/{phone} straight in Firestore (Google), so it
 // works on networks that block *.workers.dev. The Worker creates one Firebase user per
@@ -185,10 +187,12 @@ const VOTE_DAILY_SMS_CAP = 3000;       // safety net against SMS abuse (Micropay
 const VOTE_IP_PER_HOUR = 6;
 
 async function isTester(ctx, phone) { return !!(await ctx.fsGet('contestVoteTesters/' + phone)); }
-async function voteIsOpen(ctx) {
+async function voteState(ctx) {
   const cfg = await ctx.fsGet('contestConfig/vote', { asBot: false });
-  return !!(cfg && cfg.open === true);
+  const open = !!(cfg && cfg.open === true);
+  return { open, testing: open && cfg.testing === true };
 }
+const hasVoted = v => !!(v && v.votedAt && !v.test);   // a test vote never uses up the real one
 
 function cleanText(s, max) { return String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
 
@@ -201,10 +205,11 @@ async function voteSendOtp(ctx, req, b) {
   if (city.length < 2) throw new HttpError(400, 'נא למלא יישוב מגורים');
   const tester = await isTester(ctx, phone);
   // preview (vote.html?test=1): a real SMS before voting opens, so the owner can try the whole flow; sending the vote stays blocked
-  if (!tester && !b.preview && !(await voteIsOpen(ctx))) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
+  const st = await voteState(ctx);
+  if (!tester && !b.preview && !st.open) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
   if (!tester && !(await ctx.fsGet('phones/' + phone))) throw new HttpError(412, 'המספר הזה עדיין לא רשום במועדון. ההצבעה לחברי מועדון בלבד — ההצטרפות חינם ולוקחת דקה.');
   const voter = await ctx.fsGet('contestVoters/' + phone);
-  if (!tester && voter && voter.votedAt) throw new HttpError(409, 'כבר הצבעת מהמספר הזה — תודה! נתראה במצעד');
+  if (!tester && !st.testing && hasVoted(voter)) throw new HttpError(409, 'כבר הצבעת מהמספר הזה — תודה! נתראה במצעד');
 
   const now = Date.now();
   if (tester) {   // test phone: no SMS, no limits — the code is shown on screen
@@ -259,11 +264,11 @@ async function voteVerify(ctx, b) {
     throw new HttpError(400, 'קוד שגוי');
   }
   await ctx.fsSet('contestVoteOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });
-  const tester = await isTester(ctx, phone);
+  const test = await isTester(ctx, phone) || (await voteState(ctx)).testing;
   const voter = (await ctx.fsGet('contestVoters/' + phone)) || {};
-  if (tester || !voter.votedAt) {
-    await ctx.fsSet('contestVoters/' + phone, { name: otp.name || '', city: otp.city || '', email: otp.email || '', verifiedAt: new Date().toISOString(), consent: CONSENT_TEXT, ...(tester ? { test: true } : {}) });
-    return { token: await ctx.makeToken(phone, 'v'), voted: false, picks: null, name: otp.name || '', test: tester };
+  if (test || !hasVoted(voter)) {
+    await ctx.fsSet('contestVoters/' + phone, { name: otp.name || '', city: otp.city || '', email: otp.email || '', verifiedAt: new Date().toISOString(), consent: CONSENT_TEXT, ...(test ? { test: true } : {}) });
+    return { token: await ctx.makeToken(phone, 'v'), voted: false, picks: null, name: otp.name || '', test };
   }
   return { token: await ctx.makeToken(phone, 'v'), voted: true, picks: voter.picks || null, name: voter.name || '' };
 }
@@ -284,12 +289,13 @@ async function voteMember(ctx, b) {
   if (!(m.phoneVerifiedAt || !m.registeredSelf)) return details;
   const tester = await isTester(ctx, phone);
   const voter = (await ctx.fsGet('contestVoters/' + phone)) || {};
-  if (!tester && voter.votedAt) return { ...details, token: await ctx.makeToken(phone, 'v'), voted: true, picks: voter.picks || null };
-  if (!tester && !b.preview && !(await voteIsOpen(ctx))) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
+  const st = await voteState(ctx), test = tester || st.testing;
+  if (!test && hasVoted(voter)) return { ...details, token: await ctx.makeToken(phone, 'v'), voted: true, picks: voter.picks || null };
+  if (!tester && !b.preview && !st.open) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
   const city = cleanText(b.city || m.city || voter.city, 60);
   if (city.length < 2) return { ...details, needCity: true };
-  await ctx.fsSet('contestVoters/' + phone, { name, city, email, verifiedAt: new Date().toISOString(), consent: CONSENT_TEXT, via: 'member', ...(tester ? { test: true } : {}) });
-  return { ...details, city, token: await ctx.makeToken(phone, 'v'), voted: false, picks: null, test: tester };
+  await ctx.fsSet('contestVoters/' + phone, { name, city, email, verifiedAt: new Date().toISOString(), consent: CONSENT_TEXT, ...(test ? { test: true } : {}) });
+  return { ...details, city, token: await ctx.makeToken(phone, 'v'), voted: false, picks: null, test };
 }
 
 // ---------------- "add to calendar" for iPhone: a real .ics file (Calendar opens it) ----------------
@@ -450,10 +456,11 @@ async function voteSubmit(ctx, req, b) {
   const phone = await ctx.readToken(req, 'v');
   if (!phone) throw new HttpError(401, 'יש להתחבר מחדש');
   const tester = await isTester(ctx, phone);
-  if (!tester && !(await voteIsOpen(ctx))) throw new HttpError(403, 'ההצבעה לא פתוחה כרגע — אפשר לשלוח רק בזמן ההצבעה');
+  const st = await voteState(ctx), test = tester || st.testing;
+  if (!tester && !st.open) throw new HttpError(403, 'ההצבעה לא פתוחה כרגע — אפשר לשלוח רק בזמן ההצבעה');
   const voter = await ctx.fsGet('contestVoters/' + phone);
   if (!voter) throw new HttpError(401, 'יש להתחבר מחדש');
-  if (!tester && voter.votedAt) throw new HttpError(409, 'כבר הצבעת מהמספר הזה — תודה!');
+  if (!test && hasVoted(voter)) throw new HttpError(409, 'כבר הצבעת מהמספר הזה — תודה!');
   const main = (await ctx.fsGet('contestConfig/main', { asBot: false })) || {};
   const allowed = Array.isArray(main.finalists) && main.finalists.length ? new Set(main.finalists) : null;
   const picks = {};
@@ -465,7 +472,7 @@ async function voteSubmit(ctx, req, b) {
   }
   if (!total) throw new HttpError(400, 'לא נבחר אף ריקוד');
   const votedAt = new Date().toISOString();
-  await ctx.fsSet('contestVoters/' + phone, { name: voter.name || '', city: voter.city || '', email: voter.email || '', verifiedAt: voter.verifiedAt || votedAt, consent: voter.consent || '', picks, votedAt, ...(tester ? { test: true } : {}) });
+  await ctx.fsSet('contestVoters/' + phone, { name: voter.name || '', city: voter.city || '', email: voter.email || '', verifiedAt: voter.verifiedAt || votedAt, consent: voter.consent || '', picks, votedAt, ...(test ? { test: true } : {}) });
   return { ok: true, picks, votedAt };
 }
 

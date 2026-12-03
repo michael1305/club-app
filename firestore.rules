@@ -546,8 +546,9 @@ service cloud.firestore {
       allow read: if true;
       // 'vote': stage-2 public voting — open (bool) + clips {danceId: {yt, s}} (YouTube id + start second)
       allow write: if contestAdmin() && docId == 'vote'
-        && request.resource.data.keys().hasOnly(['open', 'clips', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['open', 'testing', 'clips', 'updatedAt'])
         && (!('open' in request.resource.data) || request.resource.data.open is bool)
+        && (!('testing' in request.resource.data) || request.resource.data.testing is bool)
         && (!('clips' in request.resource.data) || (request.resource.data.clips is map && request.resource.data.clips.size() <= 200))
         && (!('updatedAt' in request.resource.data) || isDateishBounded(request.resource.data.updatedAt, 40));
       // 'dances': dances added by hand in the back office (not in contest-dances.js), ids d500+
