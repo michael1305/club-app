@@ -282,8 +282,9 @@
         .act, .tabbar a, .tabbar button, .bg-tab, .day .d-name, .day .d-time { word-break: keep-all; }
         .tabbar a, .tabbar button { white-space: nowrap; }
         .brand-logo { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px var(--gold), 0 4px 14px rgba(0,0,0,.5); user-select: none; -webkit-touch-callout: none; }
-        .hero-greet { display: flex; flex-direction: column; align-items: flex-start; }
-        .greet-photo { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; border: 3px solid var(--gold); margin-bottom: 8px; background: #2a2522; }
+        .hero-greet { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
+        .greet-photo:not([hidden]) ~ div { padding-inline-end: 84px; } /* the photo sits opposite the name, not under the round logo */
+        .greet-photo { width: 70px; height: 70px; border-radius: 50%; object-fit: cover; border: 3px solid var(--gold); position: absolute; inset-inline-end: 0; bottom: 0; background: #2a2522; }
         .act-club { background: linear-gradient(160deg, #fff, #fbf5e6); border-color: var(--gold-soft); }
         .act-club svg { color: var(--gold); }
         .strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; margin: 0 -12px; padding-inline: 12px; scrollbar-width: none; }
