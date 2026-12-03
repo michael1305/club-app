@@ -46,6 +46,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'נא להזין מספר טלפון נייד ישראלי (מתחיל ב-05). מספר מחו"ל? הקלידו עם + וקידומת המדינה': 'Please enter an Israeli mobile number (starts with 05). Number from abroad? Type it with + and the country code',
         'לצאת מהמועדון ולמחוק את הכרטיס?': 'Leave the club and delete your card?', 'כן, לצאת מהמועדון': 'Yes, leave the club', 'למחוק סופית?': 'Delete for good?', 'כן, למחוק': 'Yes, delete', 'אי אפשר לשחזר את הכרטיס אחרי המחיקה.': 'A deleted card cannot be restored.',
         'יימחקו השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות, ויתרת הכניסות תאבד. הפעולה אינה הפיכה.': 'Your name, phone, email, date of birth, photo and entry history will be deleted, and any remaining entries will be lost. This cannot be undone.',
+        'המספר הזה כבר רשום במועדון. הקלידו את הקוד, והכרטיס שלכם ייפתח.': 'This number is already a member. Enter the code and your card will open.',
         'מספר טלפון זה כבר רשום במועדון': 'This phone number is already registered',
         'יישוב מגורים': 'City of residence', 'ארץ': 'Country', 'מקלידים 2 אותיות ובוחרים': 'Type 2 letters and choose', 'נא להזין יישוב מגורים': 'Please enter your city', 'עוד פרט אחד': 'One more detail', 'תל אביב': 'Tel Aviv',
         'כבר חברים במועדון?': 'Already a club member?', 'להצבעה ←': 'To the vote ←', 'ההצבעה למצעד לחברי מועדון בלבד — נרשמים פעם אחת וחוזרים להצביע': 'Voting is for club members only — register once and come back to vote',

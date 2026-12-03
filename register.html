@@ -285,6 +285,7 @@
             </div>
             <div id="reg-code-section" hidden>
                 <div class="code-title">אימות הטלפון</div>
+                <p id="code-known" class="code-sub" hidden style="color:var(--red);font-weight:700">המספר הזה כבר רשום במועדון. הקלידו את הקוד, והכרטיס שלכם ייפתח.</p>
                 <p class="code-sub">שלחנו קוד בן 6 ספרות ב-SMS למספר <b id="code-phone" dir="ltr"></b>. אם לא הגיע תוך דקה, בדקו ב"שולחים לא מוכרים".</p>
                 <p id="code-test" class="code-sub" hidden style="color:#8a6a1f;font-weight:700">🧪 מספר בדיקה — לא נשלח SMS, הקוד כבר ממולא</p>
                 <div class="reg-field">
@@ -558,7 +559,7 @@
             // ---- SMS code: the phone is proven before the member is created (by the server) ----
             const API = 'https://club-contest-api.contest-api.workers.dev/api/club';
             const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-            let _pending = null;
+            let _pending = null, _known = false;   // _known: the number is already a member, so the code opens their card
             async function api(path, body) {
                 let r;
                 try { r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
@@ -572,7 +573,16 @@
                 err.textContent = '';
                 const keyboardReady = keepKeyboard();
                 try {
-                    const j = await api('/send-otp', { phone: _pending.phone, ios: IS_IOS, digits: 6 });
+                    const ask = { phone: _pending.phone, ios: IS_IOS, digits: 6 };
+                    _known = false;
+                    const j = await api('/send-otp', ask).catch(async e => {
+                        if (e.status !== 409 || NEXT_VOTE) throw e;
+                        // Already a member: send the sign-in code right away (no card found for the number = the first message stays)
+                        const l = await api('/login-otp', ask).catch(e2 => { throw e2.status === 404 ? e : e2; });
+                        _known = true;
+                        return l;
+                    });
+                    document.getElementById('code-known').hidden = !_known;
                     document.getElementById('code-phone').textContent = _pending.phone.slice(0, 3) + '-' + _pending.phone.slice(3);
                     document.getElementById('reg-code').value = j.testCode || '';
                     document.getElementById('code-test').hidden = !j.testCode;
@@ -600,7 +610,7 @@
                 if (code.length !== 6) { err.textContent = 'נא להקליד את 6 הספרות מה-SMS'; return; }
                 btn.disabled = true; btn.textContent = 'בודק...'; err.textContent = '';
                 try {
-                    const j = await api('/register', { phone: _pending.phone, code, member: _pending.member });
+                    const j = _known ? await api('/login', { phone: _pending.phone, code }) : await api('/register', { phone: _pending.phone, code, member: _pending.member });
                     try { localStorage.setItem('club_member_id', j.id); } catch (e) { /* private mode */ }
                     await staffSignIn(j.staff);
                     if (NEXT_VOTE) { location.href = VOTE_URL(_pending.back); return; }
