@@ -449,18 +449,30 @@ function toConfirm() {
   $('confirm-err').textContent = '';
   show('s-confirm');
 }
-async function memberLogin() {
-  const j = await call('/member', { memberId: MEMBER_ID });
+// Phone proven at club registration (or registered by the team) → straight to the dances.
+// Older self-registrations → details filled in, then the SMS code.
+async function memberLogin(city) {
+  const j = await call('/member', { memberId: MEMBER_ID, city: city || '', preview: TEST });
   if (j.phone !== S.phone) { S.token = ''; S.voted = false; }
-  Object.assign(S, { name: j.name || S.name, phone: j.phone, email: j.email || S.email || '', city: j.city || S.city || '' }); keep();
-  if (S.city.length < 2) { $('m-city').value = ''; $('city-err').textContent = ''; show('s-city'); $('m-city').focus(); return; }
+  Object.assign(S, { name: j.name || S.name, phone: j.phone, email: j.email || S.email || '', city: j.city || city || S.city || '' }); keep();
+  if (j.token) {
+    S.token = j.token; S.test = !!j.test;
+    if (j.voted) { S.voted = true; if (j.picks) S.picks = { circle: [], couple: [], line: [], ...j.picks }; keep(); showDone(); return; }
+    keep(); openPick(); return;
+  }
+  if (j.needCity || S.city.length < 2) { _cityThenToken = !!j.needCity; $('m-city').value = ''; $('city-err').textContent = ''; show('s-city'); $('m-city').focus(); return; }
   toConfirm();
 }
-$('s-city').addEventListener('submit', e => {
+let _cityThenToken = false;
+$('s-city').addEventListener('submit', async e => {
   e.preventDefault();
-  const city = $('m-city').value.trim();
+  const city = $('m-city').value.trim(), b = $('city-btn');
   if (city.length < 2) { $('city-err').textContent = 'נא למלא יישוב מגורים'; return; }
-  S.city = city; keep(); toConfirm();
+  S.city = city; keep();
+  if (!_cityThenToken) { toConfirm(); return; }
+  b.disabled = true; $('city-err').textContent = '';
+  try { await memberLogin(city); } catch (err) { $('city-err').textContent = err.message; }
+  finally { b.disabled = false; }
 });
 const detailsForm = () => { $('f-name').value = S.name; $('f-phone').value = S.phone; $('f-email').value = S.email || ''; $('f-city').value = S.city; show('s-details'); };
 $('go-details').onclick = async () => {
@@ -468,7 +480,7 @@ $('go-details').onclick = async () => {
     const b = $('go-details'), t = b.textContent;
     b.disabled = true; b.textContent = 'רגע…';
     try { await memberLogin(); return; }
-    catch (e) { /* member not found / no mobile → the regular form */ }
+    catch (e) { if (e.status === 403) { toast(e.message); return; } /* member not found / no mobile → the regular form */ }
     finally { b.disabled = false; b.textContent = t; }
   }
   detailsForm();

@@ -11,6 +11,8 @@
 // Stage 2 — public voting (vote.html), any phone:
 //   POST /api/vote/send-otp {phone, name, email?, city, ios} → SMS code (limits: per phone, per IP, per day)
 //   POST /api/vote/verify   {phone, code}            → {token, voted, picks}
+//   POST /api/club/send-otp {phone, ios}            → SMS code to a NEW club member (phone not registered yet)
+//   POST /api/club/register {phone, code, member}   → checks the code, creates members/{id} + phones/{phone} → {id}
 //   POST /api/vote/member   {memberId}               → the member's club details {name, phone, email, city} (SMS still required)
 //   POST /api/vote/submit   (Bearer vote token) {picks:{circle:[],couple:[],line:[]}} → final, once
 // Voters live in contestVoters/{phone}. Open/closed = contestConfig/vote.open (admin page);
@@ -64,6 +66,8 @@ export default {
       if (path === '/api/picks' && req.method === 'GET') return json(200, await getPicks(ctx, req));
       if (path === '/api/vote/send-otp' && req.method === 'POST') return json(200, await voteSendOtp(ctx, req, await body(req)));
       if ((path === '/api/vote/verify' || path === '/api/vote/verify-otp') && req.method === 'POST') return json(200, await voteVerify(ctx, await body(req)));
+      if (path === '/api/club/send-otp' && req.method === 'POST') return json(200, await clubSendOtp(ctx, req, await body(req)));
+      if (path === '/api/club/register' && req.method === 'POST') return json(200, await clubRegister(ctx, await body(req)));
       if (path === '/api/vote/member' && req.method === 'POST') return json(200, await voteMember(ctx, await body(req)));
       if (path === '/api/vote/submit' && req.method === 'POST') return json(200, await voteSubmit(ctx, req, await body(req)));
       if (path === '/api/fb-login' && req.method === 'POST') return json(200, await fbLogin(ctx, req));
@@ -257,9 +261,10 @@ async function voteVerify(ctx, b) {
   return { token: await ctx.makeToken(phone, 'v'), voted: true, picks: voter.picks || null, name: voter.name || '' };
 }
 
-// A club member signed in to the app: their details come from the club record, so they don't
-// type them again. This gives NO vote permission — the phone is still proven with the SMS code
-// (/send-otp + /verify), because anyone could register a club card with someone else's number.
+// A club member signed in to the app. Their details come from the club record (no typing again).
+// If the phone was proven at registration (SMS code, phoneVerifiedAt) or the team registered them,
+// they vote straight away. Older self-registrations were never proven: they get the details only,
+// and the page sends the SMS code (/send-otp + /verify).
 async function voteMember(ctx, b) {
   const id = String(b.memberId || '');
   if (!/^[A-Za-z0-9_.-]{4,100}$/.test(id)) throw new HttpError(404, 'חבר המועדון לא נמצא');
@@ -267,7 +272,91 @@ async function voteMember(ctx, b) {
   if (!m) throw new HttpError(404, 'חבר המועדון לא נמצא');
   const phone = normalizePhone(m.phone);
   if (!phone) throw new HttpError(422, 'אין במועדון מספר נייד לחבר הזה');
-  return { name: cleanText(m.name, 80), phone, email: cleanText(m.email, 120).toLowerCase(), city: cleanText(m.city, 60) };
+  const name = cleanText(m.name, 80), email = cleanText(m.email, 120).toLowerCase();
+  const details = { name, phone, email, city: cleanText(m.city, 60) };
+  if (!(m.phoneVerifiedAt || !m.registeredSelf)) return details;
+  const tester = await isTester(ctx, phone);
+  const voter = (await ctx.fsGet('contestVoters/' + phone)) || {};
+  if (!tester && voter.votedAt) return { ...details, token: await ctx.makeToken(phone, 'v'), voted: true, picks: voter.picks || null };
+  if (!tester && !b.preview && !(await voteIsOpen(ctx))) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
+  const city = cleanText(b.city || m.city || voter.city, 60);
+  if (city.length < 2) return { ...details, needCity: true };
+  await ctx.fsSet('contestVoters/' + phone, { name, city, email, verifiedAt: new Date().toISOString(), consent: CONSENT_TEXT, via: 'member', ...(tester ? { test: true } : {}) });
+  return { ...details, city, token: await ctx.makeToken(phone, 'v'), voted: false, picks: null, test: tester };
+}
+
+// ---------------- club registration with an SMS code ----------------
+// The phone is proven once, here; the member doc is written by the bot only after the code checks out.
+const REG_IP_PER_HOUR = 6, REG_DAILY_SMS_CAP = 1500;
+async function clubSendOtp(ctx, req, b) {
+  const phone = normalizePhone(b.phone);
+  if (!phone) throw new HttpError(400, 'נא להזין מספר טלפון נייד ישראלי (מתחיל ב-05)');
+  if (await ctx.fsGet('phones/' + phone)) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
+  const tester = await isTester(ctx, phone);
+  const now = Date.now();
+  const code = String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
+  if (tester) {
+    await ctx.fsSet('clubRegOtps/' + phone, { codeHash: await ctx.hmac('r:' + phone + ':' + code), expiresAt: now + 10 * 60e3, attempts: 0, sentAt: 0, sendCount: 0, windowStart: now });
+    return { ok: true, testCode: code };
+  }
+  const ip = req.headers.get('CF-Connecting-IP') || 'none';
+  const ipKey = 'contestVoteLimits/reg-ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
+  const ipRec = (await ctx.fsGet(ipKey)) || {};
+  const ipFresh = ipRec.windowStart && now - ipRec.windowStart < 3600e3;
+  const ipCount = ipFresh ? (ipRec.count || 0) : 0;
+  if (ipCount >= REG_IP_PER_HOUR) throw new HttpError(429, 'יותר מדי בקשות מהרשת הזו — נסו שוב בעוד שעה');
+  const dayKey = 'contestVoteLimits/reg-day-' + new Date(now + 2 * 3600e3).toISOString().slice(0, 10);
+  const dayRec = (await ctx.fsGet(dayKey)) || {};
+  if ((dayRec.count || 0) >= REG_DAILY_SMS_CAP) throw new HttpError(429, 'המערכת עמוסה כרגע — נסו שוב מחר');
+  const prev = (await ctx.fsGet('clubRegOtps/' + phone)) || {};
+  if (prev.sentAt && now - prev.sentAt < 60e3) throw new HttpError(429, 'קוד נשלח לפני רגע — אפשר לבקש חדש בעוד דקה');
+  const inWindow = prev.windowStart && now - prev.windowStart < 3600e3;
+  const sendCount = inWindow ? (prev.sendCount || 0) : 0;
+  if (sendCount >= 5) throw new HttpError(429, 'יותר מדי בקשות קוד — נסו שוב בעוד שעה');
+  const rec = { codeHash: await ctx.hmac('r:' + phone + ':' + code), expiresAt: now + 10 * 60e3, attempts: 0, sentAt: now, sendCount: sendCount + 1, windowStart: inWindow ? prev.windowStart : now };
+  await ctx.fsSet('clubRegOtps/' + phone, rec);
+  await ctx.fsSet(ipKey, { count: ipCount + 1, windowStart: ipFresh ? ipRec.windowStart : now });
+  await ctx.fsSet(dayKey, { count: (dayRec.count || 0) + 1 });
+  const unblock = () => ctx.fsSet('clubRegOtps/' + phone, { ...rec, sentAt: 0 }).catch(() => {});
+  const msg = b.ios
+    ? `מועדון מחול ישראלי – קוד ההרשמה שלך: ${code}\nYour Dance Club code is ${code}`
+    : `מועדון מחול ישראלי\nקוד ההרשמה שלך: ${code}\nתקף ל-10 דקות\n\n@club.gadibitton.co.il #${code}`;
+  await sendSms(ctx, phone, msg, unblock);
+  return { ok: true };
+}
+
+const PHOTO_RE = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/;
+async function clubRegister(ctx, b) {
+  const phone = normalizePhone(b.phone);
+  const code = String(b.code || '').replace(/\D/g, '');
+  if (!phone || code.length !== 4) throw new HttpError(400, 'קוד לא תקין');
+  const otp = await ctx.fsGet('clubRegOtps/' + phone);
+  if (!otp || !otp.codeHash || otp.expiresAt < Date.now() || (otp.attempts || 0) >= 5) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
+  if (!safeEqual(otp.codeHash, await ctx.hmac('r:' + phone + ':' + code))) {
+    await ctx.fsSet('clubRegOtps/' + phone, { ...otp, attempts: (otp.attempts || 0) + 1 });
+    throw new HttpError(400, 'קוד שגוי');
+  }
+  if (await ctx.fsGet('phones/' + phone)) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
+  const m = b.member || {};
+  const name = cleanText(m.name, 110), city = cleanText(m.city, 60), email = cleanText(m.email, 190);
+  const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(String(m.birthDate || '')) ? m.birthDate : '';
+  if (name.length < 2) throw new HttpError(400, 'נא להזין שם מלא');
+  if (city.length < 2) throw new HttpError(400, 'נא להזין יישוב מגורים');
+  if (!birthDate) throw new HttpError(400, 'נא להזין תאריך לידה');
+  if (!m.terms) throw new HttpError(400, 'יש לסמן את אישור מדיניות הפרטיות');
+  await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });
+  const now = new Date().toISOString();
+  const rnd = crypto.getRandomValues(new Uint8Array(9));
+  const id = Date.now().toString(36) + [...rnd].map(x => x.toString(36).padStart(2, '0')).join('');
+  const doc = { id, name, phone: cleanText(m.phone, 30) || phone, city, birthDate, balance: 0, createdAt: now, registeredSelf: true, phoneVerifiedAt: now, termsAt: now };
+  if (email) doc.email = email;
+  if (m.termsVote) doc.termsVote = true;
+  if (typeof m.photo === 'string' && m.photo.length < 900000 && PHOTO_RE.test(m.photo)) doc.photo = m.photo;
+  doc.marketingConsent = !!m.marketingConsent;
+  if (doc.marketingConsent) { doc.consentText = cleanText(m.consentText, 590); doc.consentAt = now; }
+  await ctx.fsSet('members/' + id, doc);
+  await ctx.fsSet('phones/' + phone, { createdAt: now });
+  return { id };
 }
 
 async function voteSubmit(ctx, req, b) {

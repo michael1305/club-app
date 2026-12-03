@@ -441,7 +441,8 @@
             let a = await fetchDancesFirestore().catch(() => []);
             if (!a.length) a = await (await fetch(DANCE_SITE + 'data/dances.json', { cache: 'no-cache' })).json();
             _dances = (Array.isArray(a) ? a : []).filter(d => d && d.nameHe)
-                .sort((x, y) => String(dnName(x)).localeCompare(String(dnName(y)), DN_EN ? 'en' : 'he'));
+                // newest added first (office.html stamps addedAt), then by name
+                .sort((x, y) => String(y.addedAt || '').localeCompare(String(x.addedAt || '')) || String(dnName(x)).localeCompare(String(dnName(y)), DN_EN ? 'en' : 'he'));
             $('dn-count').textContent = _dances.length + ' ריקודי עם שחיבר גדי ביטון';
             renderDances();
         } catch (e) {

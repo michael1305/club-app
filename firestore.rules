@@ -79,7 +79,7 @@ service cloud.firestore {
 
     // ---------------- members ----------------
     function memberCreateOk(d, memberId) {
-      return d.keys().hasOnly(['id','name','phone','email','city','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','termsAt','termsVote'])
+      return d.keys().hasOnly(['id','name','phone','email','city','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','termsAt','termsVote','phoneVerifiedAt'])
         && d.id is string && d.id == memberId
         && d.name is string && d.name.size() > 0 && d.name.size() < 120
         && (!('phone' in d) || (d.phone is string && d.phone.size() < 40))
@@ -100,7 +100,8 @@ service cloud.firestore {
         && (!('consentText' in d) || (d.consentText is string && d.consentText.size() < 600))
         && (!('consentAt' in d) || isDateishBounded(d.consentAt, 40))
         && (!('termsAt' in d) || isDateishBounded(d.termsAt, 40))
-        && (!('termsVote' in d) || d.termsVote is bool);
+        && (!('termsVote' in d) || d.termsVote is bool)
+        && (!('phoneVerifiedAt' in d) || isDateishBounded(d.phoneVerifiedAt, 40));
     }
 
     function memberUpdateOk(newData, oldData, memberId) {
@@ -135,7 +136,8 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow delete: if isAdmin() || (signedIn() && resource.data.get('balance', 0) == 0);
       allow create: if safeId(memberId) && (isAdmin() && memberCreateOk(request.resource.data, memberId)
-        || signedIn() && memberCreateOk(request.resource.data, memberId)
+        // self-registration: only through the Worker, after the SMS code proved the phone (club/register)
+        || contestBot() && memberCreateOk(request.resource.data, memberId)
            && request.resource.data.registeredSelf == true
            && request.resource.data.get('balance', 0) == 0
            && !('vipSlots' in request.resource.data)
@@ -173,7 +175,7 @@ service cloud.firestore {
     // never lead to a member profile); only the admin can change or remove entries.
     match /phones/{phoneKey} {
       allow get: if signedIn();
-      allow create: if signedIn() && phoneKey.matches('^[0-9]{1,20}$')
+      allow create: if (isAdmin() || contestBot()) && phoneKey.matches('^[0-9]{1,20}$')
         && request.resource.data.keys().hasOnly(['createdAt']);
       allow list, update: if isAdmin();
       allow delete: if signedIn();   // removed when a member deletes their own account
@@ -371,7 +373,7 @@ service cloud.firestore {
     match /dances/{danceId} {
       allow read: if true;
       allow create, update: if isAdmin() && safeId(danceId)
-        && request.resource.data.keys().hasOnly(['id','nameHe','nameEn','choreographer','choreographerEn','form','year','performer','performerEn','lyricist','lyricistEn','composer','composerEn','photo','photoData','videoYoutube','clipYoutube','lyrics','updatedAt'])
+        && request.resource.data.keys().hasOnly(['id','nameHe','nameEn','choreographer','choreographerEn','form','year','performer','performerEn','lyricist','lyricistEn','composer','composerEn','photo','photoData','videoYoutube','clipYoutube','lyrics','updatedAt','addedAt'])
         && request.resource.data.id == danceId
         && request.resource.data.nameHe is string && request.resource.data.nameHe.size() > 0 && request.resource.data.nameHe.size() <= 120
         && danceText(request.resource.data, 'nameEn', 120) && danceText(request.resource.data, 'choreographer', 120) && danceText(request.resource.data, 'choreographerEn', 120)
@@ -380,7 +382,7 @@ service cloud.firestore {
         && danceText(request.resource.data, 'lyricist', 160) && danceText(request.resource.data, 'lyricistEn', 160)
         && danceText(request.resource.data, 'composer', 160) && danceText(request.resource.data, 'composerEn', 160)
         && danceText(request.resource.data, 'photo', 120) && danceText(request.resource.data, 'lyrics', 20000)
-        && danceText(request.resource.data, 'videoYoutube', 20) && danceText(request.resource.data, 'clipYoutube', 20)
+        && danceText(request.resource.data, 'addedAt', 40) && danceText(request.resource.data, 'videoYoutube', 20) && danceText(request.resource.data, 'clipYoutube', 20)
         && danceText(request.resource.data, 'updatedAt', 40)
         && (!('photoData' in request.resource.data) || request.resource.data.photoData == null
             || (request.resource.data.photoData is string && request.resource.data.photoData.size() < 400000
@@ -532,6 +534,9 @@ service cloud.firestore {
       allow delete: if contestAdmin();
     }
     match /contestVoteOtps/{phone} {
+      allow read, write: if contestBot() && phone.matches('^05[0-9]{8}$');
+    }
+    match /clubRegOtps/{phone} {
       allow read, write: if contestBot() && phone.matches('^05[0-9]{8}$');
     }
     match /contestVoteLimits/{id} {

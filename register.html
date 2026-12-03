@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#141414">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
     <script src="i18n.js?v=16"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
@@ -275,6 +275,18 @@
                 <div id="reg-btn-err" role="alert" style="color:#c0392b;font-weight:700;text-align:center;margin-top:8px"></div>
                 <p class="reg-privacy">מסירת הפרטים היא מרצונך ואינה חובה לפי חוק. הפרטים ישמשו לניהול הכרטיסייה, לזיהוי בכניסה ולקשר בנושא פעילות המועדון, ולא יועברו לאחרים. פרטים נוספים ב<a href="privacy.html">מדיניות הפרטיות</a>.</p>
             </div>
+            <div id="reg-code-section" hidden>
+                <h2>אימות הטלפון</h2>
+                <p class="subtitle">שלחנו קוד בן 4 ספרות ב-SMS למספר <b id="code-phone" dir="ltr"></b>. אם לא הגיע תוך דקה, בדקו ב"שולחים לא מוכרים".</p>
+                <p id="code-test" class="subtitle" hidden style="color:#8a6a1f;font-weight:700">🧪 מספר בדיקה — לא נשלח SMS, הקוד כבר ממולא</p>
+                <div class="reg-field">
+                    <label for="reg-code">קוד מה-SMS</label>
+                    <input type="text" id="reg-code" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••" dir="ltr" style="text-align:center;font-size:1.6rem;letter-spacing:.4em">
+                </div>
+                <button class="reg-submit" id="code-btn">אישור</button>
+                <div id="code-err" role="alert" style="color:#c0392b;font-weight:700;text-align:center;margin-top:8px"></div>
+                <p style="text-align:center;margin:14px 0 0"><button type="button" id="code-resend" style="background:none;border:0;color:var(--red);font:inherit;font-weight:700;cursor:pointer">שליחת קוד חדש</button> · <button type="button" id="code-back" style="background:none;border:0;color:var(--muted);font:inherit;cursor:pointer">תיקון הפרטים</button></p>
+            </div>
         </div>
         <div class="reg-perks" id="reg-perks">
             <b>מה מקבלים?</b>
@@ -476,59 +488,88 @@
                 }
 
                 const btn = document.getElementById('reg-btn');
-                btn.disabled = true;
-                btn.textContent = 'שולח...';
-
-                let id;
                 const normPhone = normalizePhone(phone);
-                _signIn.then(() => firebase.auth().currentUser ? null : firebase.auth().signInAnonymously()).then(() => {
-                    return normPhone ? db.collection('phones').doc(normPhone).get() : { exists: false };
-                }).then(snap => {
-                    if (snap.exists) return Promise.reject({ duplicatePhone: true });
+                if (!/^05\d{8}$/.test(normPhone)) {
+                    document.getElementById('err-phone').textContent = 'נא להזין מספר נייד ישראלי (מתחיל ב-05) — אליו יישלח קוד אימות';
+                    document.getElementById('err-phone').classList.add('show');
+                    document.getElementById('reg-phone').classList.add('error');
+                    document.getElementById('reg-btn-err').textContent = 'חסרים פרטים — מסומן באדום למעלה';
+                    document.getElementById('reg-phone').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
+                }
+                // Everything the server needs once the code checks out
+                _pending = {
+                    phone: normPhone,
+                    member: {
+                        name, phone, email, city, birthDate, photo: _photoDataUrl || '',
+                        terms: true, termsVote: NEXT_VOTE,
+                        marketingConsent: !!document.getElementById('reg-marketing').checked,
+                        consentText: MARKETING_TEXT
+                    },
+                    back: { name, phone, email }
+                };
+                btn.disabled = true;
+                btn.textContent = 'שולח קוד...';
+                sendCode().finally(() => { btn.disabled = false; btn.textContent = 'הרשמה'; });
+            });
 
-                    id = genId();
-                    const data = {
-                        id,
-                        name,
-                        phone,
-                        birthDate,
-                        city,
-                        balance: 0,
-                        createdAt: new Date().toISOString(),
-                        registeredSelf: true
-                    };
-                    if (email) data.email = email;
-                    if (_photoDataUrl) data.photo = _photoDataUrl;
-                    // Marketing consent: yes/no + the exact Hebrew text shown + when (proof of consent)
-                    data.termsAt = data.createdAt;   // ticked the required privacy (+ contest rules) box
-                    if (NEXT_VOTE) data.termsVote = true;
-                    data.marketingConsent = !!document.getElementById('reg-marketing').checked;
-                    if (data.marketingConsent) {
-                        data.consentText = MARKETING_TEXT;
-                        data.consentAt = data.createdAt;
+            // ---- SMS code: the phone is proven before the member is created (by the server) ----
+            const API = 'https://club-contest-api.contest-api.workers.dev/api/club';
+            const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            let _pending = null;
+            async function api(path, body) {
+                let r;
+                try { r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+                catch (e) { throw new Error('אין חיבור לאינטרנט — נסו שוב'); }
+                const j = await r.json().catch(() => ({}));
+                if (!r.ok) { const e = new Error(j.error || 'שגיאה, נסו שוב'); e.status = r.status; throw e; }
+                return j;
+            }
+            async function sendCode() {
+                const err = document.getElementById('reg-btn-err');
+                err.textContent = '';
+                try {
+                    const j = await api('/send-otp', { phone: _pending.phone, ios: IS_IOS });
+                    document.getElementById('code-phone').textContent = _pending.phone.slice(0, 3) + '-' + _pending.phone.slice(3);
+                    document.getElementById('reg-code').value = j.testCode || '';
+                    document.getElementById('code-test').hidden = !j.testCode;
+                    document.getElementById('code-err').textContent = '';
+                    document.getElementById('reg-form-section').hidden = true;
+                    document.getElementById('reg-code-section').hidden = false;
+                    scrollTo(0, 0);
+                    document.getElementById('reg-code').focus();
+                    if (!j.testCode && 'OTPCredential' in window) {   // Android Chrome fills the code from the SMS
+                        navigator.credentials.get({ otp: { transport: ['sms'] } }).then(o => { if (o && o.code) { document.getElementById('reg-code').value = o.code; confirmCode(); } }).catch(() => {});
                     }
-                    // member + phone in one trip to the server
-                    const batch = db.batch();
-                    batch.set(db.collection('members').doc(id), data);
-                    if (normPhone) batch.set(db.collection('phones').doc(normPhone), { createdAt: data.createdAt });
-                    return batch.commit();
-                }).then(() => {
-                    // Came from the contest vote (only club members vote): remember the member and go back to vote
-                    if (NEXT_VOTE) { try { localStorage.setItem('club_member_id', id); } catch (e) { /* ignore */ } location.href = VOTE_URL({ name, phone, email }); return; }
-                    location.href = 'user.html?id=' + id + '&qr=1';
-                }).catch(err => {
-                    btn.disabled = false;
-                    btn.textContent = 'הרשמה';
-                    if (err && err.duplicatePhone && NEXT_VOTE) { location.href = VOTE_URL({ name, phone, email }); return; }   // already a member: go vote
-                    if (err && err.duplicatePhone) {
+                } catch (e) {
+                    if (e.status === 409 && NEXT_VOTE) { location.href = VOTE_URL(_pending.back); return; }   // already a member: go vote
+                    if (e.status === 409) {
                         document.getElementById('err-phone').textContent = 'מספר טלפון זה כבר רשום במערכת';
                         document.getElementById('err-phone').classList.add('show');
                         document.getElementById('reg-phone').classList.add('error');
-                    } else {
-                        alert('שגיאה בשליחה, נסה שוב');
                     }
-                });
-            });
+                    err.textContent = e.message;
+                }
+            }
+            async function confirmCode() {
+                const btn = document.getElementById('code-btn'), err = document.getElementById('code-err');
+                const code = document.getElementById('reg-code').value.replace(/\D/g, '');
+                if (code.length !== 4) { err.textContent = 'נא להקליד את 4 הספרות מה-SMS'; return; }
+                btn.disabled = true; btn.textContent = 'בודק...'; err.textContent = '';
+                try {
+                    const j = await api('/register', { phone: _pending.phone, code, member: _pending.member });
+                    try { localStorage.setItem('club_member_id', j.id); } catch (e) { /* private mode */ }
+                    if (NEXT_VOTE) { location.href = VOTE_URL(_pending.back); return; }
+                    location.href = 'user.html?id=' + j.id + '&qr=1';
+                } catch (e) {
+                    err.textContent = e.message;
+                    btn.disabled = false; btn.textContent = 'אישור';
+                }
+            }
+            document.getElementById('code-btn').addEventListener('click', confirmCode);
+            document.getElementById('reg-code').addEventListener('keydown', e => { if (e.key === 'Enter') confirmCode(); });
+            document.getElementById('code-resend').addEventListener('click', () => { document.getElementById('code-err').textContent = ''; sendCode().then(() => { if (!document.getElementById('reg-btn-err').textContent) document.getElementById('code-err').textContent = 'נשלח קוד חדש'; else document.getElementById('code-err').textContent = document.getElementById('reg-btn-err').textContent; }); });
+            document.getElementById('code-back').addEventListener('click', () => { document.getElementById('reg-code-section').hidden = true; document.getElementById('reg-form-section').hidden = false; });
         })();
     </script>
 </body>
