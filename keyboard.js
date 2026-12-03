@@ -9,3 +9,14 @@ function keepKeyboard() {
     g.focus({ preventScroll: true });
     return () => g.remove();
 }
+
+// Staff: the SMS code that opened the club also signs them in to the back office (the server sends their
+// own back-office user only for a number on the staff list). If it fails, the back office simply asks for a code.
+async function staffSignIn(c) {
+    if (!c || !c.email) return;
+    try {
+        let app;
+        try { app = firebase.app('admin'); } catch (e) { app = firebase.initializeApp(firebase.app().options, 'admin'); }
+        await Promise.race([app.auth().signInWithEmailAndPassword(c.email, c.password), new Promise(r => setTimeout(r, 6000))]);
+    } catch (e) { /* the back office asks for a code */ }
+}

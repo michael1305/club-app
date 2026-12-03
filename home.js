@@ -191,7 +191,7 @@
     if ($('screen-menu').classList.contains('active') && !onbSeen()) setTimeout(openOnb, 600);
 
     // "מועדון" tile and the gold tab: members open their card, everyone else joins
-    function openClub() { if (getStored()) openCard(); else location.href = 'register.html?v=65'; }
+    function openClub() { if (getStored()) openCard(); else location.href = 'register.html?v=66'; }
     document.querySelectorAll('[data-club]').forEach(b => b.addEventListener('click', openClub));
     if (getStored()) { $('act-club-text').textContent = 'המועדון שלי'; $('tab-join-text').textContent = 'המועדון'; }
     // "הרקדות" opens the landing page (dance.gadibitton.co.il/harkadot.html, kept up to date from site-admin)
@@ -884,13 +884,15 @@
                 if ('OTPCredential' in window) navigator.credentials.get({ otp: { transport: ['sms'] }, signal: AbortSignal.timeout(120000) })
                     .then(c => { if (idPhone && c) { $('id-code').value = c.code; $('id-btn').click(); } }).catch(() => {});
             } else {
-                await acceptId((await idCall('login', { phone: idPhone, code: $('id-code').value })).id, true);
+                const j = await idCall('login', { phone: idPhone, code: $('id-code').value });
+                if (j.staff) { await getDb().catch(() => {}); await staffSignIn(j.staff); }
+                await acceptId(j.id, true);
             }
         } catch (err) {
             // Not a member yet: the registration page opens with this as its title and the number filled in
             if (err.status === 404 && err.known && !idPhone) {
                 try { sessionStorage.setItem('club_new_phone', $('id-phone').value); } catch (e) { /* private mode */ }
-                location.href = 'register.html?v=65';
+                location.href = 'register.html?v=66';
                 return;
             }
             status(err.message, true);

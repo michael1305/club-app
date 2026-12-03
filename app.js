@@ -449,12 +449,21 @@ function showAddMember() {
             <input type="email" id="member-email" placeholder="email@example.com">
         </div>
         <div class="form-group">
+            <label>ארץ</label>
+            <select id="member-country"></select>
+        </div>
+        <div class="form-group">
+            <label>עיר</label>
+            <input type="text" id="member-city" maxlength="60" placeholder="מקלידים 2 אותיות ובוחרים">
+        </div>
+        <div class="form-group">
             <label>תאריך לידה</label>
             <input type="date" id="member-birthdate">
         </div>
         ${photoFieldHtml(null)}
         <button class="btn btn-primary btn-block" onclick="addMember()">הוסף משתתף</button>
     `);
+    cityField(document.getElementById('member-city'), document.getElementById('member-country'));
     setTimeout(() => document.getElementById('member-name').focus(), 300);
 }
 
@@ -476,6 +485,8 @@ function addMember() {
         name,
         phone,
         email,
+        city: document.getElementById('member-city').value.trim(),
+        country: document.getElementById('member-country').value,
         birthDate,
         photo: pendingPhotoData,
         nfcTag: null,
@@ -547,6 +558,7 @@ function showMemberDetails(id) {
             <div style="border-top:1px solid #eee;padding-top:12px;line-height:1.9">
                 <p>📞 ${escHtml(member.phone)}</p>
                 ${member.email ? `<p>📧 ${escHtml(member.email)}</p>` : ''}
+                ${member.city ? `<p>🏠 ${escHtml([member.city, member.country].filter(Boolean).join(', '))}</p>` : ''}
                 ${member.birthDate ? `<p>🎂 תאריך לידה: ${formatDate(new Date(member.birthDate + 'T00:00:00'))}</p>` : ''}
                 <p>📅 הצטרף: ${formatDate(new Date(member.createdAt))}</p>
                 <p>💰 שילם סה"כ: ₪${totalPaid}</p>
@@ -624,6 +636,14 @@ function showEditMember(id) {
             <input type="email" id="edit-email" value="${escHtml(member.email || '')}">
         </div>
         <div class="form-group">
+            <label>ארץ</label>
+            <select id="edit-country"></select>
+        </div>
+        <div class="form-group">
+            <label>עיר</label>
+            <input type="text" id="edit-city" maxlength="60" placeholder="מקלידים 2 אותיות ובוחרים" value="${escHtml(member.city || '')}">
+        </div>
+        <div class="form-group">
             <label>תאריך לידה</label>
             <input type="date" id="edit-birthdate" value="${member.birthDate || ''}">
         </div>
@@ -631,6 +651,7 @@ function showEditMember(id) {
         ${member.photo ? `<button class="btn btn-secondary" onclick="document.getElementById('photo-preview').innerHTML='<div class=&quot;avatar avatar-placeholder&quot; style=&quot;width:90px;height:90px;font-size:36px&quot;>?</div>';pendingPhotoData=null">הסר תמונה</button>` : ''}
         <button class="btn btn-primary btn-block" onclick="updateMember('${id}')" style="margin-top:12px">שמור שינויים</button>
     `);
+    cityField(document.getElementById('edit-city'), document.getElementById('edit-country'), member.country);
 }
 
 function updateMember(id) {
@@ -653,6 +674,8 @@ function updateMember(id) {
         name,
         phone,
         email: document.getElementById('edit-email').value.trim(),
+        city: document.getElementById('edit-city').value.trim(),
+        country: document.getElementById('edit-country').value,
         birthDate,
         photo: pendingPhotoData
     };
@@ -2300,6 +2323,8 @@ function exportExcel(share = false) {
             'שם':              sheetSafe(m.name),
             'טלפון':           sheetSafe(m.phone),
             'אימייל':          sheetSafe(m.email || ''),
+            'עיר':             sheetSafe(m.city || ''),
+            'ארץ':             sheetSafe(m.country || ''),
             'דיוור':           mailChannels(m),
             'יתרת כניסות':    num(m.balance),
             'סוג':             m.vipSlots > 0 ? `VIP (${num(m.vipSlots)})` : 'רגיל',

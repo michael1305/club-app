@@ -14,7 +14,7 @@
 //   POST /api/club/send-otp {phone, ios}            → SMS code to a NEW club member (phone not registered yet)
 //   POST /api/club/register {phone, code, member}   → checks the code, creates members/{id} + phones/{phone} → {id}
 //   POST /api/club/login-otp {phone, ios}           → 6-digit SMS code to an EXISTING member (new phone, no card at hand)
-//   POST /api/club/login    {phone, code}           → {id} of that member's card
+//   POST /api/club/login    {phone, code}           → {id, staff?} that member's card (staff: their back-office user)
 //   POST /api/staff/check    {memberId}              → {staff, phone?, role?}: is this club member on the staff list
 //   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
 //   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
@@ -321,7 +321,9 @@ async function clubSendOtp(ctx, req, b) {
   if (!phone) throw new HttpError(400, 'נא להזין מספר טלפון נייד ישראלי (מתחיל ב-05)');
   if (await ctx.fsGet('phones/' + phone)) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
   const now = Date.now();
-  const code = String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
+  // 6 digits; an old copy of the page still asks for 4
+  const min = b.digits === 6 ? 100000 : 1000;
+  const code = String(min + (crypto.getRandomValues(new Uint32Array(1))[0] % (9 * min)));
   const ip = req.headers.get('CF-Connecting-IP') || 'none';
   const ipKey = 'contestVoteLimits/reg-ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
   const ipRec = (await ctx.fsGet(ipKey)) || {};
@@ -352,16 +354,15 @@ const PHOTO_RE = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/;
 async function clubRegister(ctx, b) {
   const phone = normalizePhone(b.phone);
   const code = String(b.code || '').replace(/\D/g, '');
-  if (!phone || code.length !== 4) throw new HttpError(400, 'קוד לא תקין');
-  const otp = await ctx.fsGet('clubRegOtps/' + phone);
-  if (!otp || !otp.codeHash || otp.expiresAt < Date.now() || (otp.attempts || 0) >= 5) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
-  if (!safeEqual(otp.codeHash, await ctx.hmac('r:' + phone + ':' + code))) {
-    await ctx.fsSet('clubRegOtps/' + phone, { ...otp, attempts: (otp.attempts || 0) + 1 });
-    throw new HttpError(400, 'קוד שגוי');
-  }
+  if (!phone || ![4, 6].includes(code.length)) throw new HttpError(400, 'קוד לא תקין');
+  // Each guess is paid for BEFORE it is checked (see staffVerify)
+  const otp = await ctx.fsTake('clubRegOtps/' + phone, o => o.codeHash && o.expiresAt > Date.now() && (o.attempts || 0) < 5
+    ? { ...o, attempts: (o.attempts || 0) + 1 } : null);
+  if (!otp) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
+  if (!safeEqual(otp.codeHash, await ctx.hmac('r:' + phone + ':' + code))) throw new HttpError(400, 'קוד שגוי');
   if (await ctx.fsGet('phones/' + phone)) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
   const m = b.member || {};
-  const name = cleanText(m.name, 110), city = cleanText(m.city, 60), email = cleanText(m.email, 190);
+  const name = cleanText(m.name, 110), city = cleanText(m.city, 60), country = cleanText(m.country, 60), email = cleanText(m.email, 190);
   const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(String(m.birthDate || '')) ? m.birthDate : '';
   if (name.length < 2) throw new HttpError(400, 'נא להזין שם מלא');
   if (city.length < 2) throw new HttpError(400, 'נא להזין יישוב מגורים');
@@ -373,13 +374,15 @@ async function clubRegister(ctx, b) {
   const id = Date.now().toString(36) + [...rnd].map(x => x.toString(36).padStart(2, '0')).join('');
   const doc = { id, name, phone: cleanText(m.phone, 30) || phone, city, birthDate, balance: 0, createdAt: now, registeredSelf: true, phoneVerifiedAt: now, termsAt: now };
   if (email) doc.email = email;
+  if (country) doc.country = country;
   if (m.termsVote) doc.termsVote = true;
   if (typeof m.photo === 'string' && m.photo.length < 900000 && PHOTO_RE.test(m.photo)) doc.photo = m.photo;
   doc.marketingConsent = !!m.marketingConsent;
   if (doc.marketingConsent) { doc.consentText = cleanText(m.consentText, 590); doc.consentAt = now; }
   await ctx.fsSet('members/' + id, doc);
   await ctx.fsSet('phones/' + phone, { createdAt: now });
-  return { id };
+  // A 4-digit code is too short to open the back office
+  return { id, ...(code.length === 6 ? await staffLogin(ctx, phone) : {}) };
 }
 
 // ---------------- an existing member identifies on a phone ----------------
@@ -436,7 +439,17 @@ async function clubLogin(ctx, b) {
   const m = await memberByPhone(ctx, phone);
   await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '' });   // one use only
   if (!m) throw new HttpError(404, 'המספר הזה לא רשום במועדון');
-  return { id: m.id };
+  return { id: m.id, ...(await staffLogin(ctx, phone)) };
+}
+// The phone was just proven by a 6-digit SMS code: staff get their back-office user too, so one code is enough
+async function staffLogin(ctx, phone) {
+  try { return (await ctx.fsGet('staff/' + phone)) ? { staff: await staffUser(ctx, phone) } : {}; }
+  catch (e) { console.error('staffLogin', e && e.message); return {}; }   // they can still ask for a code in the back office
+}
+async function staffUser(ctx, phone) {
+  const u = await fbUser(ctx, 's', 'club-staff.local', phone);
+  await ctx.fsSet('staffAuth/' + u.uid, { phone });
+  return { email: u.email, password: u.password };
 }
 
 // ---------------- back office login for staff ----------------
@@ -498,9 +511,7 @@ async function staffVerify(ctx, b) {
   if (!safeEqual(otp.codeHash, await ctx.hmac('st:' + phone + ':' + code))) throw new HttpError(400, 'קוד שגוי');
   await ctx.fsSet('staffOtps/' + phone, { ...otp, codeHash: '' });   // one use only
   if (!(await ctx.fsGet('staff/' + phone))) throw new HttpError(403, 'המספר הזה לא מופיע ברשימת הצוות');
-  const u = await fbUser(ctx, 's', 'club-staff.local', phone);
-  await ctx.fsSet('staffAuth/' + u.uid, { phone });
-  return { email: u.email, password: u.password };
+  return staffUser(ctx, phone);
 }
 
 async function voteSubmit(ctx, req, b) {

@@ -39,7 +39,7 @@
         'יש לסמן את אישור מדיניות הפרטיות ותקנון ההצבעה': 'Please accept the privacy policy and the voting rules', 'יש לסמן את אישור מדיניות הפרטיות': 'Please accept the privacy policy',
         'קראתי ואני מאשר/ת את': 'I have read and accept the', 'מדיניות הפרטיות': 'privacy policy', 'ואת': 'and the', 'תקנון ההצבעה וההגרלה': 'voting and prize draw rules', '(חובה)': '(required)', '(רשות)': '(optional)', 'יש לסמן את האישור כדי להירשם': 'Please tick this box to register',
         'חסרים פרטים — מסומן באדום למעלה': 'Some details are missing — marked in red above',
-        'יישוב מגורים': 'City of residence', 'נא להזין יישוב מגורים': 'Please enter your city', 'עוד פרט אחד': 'One more detail', 'תל אביב': 'Tel Aviv',
+        'יישוב מגורים': 'City of residence', 'ארץ': 'Country', 'מקלידים 2 אותיות ובוחרים': 'Type 2 letters and choose', 'נא להזין יישוב מגורים': 'Please enter your city', 'עוד פרט אחד': 'One more detail', 'תל אביב': 'Tel Aviv',
         'כבר חברים במועדון?': 'Already a club member?', 'להצבעה ←': 'To the vote ←', 'ההצבעה למצעד לחברי מועדון בלבד — נרשמים פעם אחת וחוזרים להצביע': 'Voting is for club members only — register once and come back to vote',
         'מועדון מחול ישראלי': 'Israeli Dance Club', 'מחול ישראלי - גדי ביטון': 'Israeli Dance - Gadi Bitton', 'גדי ביטון · מחול ישראלי': 'Gadi Bitton · Israeli Dance', 'גדי ביטון': 'Gadi Bitton', 'מחול ישראלי': 'Israeli Dance', 'גדי ביטון ·': 'Gadi Bitton ·',
         'חזרה': 'Back', 'חזרה ←': '← Back', 'חזרה לאפליקציה': 'Back to the app', 'סגירה': 'Close', 'תמונת האירוע': 'Event picture', 'סגור': 'Close', 'ביטול': 'Cancel', 'טוען...': 'Loading...', 'רגע...': 'One moment...', 'שולח...': 'Sending...',
