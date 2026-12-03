@@ -134,7 +134,11 @@
     $('btn-bell').addEventListener('click', openNotif);
     // "בקרוב" cards open an event page inside the app
     document.querySelectorAll('[data-screen]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.dataset.screen); }));
-    document.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', openCard));
+    document.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', () => {
+        const id = getStored();
+        if (id) location.href = 'user.html?id=' + encodeURIComponent(id) + '&profile=1'; // only here: leaving the club, mailing lists
+        else openIdentify();
+    }));
     // "כניסה" (QR icon): opens the personal entry QR, or identification first
     document.querySelectorAll('[data-enter]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openEntry(); }));
 
@@ -156,7 +160,7 @@
     const showFab = (on, role) => {
         const f = $('staff-fab'); if (!f) return;
         f.hidden = !(on || isAdminDevice());
-        f.textContent = on && role === 'guests' ? '🎫 הוספת אורחים' : '⚙️ משרד אחורי';
+        f.textContent = on && role === 'guests' ? '🎫 הזמנת אורחים' : '⚙️ משרד אחורי';
         f.href = on && role === 'guests' ? 'guest.html' : 'office.html';
     };
     (async () => {

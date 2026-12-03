@@ -33,7 +33,7 @@
         'וואטסאפ: יוצאים מהרשימה לבד, בתוך וואטסאפ.': 'WhatsApp: leave the list yourself, inside WhatsApp.', 'התראות: מבטלים בפעמון שבדף הבית.': 'Notifications: turn them off with the bell on the home page.', 'הסרה מהרשימה': 'Remove me', 'הצטרפות לרשימה': 'Join the list',
         'באייפון, התראות עובדות רק כשהאתר מותקן במסך הבית.': 'On iPhone, notifications work only when the site is added to the home screen.', 'התראות עדיין לא זמינות כאן.': 'Notifications are not available here yet.',
         'ההתראות לא אושרו. אפשר לאשר אותן בהגדרות הטלפון.': 'Notifications were not allowed. You can allow them in the phone settings.',
-        'כניסת צוות': 'Staff login', '🎫 הוספת אורחים': '🎫 Add guests', '⚙️ משרד אחורי': '⚙️ Back office',
+        'כניסת צוות': 'Staff login', '🎫 הזמנת אורחים': '🎫 Add guests', '⚙️ משרד אחורי': '⚙️ Back office',
         '📅 ליומן': '📅 Add to calendar',
         'אימות הטלפון': 'Phone verification', 'קוד מה-SMS': 'Code from the SMS', 'אישור': 'Confirm', 'שליחת קוד חדש': 'Send a new code', 'תיקון הפרטים': 'Edit details', 'נשלח קוד חדש': 'A new code was sent', 'שולח קוד...': 'Sending code...', 'בודק...': 'Checking...',
         'יש לסמן את אישור מדיניות הפרטיות ותקנון ההצבעה': 'Please accept the privacy policy and the voting rules', 'יש לסמן את אישור מדיניות הפרטיות': 'Please accept the privacy policy',

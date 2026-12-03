@@ -2,246 +2,127 @@
 <html lang="he" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#6c5ce7">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
-    <title>הוספת אורח</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#141414">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
+    <title>הזמנת אורחים</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=24">
     <style>
-        .guest-page {
-            max-width: 480px;
-            margin: 0 auto;
-            padding: 32px 20px;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-        .guest-topbar {
-            width: 100%;
-            display: flex;
-            justify-content: space-between;
-            gap: 10px;
-            margin-bottom: 18px;
-        }
-        .guest-topbar a, .guest-topbar button {
-            flex: 1;
-            background: white;
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 10px 8px;
-            font-size: 0.82rem;
-            font-weight: 700;
-            color: var(--text);
-            text-decoration: none;
-            text-align: center;
-            cursor: pointer;
-            font-family: inherit;
-        }
-        .guest-logo {
-            text-align: center;
-            margin-bottom: 28px;
-        }
-        .guest-logo img {
-            width: 90px;
-            border-radius: 16px;
-            box-shadow: 0 4px 16px rgba(108,92,231,0.2);
-        }
-        .guest-card {
-            background: white;
-            border-radius: 20px;
-            padding: 28px 24px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
-            width: 100%;
-        }
-        .guest-card h2 {
-            text-align: center;
-            color: var(--primary);
-            margin-bottom: 8px;
-            font-size: 1.3rem;
-        }
-        .guest-card .subtitle {
-            text-align: center;
-            color: var(--text-light);
-            font-size: 0.9rem;
-            margin-bottom: 24px;
-        }
-        .form-group { margin-bottom: 18px; }
-        .form-group label {
-            display: block;
-            font-weight: 600;
-            font-size: 0.9rem;
-            margin-bottom: 6px;
-        }
-        .form-group input[type="text"] {
-            width: 100%;
-            padding: 14px 16px;
-            border: 2px solid var(--border);
-            border-radius: 12px;
-            font-size: 1rem;
-            direction: rtl;
-            transition: border-color 0.2s;
-        }
-        .form-group input[type="text"]:focus {
-            outline: none;
-            border-color: var(--primary);
-        }
-        .slots-group {
-            display: flex;
-            gap: 12px;
-        }
-        .slot-option {
-            flex: 1;
-            border: 2px solid var(--border);
-            border-radius: 12px;
-            padding: 14px;
-            text-align: center;
-            cursor: pointer;
-            font-size: 1rem;
-            font-weight: 600;
-            background: white;
-            transition: all 0.2s;
-        }
-        .slot-option.selected {
-            border-color: var(--primary);
-            background: var(--primary);
-            color: white;
-        }
-        .submit-btn {
-            width: 100%;
-            padding: 16px;
-            background: var(--primary);
-            color: white;
-            border: none;
-            border-radius: 14px;
-            font-size: 1.1rem;
-            font-weight: 700;
-            cursor: pointer;
-            margin-top: 8px;
-            transition: background 0.2s;
-        }
-        .submit-btn:active { background: var(--primary-dark); }
-        .submit-btn:disabled { background: var(--border); cursor: default; }
-        .error-msg {
-            color: var(--danger);
-            font-size: 0.85rem;
-            margin-top: 8px;
-            text-align: center;
-            display: none;
-        }
-        .success-toast {
-            display: none;
-            background: var(--success);
-            color: white;
-            border-radius: 12px;
-            padding: 12px 16px;
-            text-align: center;
-            font-weight: 600;
-            margin-bottom: 16px;
-            font-size: 0.95rem;
-        }
-        .divider {
-            border: none;
-            border-top: 1px solid var(--border);
-            margin: 20px 0;
-        }
-        .guest-list-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px 0;
-            border-bottom: 1px solid var(--border);
-            font-size: 0.9rem;
-        }
+        :root { --ink: #141414; --muted: #6b655c; --cream: #f5f1ea; --line: #e4dccd; --red: #c8202f; --gold: #c9a24a; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { margin: 0; background: var(--cream); }
+        body, button, input { font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; }
+        body { color: var(--ink); line-height: 1.45; font-size: 1.05rem; }
+        :focus-visible { outline: 3px solid var(--red) !important; outline-offset: 2px; }
+        [hidden] { display: none !important; }
+        .g-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: max(6px, env(safe-area-inset-top)) 12px 6px; background: var(--ink); color: #fff; border-radius: 0 0 18px 18px; }
+        .g-top h1 { flex: 1; margin: 0; font-size: 1.2rem; font-weight: 800; text-align: center; color: #fff; }
+        .g-top a, .g-top button { min-height: 40px; display: inline-flex; align-items: center; padding: 0 13px; border: 0; border-radius: 99px; background: rgba(255,255,255,.14); color: #fff; font-size: .92rem; font-weight: 700; text-decoration: none; cursor: pointer; }
         .to-app, .guests-only .to-office { display: none !important; }
-        .guests-only .to-app { display: inline-block !important; }
-        .guest-list-item:last-child { border-bottom: none; }
-        .guest-expiry {
-            font-size: 0.78rem;
-            color: var(--text-light);
-        }
+        .guests-only .to-app { display: inline-flex !important; }
+        .g-main { max-width: 520px; margin: 0 auto; padding: 14px 12px 40px; }
+        .g-card { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 18px 16px; margin-bottom: 14px; }
+        .g-label { display: block; margin: 16px 0 6px; font-weight: 700; }
+        .g-label:first-child { margin-top: 0; }
+        .g-in { width: 100%; min-height: 54px; padding: 10px 16px; border: 1.5px solid var(--line); border-radius: 16px; background: #faf7f1; color: var(--ink); font-size: 1.15rem; }
+        .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+        .slot-option { min-height: 50px; padding: 6px; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+        .slot-option.selected { background: var(--ink); border-color: var(--ink); color: #fff; }
+        .g-hint { margin: 8px 2px 0; color: var(--muted); font-size: .97rem; }
+        .day { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 1.5px solid var(--line); border-radius: 14px; font-weight: 700; cursor: pointer; }
+        .day input { width: 20px; height: 20px; margin: 0; accent-color: var(--red); }
+        .submit-btn { width: 100%; min-height: 56px; margin-top: 18px; border: 0; border-radius: 16px; background: var(--red); color: #fff; font-size: 1.2rem; font-weight: 800; cursor: pointer; }
+        .submit-btn:disabled { opacity: .6; }
+        .error-msg { display: none; margin-top: 12px; color: var(--red); font-weight: 700; text-align: center; }
+        .success-toast { display: none; position: fixed; z-index: 300; left: 16px; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto; padding: 14px; border-radius: 16px; background: #176b3a; color: #fff; font-weight: 700; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+        .g-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+        .g-head h2 { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--ink); }
+        .g-link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--red); font-size: .97rem; font-weight: 700; cursor: pointer; }
+        .g-row { display: flex; align-items: center; gap: 10px; min-height: 56px; border-top: 1px solid var(--line); }
+        .g-row b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 1.08rem; }
+        .g-row small { color: var(--muted); font-size: .97rem; white-space: nowrap; }
+        .g-x { flex: none; width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; color: var(--red); font-size: 1.1rem; cursor: pointer; }
+        .g-empty { margin: 8px 0; color: var(--muted); }
+        .g-more { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); font-size: 1.05rem; font-weight: 700; text-align: right; text-decoration: none; cursor: pointer; }
+        .g-more span { flex: 1; }
+        .g-more small { display: block; color: var(--muted); font-weight: 400; font-size: .93rem; }
+        .g-more i { font-style: normal; color: var(--gold); font-size: 1.5rem; }
+        .modal { background: var(--cream); }
+        .modal-header { position: sticky; top: 0; z-index: 2; padding: max(6px, env(safe-area-inset-top)) 12px 6px; min-height: 52px; background: var(--ink); color: #fff; border: 0; border-radius: 0 0 18px 18px; }
+        .modal-header h2 { margin: 0; font-size: 1.2rem; font-weight: 800; color: #fff; }
+        .modal-header button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; font-size: 1.1rem; cursor: pointer; }
+        .modal-body { padding: 14px 12px 40px; }
+        .modal-body .g-in { background: #fff; }
+        .m-list { margin: 12px 0; padding: 0 14px; background: #fff; border: 1px solid var(--line); border-radius: 18px; }
+        .m-list .g-row:first-child { border-top: 0; }
+        .m-list .slot-option { flex: none; width: 42px; min-height: 42px; padding: 0; }
     </style>
 </head>
 <body>
-    <div class="guest-page">
-        <div class="guest-topbar">
-            <a class="to-office" href="office.html#home">🏢 משרד אחורי</a>
-            <a class="to-app" href="index.html">→ חזרה לאפליקציה</a>
-            <button onclick="adminSignOut()">🚪 התנתקות</button>
-        </div>
-        <div class="guest-logo">
-            <img src="LOGO.jpg" alt="לוגו" onerror="this.style.display='none'">
-        </div>
+    <header class="g-top">
+        <a class="to-office" href="office.html#home">→ משרד אחורי</a>
+        <a class="to-app" href="index.html">→ לאפליקציה</a>
+        <h1>הזמנת אורחים</h1>
+        <button type="button" onclick="adminSignOut()">יציאה</button>
+    </header>
+    <main class="g-main">
+        <section class="g-card">
+            <label class="g-label" for="guest-name">שם האורח</label>
+            <input type="text" id="guest-name" class="g-in" placeholder="שם מלא" autocomplete="off" maxlength="80">
 
-        <div class="guest-card">
-            <div id="success-toast" class="success-toast"></div>
-
-            <h2>🎫 הוספת אורח</h2>
-            <p class="subtitle">מלא את הפרטים להצטרפות לרשימת האורחים<br><strong>בתוקף עד ב׳/ד׳/ו׳ בשעה 06:00</strong></p>
-
-            <div class="form-group">
-                <label>שם האורח *</label>
-                <input type="text" id="guest-name" placeholder="שם מלא" autocomplete="name">
+            <span class="g-label" id="lbl-count">כמה אנשים?</span>
+            <div class="seg" id="count-slots-group" role="group" aria-labelledby="lbl-count">
+                <button type="button" class="slot-option selected" aria-pressed="true" onclick="selectSlots(1)">1</button>
+                <button type="button" class="slot-option" aria-pressed="false" onclick="selectSlots(2)">2</button>
+                <button type="button" class="slot-option" aria-pressed="false" onclick="selectSlots(3)">3</button>
             </div>
 
-            <div class="form-group">
-                <label>כמות אנשים</label>
-                <div class="slots-group" id="count-slots-group">
-                    <button class="slot-option selected" onclick="selectSlots(1)">👤 אדם אחד</button>
-                    <button class="slot-option" onclick="selectSlots(2)">👥 שניים</button>
-                    <button class="slot-option" onclick="selectSlots(3)">👥 שלושה</button>
+            <span class="g-label" id="lbl-type">לכמה זמן?</span>
+            <div class="seg" id="type-slots-group" role="group" aria-labelledby="lbl-type">
+                <button type="button" class="slot-option selected" id="type-temp" aria-pressed="true" onclick="selectType('temp')">חד-פעמי</button>
+                <button type="button" class="slot-option" id="type-recurring" aria-pressed="false" onclick="selectType('recurring')">קבוע</button>
+            </div>
+            <p class="g-hint" id="type-hint"></p>
+
+            <div id="days-field" style="display:none">
+                <span class="g-label" id="lbl-days">באילו ימים?</span>
+                <div class="seg" id="days-group" role="group" aria-labelledby="lbl-days">
+                    <label class="day"><input type="checkbox" name="guest-day" value="0" checked>ראשון</label>
+                    <label class="day"><input type="checkbox" name="guest-day" value="2" checked>שלישי</label>
+                    <label class="day"><input type="checkbox" name="guest-day" value="4" checked>חמישי</label>
                 </div>
             </div>
 
-            <div class="form-group">
-                <label>סוג אורח</label>
-                <div class="slots-group" id="type-slots-group">
-                    <button class="slot-option selected" id="type-temp" onclick="selectType('temp')">🕐 חד-פעמי</button>
-                    <button class="slot-option" id="type-recurring" onclick="selectType('recurring')">⭐ קבוע</button>
-                </div>
-                <div id="type-hint" style="font-size:0.78rem;color:var(--text-light);margin-top:6px">בתוקף עד ב׳/ד׳/ו׳ בשעה 06:00</div>
-            </div>
+            <div id="error-msg" class="error-msg" role="alert"></div>
+            <button type="button" class="submit-btn" id="submit-btn" onclick="submitGuest()">הוספה לרשימה</button>
+        </section>
 
-            <div class="form-group" id="days-field" style="display:none">
-                <label>ימים תקפים</label>
-                <div id="days-group" style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px">
-                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="guest-day" value="0" checked> ראשון</label>
-                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="guest-day" value="2" checked> שלישי</label>
-                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="guest-day" value="4" checked> חמישי</label>
-                </div>
-            </div>
-
-            <div id="error-msg" class="error-msg"></div>
-            <button class="submit-btn" id="submit-btn" onclick="submitGuest()">הוסף לרשימה ✓</button>
-            <button class="submit-btn" style="background:#fff;color:var(--primary);border:2px solid var(--primary);margin-top:10px" onclick="openMarathonModal()">🏃 מרתונים</button>
-
-            <p style="text-align:center;font-size:0.85rem;color:var(--text-light);margin-top:18px">
-                רוצה/ה להקים כרטיס מועדון מלא (עם יתרת כניסות בתשלום)?<br>
-                <a href="register.html" style="color:var(--primary);font-weight:700;text-decoration:none">🎫 לחצו כאן להרשמה כחבר/ה מועדון</a>
-            </p>
-
-            <hr class="divider">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                <h3 style="font-size:0.95rem;color:var(--text-light);margin:0">📋 רשימה פעילה</h3>
-                <button onclick="deleteAllGuests()" style="background:none;border:none;color:var(--danger);font-size:0.8rem;font-weight:600;cursor:pointer;padding:4px">🗑️ מחק הכל</button>
+        <section class="g-card">
+            <div class="g-head">
+                <h2 id="guests-title">אורחים ברשימה</h2>
+                <button type="button" class="g-link" id="guests-clear" onclick="deleteAllGuests()" hidden>מחיקת הכול</button>
             </div>
             <div id="active-guests-list"></div>
-        </div>
-    </div>
+        </section>
+
+        <button type="button" class="g-more" onclick="openMarathonModal()"><span>מרתונים<small>כניסה חופשית לחברים שמוזמנים למרתון</small></span><i aria-hidden="true">‹</i></button>
+        <a class="g-more" href="register.html"><span>הרשמת חבר מועדון<small>כרטיס מלא עם כניסות בתשלום</small></span><i aria-hidden="true">‹</i></a>
+    </main>
+    <div id="success-toast" class="success-toast" role="status"></div>
 
     <!-- Marathon picker modal -->
-    <div class="modal-overlay" id="marathon-modal">
+    <div class="modal-overlay" id="marathon-modal" role="dialog" aria-modal="true" aria-labelledby="marathon-h">
         <div class="modal">
             <div class="modal-header">
-                <h3>🏃 רשימת מרתון</h3>
-                <button onclick="closeMarathonModal()" style="background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--text-light)">✕</button>
+                <h2 id="marathon-h">רשימת מרתון</h2>
+                <button type="button" onclick="closeMarathonModal()" aria-label="סגירה">✕</button>
             </div>
             <div class="modal-body">
-                <p style="color:var(--text-light);font-size:0.85rem;margin-bottom:14px">סמנו כמות מקומות ליד כל מי שמוזמן/ת למרתון. לחיצה על אותה כמות שוב מבטלת את הסימון. הסימון נשמר מיד ונותן כניסה חופשית עד שיוסר.</p>
-                <input type="text" id="marathon-search" placeholder="🔍 סינון לפי שם..." style="width:100%;padding:12px 16px;border:1px solid var(--border);border-radius:12px;font-size:1rem;direction:rtl;margin-bottom:14px" oninput="renderMarathonPicker()">
-                <div id="marathon-picker-list" class="recent-list" style="max-height:none"></div>
-
-                <button class="submit-btn" style="background:#fff;color:var(--danger);border:2px solid var(--danger);margin-top:18px" onclick="clearMarathonList()">🗑️ נקה את כל רשימת המרתון</button>
+                <p class="g-hint" style="margin:0 4px 12px">בחרו כמה מקומות לכל מי שמוזמן. לחיצה נוספת על אותו מספר מבטלת. הבחירה נשמרת מיד.</p>
+                <input type="text" id="marathon-search" class="g-in" placeholder="חיפוש לפי שם" aria-label="חיפוש לפי שם" oninput="renderMarathonPicker()">
+                <div id="marathon-picker-list" class="m-list"></div>
+                <button type="button" class="g-link" onclick="clearMarathonList()">ניקוי כל רשימת המרתון</button>
             </div>
         </div>
     </div>
@@ -265,6 +146,7 @@
             selectedSlots = n;
             document.querySelectorAll('#count-slots-group .slot-option').forEach((btn, i) => {
                 btn.classList.toggle('selected', i + 1 === n);
+                btn.setAttribute('aria-pressed', i + 1 === n);
             });
         }
 
@@ -278,13 +160,21 @@
             }
         }
 
+        function untilText() {
+            const d = nextGuestExpiry(new Date());
+            return 'יום ' + ['', 'שני', '', 'רביעי', '', 'שישי'][d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + ' בשעה 06:00';
+        }
+
         function selectType(t) {
             selectedType = t;
-            document.getElementById('type-temp').classList.toggle('selected', t === 'temp');
-            document.getElementById('type-recurring').classList.toggle('selected', t === 'recurring');
+            ['temp', 'recurring'].forEach(k => {
+                const b = document.getElementById('type-' + k);
+                b.classList.toggle('selected', t === k);
+                b.setAttribute('aria-pressed', t === k);
+            });
             document.getElementById('type-hint').textContent = t === 'recurring'
-                ? 'ייווצר כחבר מועדון קבוע עם כניסה חופשית (⭐ קבועים)'
-                : 'בתוקף עד ב׳/ד׳/ו׳ בשעה 06:00';
+                ? 'כניסה חופשית בכל שבוע, בימים שתבחרו.'
+                : 'בתוקף עד ' + untilText() + '.';
             // A one-time guest is already bounded by its expiry — the weekday
             // picker only matters for a recurring member's ongoing weekly schedule.
             document.getElementById('days-field').style.display = t === 'recurring' ? 'block' : 'none';
@@ -337,7 +227,7 @@
 
             const btn = document.getElementById('submit-btn');
             btn.disabled = true;
-            btn.textContent = 'שולח...';
+            btn.textContent = 'שומר…';
 
             // Days only apply to a recurring member's weekly schedule — a one-time
             // guest is already bounded by its expiry below, so it's always valid.
@@ -347,7 +237,7 @@
             if (selectedType === 'recurring' && days.length === 0) {
                 showError('יש לבחור לפחות יום אחד');
                 btn.disabled = false;
-                btn.textContent = 'הוסף לרשימה ✓';
+                btn.textContent = 'הוספה לרשימה';
                 return;
             }
 
@@ -364,7 +254,7 @@
                         balance: 0,
                         createdAt: now.toISOString()
                     });
-                    showToast(`✓ ${name} נוסף כאורח קבוע (⭐)`);
+                    showToast(`✓ ${name} נוסף כאורח קבוע`);
                 } else {
                     await db.collection('guests').doc(id).set({
                         id,
@@ -385,14 +275,8 @@
                 showError('שגיאה בשמירה — נסה שוב');
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'הוסף לרשימה ✓';
+                btn.textContent = 'הוספה לרשימה';
             }
-        }
-
-        function formatExpiry(isoStr) {
-            const d = new Date(isoStr);
-            const pad = n => String(n).padStart(2, '0');
-            return `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
         }
 
         async function deleteGuest(docId) {
@@ -421,13 +305,13 @@
         async function openMarathonModal() {
             document.getElementById('marathon-modal').classList.add('visible');
             document.getElementById('marathon-search').value = '';
-            document.getElementById('marathon-picker-list').innerHTML = '<p style="color:var(--text-light);text-align:center;padding:14px">טוען...</p>';
+            document.getElementById('marathon-picker-list').innerHTML = '<p class="g-empty">טוען...</p>';
             try {
                 const snap = await db.collection('members').orderBy('name').get();
                 _marathonMembers = snap.docs.filter(d => /^[A-Za-z0-9_.-]{1,100}$/.test(d.id)).map(d => d.data()); // unsafe ids never rendered (see app.js _safeDocs)
                 renderMarathonPicker();
             } catch (e) {
-                document.getElementById('marathon-picker-list').innerHTML = '<p style="color:var(--danger);text-align:center;padding:14px">שגיאה בטעינת רשימת החברים — נסה שוב</p>';
+                document.getElementById('marathon-picker-list').innerHTML = '<p class="g-empty">שגיאה בטעינת רשימת החברים — נסה שוב</p>';
             }
         }
 
@@ -444,23 +328,15 @@
 
             if (filtered.length === 0) {
                 // No existing member matches — offer to add this as a brand-new person.
-                list.innerHTML = '<p style="color:var(--text-light);text-align:center;padding:10px 0 4px">לא נמצאו חברים תואמים</p>' + (raw ? `
-                    <div class="recent-item" style="align-items:center;gap:8px;cursor:pointer" onclick="addNewMarathonMember('${escJsAttr(raw)}')">
-                        <div style="flex:1;min-width:0;font-weight:600;color:var(--text-light)">➕ הוספת "${escHtml(raw)}" כאדם חדש למרתון</div>
-                    </div>` : '');
+                list.innerHTML = '<p class="g-empty">לא נמצאו חברים תואמים</p>' + (raw ? `
+                    <button type="button" class="g-link" style="margin-bottom:10px" onclick="addNewMarathonMember('${escJsAttr(raw)}')">+ הוספת "${escHtml(raw)}" כאדם חדש למרתון</button>` : '');
                 return;
             }
 
             list.innerHTML = filtered.map(m => {
                 const current = m.marathonSlots || 0;
-                const btn = n => `<button type="button" class="slot-option ${current === n ? 'selected' : ''}" style="flex:none;width:34px;padding:8px 4px;font-size:0.85rem" onclick="toggleMarathonSlots('${escJsAttr(m.id)}',${n})">${n}</button>`;
-                return `<div class="recent-item" style="align-items:center;gap:8px">
-                    <div style="flex:1;min-width:0;font-weight:600">${escHtml(m.name)}</div>
-                    <div style="display:flex;gap:5px;align-items:center">
-                        ${btn(1)}${btn(2)}${btn(3)}
-                        <button type="button" onclick="removeMarathonMember('${escJsAttr(m.id)}')" style="background:none;border:none;cursor:pointer;font-size:1.1rem;color:var(--danger);padding:4px">✕</button>
-                    </div>
-                </div>`;
+                const btn = n => `<button type="button" class="slot-option ${current === n ? 'selected' : ''}" aria-pressed="${current === n}" aria-label="${escHtml(m.name)}: ${n}" onclick="toggleMarathonSlots('${escJsAttr(m.id)}',${n})">${n}</button>`;
+                return `<div class="g-row"><b>${escHtml(m.name)}</b>${btn(1)}${btn(2)}${btn(3)}</div>`;
             }).join('');
         }
 
@@ -471,18 +347,6 @@
             try {
                 await db.collection('members').doc(id).update({ marathonSlots: next });
                 member.marathonSlots = next;
-                renderMarathonPicker();
-            } catch (e) {
-                showToast('שגיאה בשמירה — נסה שוב');
-            }
-        }
-
-        async function removeMarathonMember(id) {
-            const member = _marathonMembers.find(m => m.id === id);
-            if (!member || !(member.marathonSlots > 0)) return;
-            try {
-                await db.collection('members').doc(id).update({ marathonSlots: 0 });
-                member.marathonSlots = 0;
                 renderMarathonPicker();
             } catch (e) {
                 showToast('שגיאה בשמירה — נסה שוב');
@@ -526,24 +390,14 @@
                 .map(d => ({ ...d.data(), _docId: d.id }))
                 .filter(g => g.expiresAt && new Date(g.expiresAt) > now);
 
-            if (active.length === 0) {
-                container.innerHTML = '<p style="color:var(--text-light);font-size:0.85rem;text-align:center;padding:10px 0">אין אורחים פעילים כרגע</p>';
-                return;
-            }
-
-            container.innerHTML = active.map(g => {
-                const slotsLabel = g.slots === 3 ? '👥 שלושה' : g.slots === 2 ? '👥 שניים' : '👤 אחד';
-                return `<div class="guest-list-item">
-                    <div>
-                        <div style="font-weight:600">${escHtml(g.name)}</div>
-                        <div style="font-size:0.78rem;color:var(--text-light)">${slotsLabel}</div>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:10px">
-                        <div class="guest-expiry">⏱ עד ${formatExpiry(g.expiresAt)}</div>
-                        <button onclick="deleteGuest('${escJsAttr(g._docId)}')" style="background:none;border:none;cursor:pointer;font-size:1.2rem;color:var(--danger);padding:4px;line-height:1">✕</button>
-                    </div>
-                </div>`;
-            }).join('');
+            const people = active.reduce((n, g) => n + (Number(g.slots) || 1), 0);
+            document.getElementById('guests-title').textContent = 'אורחים ברשימה' + (people ? ' (' + people + ')' : '');
+            document.getElementById('guests-clear').hidden = !active.length;
+            container.innerHTML = active.map(g => `<div class="g-row">
+                    <b>${escHtml(g.name)}</b>
+                    <small>${g.slots === 3 ? '3 אנשים' : g.slots === 2 ? '2 אנשים' : 'אדם אחד'}</small>
+                    <button type="button" class="g-x" aria-label="מחיקת ${escHtml(g.name)}" onclick="deleteGuest('${escJsAttr(g._docId)}')">✕</button>
+                </div>`).join('') || '<p class="g-empty">אין אורחים ברשימה כרגע</p>';
         }
 
         async function renderActiveGuests() {
@@ -555,6 +409,7 @@
             db.collection('guests').orderBy('createdAt', 'desc').onSnapshot(snap => renderGuests(snap.docs));
         }
 
+        selectType('temp');
         requireAdmin(adminDb => { db = adminDb; loadActiveGuests(); });
     </script>
 </body>

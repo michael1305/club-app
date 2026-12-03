@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="הכרטיסיה שלי">
     <link rel="apple-touch-icon" href="icon-192.png">
     <title>הכרטיסיה שלי</title>
-    <script src="i18n.js?v=23"></script>
+    <script src="i18n.js?v=24"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=14">
     <!-- open the connections to Google now, in parallel with the scripts - the card opens faster after an NFC tap -->
@@ -317,6 +317,7 @@
 
             const params = new URLSearchParams(location.search);
             const id = params.get('id');
+            const isProfile = params.get('profile') === '1'; // opened from "פרופיל" in the app, not by scanning the card
             const content = document.getElementById('content');
 
             if (!id) {
@@ -604,13 +605,13 @@
                             <button id="btn-qr" class="u-qr-btn"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>הצגת קוד לכניסה</button>
                         </section>
                         <div style="margin-top:28px;text-align:center">
-                            <button id="btn-delete-account" class="u-delete">יציאה מהמועדון ומחיקת הכרטיס</button>
+                            ${isProfile ? `<button id="btn-delete-account" class="u-delete">יציאה מהמועדון ומחיקת הכרטיס</button>
                             <details class="u-mail">
                                 <summary class="u-delete">רשימות דיוור</summary>
                                 <p><span>וואטסאפ: יוצאים מהרשימה לבד, בתוך וואטסאפ.</span></p>
                                 <p><span>התראות: מבטלים בפעמון שבדף הבית.</span></p>
                                 <p><span>SMS:</span> <button type="button" id="u-sms" class="u-delete">${mailOn('mailSms') ? 'הסרה מהרשימה' : 'הצטרפות לרשימה'}</button></p>
-                            </details>
+                            </details>` : ''}
                             <div style="margin-top:6px"><a class="u-delete" href="privacy.html">פרטיות</a> · <a class="u-delete" href="accessibility.html">הצהרת נגישות</a></div>
                         </div>
                     </div>
