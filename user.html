@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="הכרטיסיה שלי">
     <link rel="apple-touch-icon" href="icon-192.png">
     <title>הכרטיסיה שלי</title>
-    <script src="i18n.js?v=20"></script>
+    <script src="i18n.js?v=21"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=14">
     <!-- open the connections to Google now, in parallel with the scripts - the card opens faster after an NFC tap -->
@@ -21,6 +21,7 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="qrcode.min.js"></script>
+    <script src="push-client.js?v=1"></script>
     <style>
         .user-page {
             max-width: 480px;
@@ -223,6 +224,15 @@
         .recent-item:last-child { border-bottom: none; }
         .recent-item span:first-child { color: var(--muted); }
         .recent-item span:last-child { font-weight: 600; }
+        .u-mail { margin: 0 12px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 6px 16px 12px; }
+        .u-mail label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-weight: 700; cursor: pointer; }
+        .u-mail input { appearance: none; -webkit-appearance: none; flex: none; width: 48px; height: 28px; margin: 0; border-radius: 999px; background: #d8d2c6; position: relative; cursor: pointer; transition: background .15s; }
+        .u-mail input::after { content: ""; position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+        .u-mail input:checked { background: #1f8a4c; }
+        .u-mail input:checked::after { transform: translateX(-20px); }
+        .u-mail input:disabled { opacity: .45; }
+        .u-mail p { margin: 10px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+        .u-mail-off { display: block; width: 100%; margin-top: 12px; background: none; border: 1.5px solid var(--line); border-radius: 14px; padding: 11px; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; }
         .u-delete { background: none; border: none; color: var(--muted); font: inherit; font-size: .88rem; text-decoration: underline; cursor: pointer; padding: 10px; }
         .back-fab { background: rgba(0,0,0,.45); top: max(14px, env(safe-area-inset-top)); }
         .not-found { padding-top: 90px; }
@@ -599,8 +609,17 @@
                             ${dots}
                             <button id="btn-qr" class="u-qr-btn"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>הצגת קוד לכניסה</button>
                         </section>
+                        <h2 class="section-title">רשימות דיוור</h2>
+                        <section class="u-mail">
+                            <label><span>וואטסאפ</span><input type="checkbox" role="switch" data-mail="mailWhatsapp" ${mailOn('mailWhatsapp') ? 'checked' : ''}></label>
+                            <label><span>SMS</span><input type="checkbox" role="switch" data-mail="mailSms" ${mailOn('mailSms') ? 'checked' : ''}></label>
+                            <label><span>התראות בטלפון הזה</span><input type="checkbox" role="switch" id="u-push" ${_pushOn ? 'checked' : ''} ${ClubPush.supported ? '' : 'disabled'}></label>
+                            <p>עדכונים על הרקדות, אירועים ומבצעים. אפשר לשנות בכל עת.</p>
+                            ${ClubPush.supported ? '' : '<p>' + (_isIOS && !_isStandalone && !window.Capacitor ? 'באייפון, התראות עובדות רק כשהאתר מותקן במסך הבית.' : 'התראות עדיין לא זמינות כאן.') + '</p>'}
+                            ${mailOn('mailWhatsapp') || mailOn('mailSms') || _pushOn ? '<button type="button" id="u-mail-off" class="u-mail-off">יציאה מכל רשימות הדיוור</button>' : ''}
+                        </section>
                         <div style="margin-top:28px;text-align:center">
-                            <button id="btn-delete-account" class="u-delete">מחיקת הכרטיס שלי</button>
+                            <button id="btn-delete-account" class="u-delete">יציאה מהמועדון ומחיקת הכרטיס</button>
                             <div style="margin-top:6px"><a class="u-delete" href="privacy.html">פרטיות</a> · <a class="u-delete" href="accessibility.html">הצהרת נגישות</a></div>
                         </div>
                     </div>
@@ -610,6 +629,13 @@
                 document.getElementById('btn-qr')?.addEventListener('click', uShowQr);
                 document.getElementById('btn-install')?.addEventListener('click', uInstall);
                 document.getElementById('btn-delete-account')?.addEventListener('click', uDeleteAccount);
+                document.querySelectorAll('[data-mail]').forEach(el => el.addEventListener('change', () => uSetMail({ [el.dataset.mail]: el.checked })));
+                document.getElementById('u-push')?.addEventListener('change', e => uSetPush(e.target.checked));
+                document.getElementById('u-mail-off')?.addEventListener('click', async () => {
+                    await uSetMail({ mailWhatsapp: false, mailSms: false }, true);
+                    if (_pushOn) await uSetPush(false, true);
+                    uToast('יצאת מכל רשימות הדיוור ✓');
+                });
                 // Just registered (punch-card swap at the door): open the entry QR right away
                 // so staff can scan it. Only once — render runs again on every data update.
                 if (params.get('qr') === '1' && !window._uAutoQrShown) {
@@ -618,6 +644,32 @@
                     uShowQr();
                 }
             }
+
+            // ---------- mailing lists ----------
+            // marketingConsent (registration) covers both channels until the member chooses per channel here.
+            let _pushOn = false;
+            function mailOn(k) { return _member.marketingConsent === true && _member[k] !== false; }
+            async function uSetMail(change, quiet) {
+                const next = { mailWhatsapp: mailOn('mailWhatsapp'), mailSms: mailOn('mailSms'), ...change };
+                const data = { ...next, marketingConsent: next.mailWhatsapp || next.mailSms };
+                // Turning a channel on is a new consent: keep its wording and time as proof
+                if (Object.values(change).includes(true)) {
+                    data.consentText = 'אני מאשר/ת לקבל ממחול ישראלי – גדי ביטון עדכונים, הודעות על הרקדות ואירועים ומבצעים ב' +
+                        [next.mailSms && 'SMS', next.mailWhatsapp && 'וואטסאפ'].filter(Boolean).join(' וב') + '. אפשר לבטל בכל עת. (אושר בפרופיל)';
+                    data.consentAt = new Date().toISOString();
+                }
+                try { await db.collection('members').doc(id).update(data); if (!quiet) uToast('נשמר ✓'); }
+                catch (e) { uToast('שגיאה בשמירה'); render(); }
+            }
+            async function uSetPush(on, quiet) {
+                try {
+                    if (on && !(await ClubPush.enable(() => db, id))) uToast('ההתראות לא אושרו. אפשר לאשר אותן בהגדרות הטלפון.');
+                    else { if (!on) await ClubPush.disable(() => db); if (!quiet) uToast('נשמר ✓'); }
+                } catch (e) { uToast('שגיאה בשמירה'); }
+                _pushOn = await ClubPush.isOn();
+                render();
+            }
+            if (ClubPush.supported) ClubPush.isOn().then(on => { if (on) { _pushOn = true; render(); } });
 
             // In-app account deletion (App Store guideline 5.1.1(v)): removes the member's
             // personal data (profile, check-in history, phone index entry) right away.
@@ -629,7 +681,7 @@
             // A card that still holds paid entries cannot be deleted on the spot (the rules
             // enforce this too): the member sends a deletion request for the team to handle.
             async function uRequestDeletion(bal) {
-                if (!confirm('למחוק את הכרטיס שלך?\n\nנשארו בו ' + bal + ' כניסות. הכרטיס ייעלם ממך מיד, והמחיקה הסופית של הפרטים תתבצע לאחר טיפול הצוות ביתרה (ניצול או החזר).')) return;
+                if (!confirm('לצאת מהמועדון ולמחוק את הכרטיס?\n\nנשארו בו ' + bal + ' כניסות. הכרטיס ייעלם ממך מיד, והמחיקה הסופית של הפרטים תתבצע לאחר טיפול הצוות ביתרה (ניצול או החזר).')) return;
                 try {
                     await db.collection('deletionRequests').doc(id).set({ memberId: id, createdAt: new Date().toISOString() });
                     alert('הכרטיס נמחק. הצוות ייצור איתך קשר לגבי היתרה.');
@@ -642,7 +694,7 @@
                 const bal = Number(_member.balance) || 0;
                 if (bal > 0) { await uRequestDeletion(bal); return; }
                 const btn = document.getElementById('btn-delete-account');
-                if (!confirm('למחוק את הכרטיס שלך?\n\nיימחקו השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות, ויתרת הכניסות תאבד. הפעולה אינה הפיכה.')) return;
+                if (!confirm('לצאת מהמועדון ולמחוק את הכרטיס?\n\nיימחקו השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות, ויתרת הכניסות תאבד. הפעולה אינה הפיכה.')) return;
                 const typed = prompt('לאישור סופי, כתבו: מחק');
                 if (typed === null || typed.trim() !== 'מחק') { alert('המחיקה בוטלה.'); return; }
                 if (btn) btn.disabled = true;

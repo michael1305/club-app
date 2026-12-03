@@ -130,7 +130,7 @@ service cloud.firestore {
 
     // ---------------- members ----------------
     function memberCreateOk(d, memberId) {
-      return d.keys().hasOnly(['id','name','phone','email','city','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','termsAt','termsVote','phoneVerifiedAt'])
+      return d.keys().hasOnly(['id','name','phone','email','city','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp','termsAt','termsVote','phoneVerifiedAt'])
         && d.id is string && d.id == memberId
         && d.name is string && d.name.size() > 0 && d.name.size() < 120
         && (!('phone' in d) || (d.phone is string && d.phone.size() < 40))
@@ -148,6 +148,8 @@ service cloud.firestore {
         && (!('lastBirthdayCheckinWeek' in d) || isDateishBounded(d.lastBirthdayCheckinWeek, 20))
         // marketing consent (Communications Law s.30A): yes/no, the exact text shown, and when
         && (!('marketingConsent' in d) || d.marketingConsent is bool)
+        && (!('mailSms' in d) || d.mailSms is bool)
+        && (!('mailWhatsapp' in d) || d.mailWhatsapp is bool)
         && (!('consentText' in d) || (d.consentText is string && d.consentText.size() < 600))
         && (!('consentAt' in d) || isDateishBounded(d.consentAt, 40))
         && (!('termsAt' in d) || isDateishBounded(d.termsAt, 40))
@@ -172,12 +174,14 @@ service cloud.firestore {
         && (!changed.hasAny(['registeredSelf']) || newData.registeredSelf is bool)
         && (!changed.hasAny(['lastBirthdayCheckinWeek']) || isDateishBounded(newData.lastBirthdayCheckinWeek, 20))
         && (!changed.hasAny(['marketingConsent']) || newData.marketingConsent is bool)
+        && (!changed.hasAny(['mailSms']) || newData.mailSms is bool)
+        && (!changed.hasAny(['mailWhatsapp']) || newData.mailWhatsapp is bool)
         && (!changed.hasAny(['consentText']) || (newData.consentText is string && newData.consentText.size() < 600))
         && (!changed.hasAny(['consentAt']) || isDateishBounded(newData.consentAt, 40));
     }
 
     // Public (anonymous) visitors can: read ONE member by id (their own card link),
-    // self-register (balance 0, no VIP/NFC), and change only their own photo.
+    // self-register (balance 0, no VIP/NFC), and change only their own photo and mailing choices.
     // Only the admin can list or change anything else. A signed-in holder of the
     // (unguessable) member id may delete the member ONLY when there is no money left on
     // the card (App Store requires in-app deletion; paid balances must go through the
@@ -199,7 +203,7 @@ service cloud.firestore {
            && request.resource.data.get('balance', 0) == 0);
       allow update: if clubStaff() && memberUpdateOk(request.resource.data, resource.data, memberId)
         || signedIn() && memberUpdateOk(request.resource.data, resource.data, memberId)
-           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo'])
+           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp'])
         || guestStaff() && memberUpdateOk(request.resource.data, resource.data, memberId)
            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marathonSlots']);
 

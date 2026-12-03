@@ -703,18 +703,16 @@
         const id = getStored();
         if (!id) return;
         $('cw-main').textContent = 'טוען...';
+        $('club-chip').style.display = 'none';   // members already have "פרופיל" at the bottom
         try {
             const db = await getDb();
             const doc = await db.collection('members').doc(id).get();
-            if (!doc.exists) { $('cw-main').textContent = 'הזדהות לכרטיסייה'; return; }
+            if (!doc.exists) { $('cw-main').textContent = 'הזדהות לכרטיסייה'; $('club-chip').style.display = ''; return; }
             const m = doc.data();
             const first = String(m.name || '').trim().split(/\s+/)[0];
             if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
             // member photo (only a real image data URL, like user.html checks)
             if (typeof m.photo === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(m.photo)) { $('greet-photo').src = m.photo; $('greet-photo').hidden = false; }
-            // Identified member: the chip says so and opens the card (instead of "join the club")
-            $('club-chip-text').textContent = 'חבר/ת מועדון';
-            $('club-chip').setAttribute('href', 'user.html?id=' + encodeURIComponent(id));
             const vip = Number(m.vipSlots) || 0, bal = Number(m.balance) || 0;
             if (vip > 0) { $('cw-main').textContent = '⭐ כניסה חופשית'; return; }
             $('cw-main').textContent = bal <= 0 ? 'אין כניסות בכרטיסייה' : bal === 1 ? 'נשארה כניסה אחת' : 'נשארו ' + bal + ' כניסות';
@@ -727,28 +725,14 @@
     setTimeout(loadMember, 0); // after getDb's state below is initialised
 
     // ---------- notifications (the bell) ----------
-    // Web Push: the subscription goes to pushSubs/{sha256(endpoint)}; admins send from admin.html
-    // through the Worker (contest-api /api/push/send); sw.js shows the message.
-    const VAPID_PUBLIC = 'BMIVLhTu55hmYIont52kqBHtkqYQDZi3l_5z2FkL-O72Azqb8BpXnSeg2318CTlzr1dXtZKD0ha6laqZOs2w2aY';
+    // The subscription itself lives in push-client.js (shared with the profile page).
     const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const isStandalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
     const inNativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-    const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-    function b64ToBytes(s) {
-        const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
-        return Uint8Array.from(b, c => c.charCodeAt(0));
-    }
-    async function subId(endpoint) {
-        const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
-        return Array.from(new Uint8Array(h), x => x.toString(16).padStart(2, '0')).join('');
-    }
-    async function currentSub() {
-        if (!pushSupported) return null;
-        try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch (e) { return null; }
-    }
+    const pushSupported = ClubPush.supported;
     function notifStatus(msg, isErr) { $('notif-status').textContent = msg || ''; $('notif-status').classList.toggle('err', !!isErr); }
     async function refreshNotif() {
-        const on = !!(await currentSub()) && Notification.permission === 'granted';
+        const on = await ClubPush.isOn();
         $('btn-bell').classList.toggle('on', on);
         $('notif-on').hidden = on;
         $('notif-off').hidden = !on;
@@ -772,19 +756,7 @@
     $('notif-on').addEventListener('click', async () => {
         notifStatus('רגע...');
         try {
-            const perm = await Notification.requestPermission();
-            if (perm !== 'granted') { notifStatus('ההתראות לא אושרו. אפשר לאשר אותן בהגדרות האתר בדפדפן.', true); return; }
-            const reg = await navigator.serviceWorker.ready;
-            const sub = (await reg.pushManager.getSubscription()) ||
-                await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
-            const db = await getDb();
-            const mid = getStored();
-            await db.collection('pushSubs').doc(await subId(sub.endpoint)).set({
-                endpoint: sub.endpoint,
-                createdAt: new Date().toISOString(),
-                ua: navigator.userAgent.slice(0, 290),
-                memberId: mid && /^[A-Za-z0-9_.-]{1,100}$/.test(mid) ? mid : null
-            });
+            if (!(await ClubPush.enable(getDb, getStored()))) { notifStatus('ההתראות לא אושרו. אפשר לאשר אותן בהגדרות האתר בדפדפן.', true); return; }
             await refreshNotif();
             notifStatus('מעולה! ההתראות הופעלו 🎉');
         } catch (e) {
@@ -793,12 +765,7 @@
     });
     $('notif-off').addEventListener('click', async () => {
         try {
-            const sub = await currentSub();
-            if (sub) {
-                const id = await subId(sub.endpoint);
-                await sub.unsubscribe();
-                try { const db = await getDb(); await db.collection('pushSubs').doc(id).delete(); } catch (e) { /* the server drops it on the next send */ }
-            }
+            await ClubPush.disable(getDb);
             await refreshNotif();
             notifStatus('ההתראות הושתקו.');
         } catch (e) { notifStatus('שגיאה — נסו שוב.', true); }

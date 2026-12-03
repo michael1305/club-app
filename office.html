@@ -217,8 +217,10 @@
             <h1>צוות</h1>
             <p class="sub">מי שברשימה נכנס עם קוד ב-SMS, וחייב להיות חבר מועדון. לכל אחד בוחרים מה הוא יכול לעשות.</p>
             <div class="card">
-                <div id="stf-list"></div>
+                <h2 id="stf-title">מי בצוות עכשיו</h2>
+                <div id="stf-list"><p class="hint">טוען...</p></div>
                 <form id="stf-form" hidden>
+                    <h2>הוספת איש צוות</h2>
                     <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
                     <div class="field"><span>טלפון נייד</span><input type="text" inputmode="tel" id="stf-phone" maxlength="20" dir="ltr" required></div>
                     <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option></select></div>
@@ -589,11 +591,12 @@
             const rows = await Promise.all(snap.docs.map(async x => ({ phone: x.id, ...x.data(), member: (await db.collection('phones').doc(x.id).get()).exists })));
             const owner = OWNER_UIDS.includes(u.uid) || rows.some(r => r.phone === me && r.owner);
             $('stf-form').hidden = !owner;
+            $('stf-title').textContent = 'מי בצוות עכשיו (' + rows.length + ')';
             $('stf-list').innerHTML = rows.map(r => '<div class="stf"><div><b>' + esc(r.name) + '</b> <span dir="ltr">' + esc(r.phone) + '</span><small' + (r.member ? '' : ' class="no"') + '>' +
-                (r.owner ? 'מנהל ראשי · ' : '') + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
+                (r.owner ? 'גישה מלאה, כולל ניהול הצוות · ' : owner ? '' : (ROLES.find(o => o[0] === (r.role || 'admin')) || ['', ''])[1] + ' · ') + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
                 (owner && !r.owner ? '<div class="stf-opts">' + pick(r.phone, 'role', ROLES, r.role) + pick(r.phone, 'landing', LANDINGS, r.landing) +
                     '<button class="btn light" type="button" data-nm="' + esc(r.phone) + '" aria-label="שינוי שם">✏️</button><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button></div>' : '') + '</div>').join('') || '<p class="hint">הרשימה ריקה</p>';
-        } catch (e) { $('stf-msg').textContent = 'שגיאה בטעינה: ' + (e.code || e.message); }
+        } catch (e) { $('stf-list').innerHTML = '<p class="hint">הרשימה לא נטענה: ' + esc(e.code || e.message) + '</p>'; }
     }
     $('stf-form').addEventListener('submit', async e => {
         e.preventDefault();
@@ -609,7 +612,7 @@
     });
     $('stf-list').addEventListener('change', async e => {
         const s = e.target.closest('[data-key]'); if (!s) return;
-        try { await db.collection('staff').doc(s.dataset.phone).update({ [s.dataset.key]: s.value }); $('stf-msg').textContent = 'ההרשאה נשמרה ✓'; }
+        try { await db.collection('staff').doc(s.dataset.phone).update({ [s.dataset.key]: s.value }); const sm = s.closest('.stf').querySelector('small'); sm.textContent = sm.textContent.replace(' · נשמר ✓', '') + ' · נשמר ✓'; }
         catch (err) { $('stf-msg').textContent = 'השמירה נכשלה: ' + (err.code || err.message); loadStaff(); }
     });
     $('stf-list').addEventListener('click', async e => {

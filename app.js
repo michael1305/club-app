@@ -283,7 +283,7 @@ function renderMembers() {
             ${avatarHtml(m)}
             <div class="card-info">
                 <h4>${escHtml(m.name)}</h4>
-                <p>${escHtml(m.phone)}${m.marketingConsent === true ? ' · <span title="אישר/ה קבלת דיוור (SMS, וואטסאפ, דוא&quot;ל)" style="color:#1fa855;font-weight:700">📩 מאשר/ת דיוור</span>' : ''}</p>
+                <p>${escHtml(m.phone)}${m.marketingConsent === true ? ' · <span style="color:#1fa855;font-weight:700">📩 דיוור: ' + mailChannels(m) + '</span>' : ''}</p>
             </div>
             <div class="card-actions">
                 ${badge}
@@ -291,6 +291,11 @@ function renderMembers() {
             </div>
         </div>`;
     }).join('');
+}
+
+// Where a member agreed to get marketing messages (they change it in their profile)
+function mailChannels(m) {
+    return m.marketingConsent !== true ? '' : [m.mailWhatsapp !== false && 'וואטסאפ', m.mailSms !== false && 'SMS'].filter(Boolean).join(' + ');
 }
 
 function avatarHtml(member, size = 44) {
@@ -2293,6 +2298,7 @@ function exportExcel(share = false) {
             'שם':              sheetSafe(m.name),
             'טלפון':           sheetSafe(m.phone),
             'אימייל':          sheetSafe(m.email || ''),
+            'דיוור':           mailChannels(m),
             'יתרת כניסות':    num(m.balance),
             'סוג':             m.vipSlots > 0 ? `VIP (${num(m.vipSlots)})` : 'רגיל',
             'תאריך הצטרפות': formatDate(new Date(m.createdAt))
