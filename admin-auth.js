@@ -31,6 +31,10 @@ const _ADMIN_LANDING = {
     '0528588408': 'guest.html'   // guest entry
 };
 
+// What an SMS staff member may open (firestore.rules enforces the data itself)
+let staffRole = 'admin';
+const _ROLE_PAGES = { guests: /guest\.html$/, club: /\/(office|admin|guest)\.html$/, content: /\/(office|contest-admin)\.html$/ };
+
 // Who is signed in, for display: the phone (SMS users are s<phone>-xxxx@club-staff.local) or the email
 function adminWho(user) {
     const e = String(user && user.email || '').toLowerCase();
@@ -88,9 +92,9 @@ function requireAdmin(onReady) {
         '<a href="index.html" target="_top" style="' + link + '">→ חזרה לאפליקציה</a>' +
         '</form>';
     document.body.appendChild(overlay);
-    overlay.hidden = true;
 
     const form = overlay.querySelector('#admin-login-form');
+    form.style.visibility = 'hidden';   // until we know nobody is signed in
     const errEl = overlay.querySelector('#admin-login-error');
     const btn = overlay.querySelector('#admin-login-btn');
     const alt = overlay.querySelector('#admin-login-alt');
@@ -154,14 +158,19 @@ function requireAdmin(onReady) {
             // SMS staff: their entry on the staff list decides what they may open
             if (/@club-staff\.local$/i.test(user.email || '')) {
                 let st = null;
-                try { const x = await app.firestore().collection('staff').doc(adminWho(user)).get(); st = x.exists ? x.data() : {}; }
-                catch (e) { if (e.code === 'permission-denied') st = {}; /* otherwise offline: the rules still protect the data */ }
+                // REST, not the SDK: a read here would start Firestore before app.js turns on its offline cache, and that throws
+                try {
+                    const r = await fetch('https://firestore.googleapis.com/v1/projects/' + _ADMIN_FIREBASE_CONFIG.projectId + '/databases/(default)/documents/staff/' + adminWho(user),
+                        { headers: { Authorization: 'Bearer ' + await user.getIdToken() } });
+                    const f = r.ok ? (await r.json()).fields || {} : {};
+                    if (r.ok || r.status === 403 || r.status === 404) st = { name: (f.name || {}).stringValue, role: (f.role || {}).stringValue };
+                } catch (e) { /* offline: the rules still protect the data */ }
                 if (auth.currentUser !== user) return;
                 if (st && !st.name) { _setAdminDevice(false); await auth.signOut(); errEl.textContent = 'המספר הזה כבר לא ברשימת הצוות'; return; }
-                if (st && st.role === 'guests') {
-                    if (!/guest\.html$/.test(location.pathname)) { location.replace('guest.html'); return; }
-                    document.documentElement.classList.add('guests-only');
-                }
+                staffRole = (st && st.role) || 'admin';
+                const pages = _ROLE_PAGES[staffRole];
+                if (pages && !pages.test(location.pathname)) { location.replace(staffRole === 'guests' ? 'guest.html' : 'office.html'); return; }
+                document.documentElement.classList.toggle('guests-only', staffRole === 'guests');
             }
             _setAdminDevice(true);
             const landing = _ADMIN_LANDING[adminWho(user)];
@@ -173,6 +182,7 @@ function requireAdmin(onReady) {
         } else {
             overlay.hidden = false;
             overlay.style.display = 'flex';
+            form.style.visibility = 'visible';
             prefill();
         }
     });

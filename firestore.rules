@@ -65,16 +65,19 @@ service cloud.firestore {
     function staffPhone() {
       return get(/databases/$(database)/documents/staffAuth/$(request.auth.uid)).data.phone;
     }
-    // role: 'admin' (everything, the default) or 'guests' (only what guest.html does)
+    // role: 'admin' (everything, the default), 'club' (members, payments, check-ins, guests, promotions, push),
+    // 'content' (app content, dances, dance site, contest) or 'guests' (only what guest.html does)
     function staffIs(role) {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'password'
         && exists(/databases/$(database)/documents/staffAuth/$(request.auth.uid))
-        && exists(/databases/$(database)/documents/staff/$(staffPhone()))
+        // a removed person has no staff doc: get() fails and nothing is allowed
         && get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('role', 'admin') == role;
     }
     function isStaff() { return staffIs('admin'); }
     function guestStaff() { return staffIs('guests'); }
+    function clubStaff() { return isAdmin() || staffIs('club'); }
+    function contentStaff() { return isAdmin() || staffIs('content'); }
     // Who may edit the staff list
     function staffOwner() {
       return hasUid([
@@ -90,7 +93,7 @@ service cloud.firestore {
         && staffPhone() == phone;
       allow create, update: if staffOwner() && phone.matches('^05[0-9]{8}$')
         && request.resource.data.keys().hasOnly(['name', 'owner', 'role', 'addedAt'])
-        && request.resource.data.get('role', 'admin') in ['admin', 'guests']
+        && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests']
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
         && (!('owner' in request.resource.data) || request.resource.data.owner is bool)
         && isDateishBounded(request.resource.data.addedAt, 40);
@@ -180,9 +183,9 @@ service cloud.firestore {
     // team via deletionRequests below). The admin can always delete.
     match /members/{memberId} {
       allow get: if signedIn();
-      allow list: if isAdmin() || guestStaff();   // guest.html marathon picker
-      allow delete: if isAdmin() || (signedIn() && resource.data.get('balance', 0) == 0);
-      allow create: if safeId(memberId) && (isAdmin() && memberCreateOk(request.resource.data, memberId)
+      allow list: if clubStaff() || guestStaff();   // guest.html marathon picker
+      allow delete: if clubStaff() || (signedIn() && resource.data.get('balance', 0) == 0);
+      allow create: if safeId(memberId) && (clubStaff() && memberCreateOk(request.resource.data, memberId)
         // self-registration: only through the Worker, after the SMS code proved the phone (club/register)
         || contestBot() && memberCreateOk(request.resource.data, memberId)
            && request.resource.data.registeredSelf == true
@@ -193,7 +196,7 @@ service cloud.firestore {
         || guestStaff() && memberCreateOk(request.resource.data, memberId)
            && request.resource.data.keys().hasOnly(['id','name','vipSlots','days','marathonSlots','balance','createdAt'])
            && request.resource.data.get('balance', 0) == 0);
-      allow update: if isAdmin() && memberUpdateOk(request.resource.data, resource.data, memberId)
+      allow update: if clubStaff() && memberUpdateOk(request.resource.data, resource.data, memberId)
         || signedIn() && memberUpdateOk(request.resource.data, resource.data, memberId)
            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo'])
         || guestStaff() && memberUpdateOk(request.resource.data, resource.data, memberId)
@@ -202,9 +205,9 @@ service cloud.firestore {
       // A member's own check-in history (copy of top-level checkins, written by the admin app).
       match /checkins/{checkinId} {
         allow read: if signedIn();
-        allow create, update: if isAdmin();
+        allow create, update: if clubStaff();
         // removed together with the member's own account (only when nothing is owed)
-        allow delete: if isAdmin() || (signedIn()
+        allow delete: if clubStaff() || (signedIn()
           && get(/databases/$(database)/documents/members/$(memberId)).data.get('balance', 0) == 0);
       }
     }
@@ -220,7 +223,7 @@ service cloud.firestore {
       // get: the member's own card page checks for a pending request so the card is
       // hidden from them right away (doc holds only memberId + createdAt; ids are unguessable).
       allow get: if signedIn();
-      allow list, delete: if isAdmin();
+      allow list, delete: if clubStaff();
     }
 
     // Duplicate-phone index used by register.html: anyone can check whether a phone is
@@ -228,9 +231,9 @@ service cloud.firestore {
     // never lead to a member profile); only the admin can change or remove entries.
     match /phones/{phoneKey} {
       allow get: if signedIn();
-      allow create: if (isAdmin() || contestBot()) && phoneKey.matches('^[0-9]{1,20}$')
+      allow create: if (clubStaff() || contestBot()) && phoneKey.matches('^[0-9]{1,20}$')
         && request.resource.data.keys().hasOnly(['createdAt']);
-      allow list, update: if isAdmin();
+      allow list, update: if clubStaff();
       allow delete: if signedIn();   // removed when a member deletes their own account
     }
 
@@ -260,9 +263,9 @@ service cloud.firestore {
     }
 
     match /payments/{paymentId} {
-      allow read, delete: if isAdmin();
-      allow create: if isAdmin() && paymentCreateOk(request.resource.data, paymentId);
-      allow update: if isAdmin() && paymentUpdateOk(request.resource.data, resource.data, paymentId);
+      allow read, delete: if clubStaff();
+      allow create: if clubStaff() && paymentCreateOk(request.resource.data, paymentId);
+      allow update: if clubStaff() && paymentUpdateOk(request.resource.data, resource.data, paymentId);
     }
 
     // ---------------- checkins ----------------
@@ -284,9 +287,9 @@ service cloud.firestore {
     }
 
     match /checkins/{checkinId} {
-      allow read, delete: if isAdmin();
-      allow create: if isAdmin() && checkinCreateOk(request.resource.data, checkinId);
-      allow update: if isAdmin() && checkinUpdateOk(request.resource.data, resource.data, checkinId);
+      allow read, delete: if clubStaff();
+      allow create: if clubStaff() && checkinCreateOk(request.resource.data, checkinId);
+      allow update: if clubStaff() && checkinUpdateOk(request.resource.data, resource.data, checkinId);
     }
 
     // ---------------- guests (temporary, 48h) ----------------
@@ -309,9 +312,9 @@ service cloud.firestore {
     }
 
     match /guests/{guestId} {
-      allow read, delete: if isAdmin() || guestStaff();
-      allow create: if (isAdmin() || guestStaff()) && guestCreateOk(request.resource.data, guestId);
-      allow update: if (isAdmin() || guestStaff()) && guestUpdateOk(request.resource.data, resource.data, guestId);
+      allow read, delete: if clubStaff() || guestStaff();
+      allow create: if (clubStaff() || guestStaff()) && guestCreateOk(request.resource.data, guestId);
+      allow update: if (clubStaff() || guestStaff()) && guestUpdateOk(request.resource.data, resource.data, guestId);
     }
 
     // ---------------- guestcheckins (VIP + temp-guest arrivals) ----------------
@@ -335,9 +338,9 @@ service cloud.firestore {
     }
 
     match /guestcheckins/{gcId} {
-      allow read, delete: if isAdmin();
-      allow create: if isAdmin() && guestCheckinCreateOk(request.resource.data, gcId);
-      allow update: if isAdmin() && guestCheckinUpdateOk(request.resource.data, resource.data, gcId);
+      allow read, delete: if clubStaff();
+      allow create: if clubStaff() && guestCheckinCreateOk(request.resource.data, gcId);
+      allow update: if clubStaff() && guestCheckinUpdateOk(request.resource.data, resource.data, gcId);
     }
 
     // ---------------- memberLog (admin action audit trail) ----------------
@@ -356,9 +359,9 @@ service cloud.firestore {
     }
 
     match /memberLog/{logId} {
-      allow read, delete: if isAdmin();
-      allow create: if isAdmin() && memberLogCreateOk(request.resource.data, logId);
-      allow update: if isAdmin() && memberLogUpdateOk(request.resource.data, resource.data, logId);
+      allow read, delete: if clubStaff();
+      allow create: if clubStaff() && memberLogCreateOk(request.resource.data, logId);
+      allow update: if clubStaff() && memberLogUpdateOk(request.resource.data, resource.data, logId);
     }
 
     // ---------------- promotions (shown on the public home page; edited by admin only) ----------------
@@ -375,8 +378,8 @@ service cloud.firestore {
 
     match /promotions/{promoId} {
       allow read: if signedIn();
-      allow create, update: if isAdmin() && promotionOk(request.resource.data, promoId);
-      allow delete: if isAdmin();
+      allow create, update: if clubStaff() && promotionOk(request.resource.data, promoId);
+      allow delete: if clubStaff();
     }
 
     // ---------------- dance-site landing pages (site-admin.html) ----------------
@@ -397,7 +400,7 @@ service cloud.firestore {
     match /sitePages/{pageId} {
       allow read: if true;
       // Club admins too since 2026-12-02 (unified back office office.html: "everyone sees everything" for now)
-      allow write: if (siteEditor() || isAdmin())
+      allow write: if (siteEditor() || contentStaff())
         && pageId in ['beginners', 'harkadot']
         && request.resource.data.keys().hasOnly(['data', 'updatedAt', 'updatedBy'])
         && request.resource.data.data is string && request.resource.data.data.size() < 300000
@@ -408,13 +411,13 @@ service cloud.firestore {
     // Pictures uploaded from site-admin.html, referenced from page content as "img:<id>".
     match /siteImages/{imgId} {
       allow read: if true;
-      allow create, update: if (siteEditor() || isAdmin())
+      allow create, update: if (siteEditor() || contentStaff())
         && imgId.size() < 80
         && request.resource.data.keys().hasOnly(['src', 'updatedAt'])
         && request.resource.data.src is string && request.resource.data.src.size() < 900000
         && request.resource.data.src.matches('^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/]+=*$')
         && isDateishBounded(request.resource.data.updatedAt, 40);
-      allow delete: if siteEditor() || isAdmin();
+      allow delete: if siteEditor() || contentStaff();
     }
 
     // ---------------- "הריקודים שלי" — Gadi's dance catalog (office.html) ----------------
@@ -425,7 +428,7 @@ service cloud.firestore {
     }
     match /dances/{danceId} {
       allow read: if true;
-      allow create, update: if isAdmin() && safeId(danceId)
+      allow create, update: if contentStaff() && safeId(danceId)
         && request.resource.data.keys().hasOnly(['id','nameHe','nameEn','choreographer','choreographerEn','form','year','performer','performerEn','lyricist','lyricistEn','composer','composerEn','photo','photoData','videoYoutube','clipYoutube','lyrics','updatedAt','addedAt'])
         && request.resource.data.id == danceId
         && request.resource.data.nameHe is string && request.resource.data.nameHe.size() > 0 && request.resource.data.nameHe.size() <= 120
@@ -440,7 +443,7 @@ service cloud.firestore {
         && (!('photoData' in request.resource.data) || request.resource.data.photoData == null
             || (request.resource.data.photoData is string && request.resource.data.photoData.size() < 400000
                 && request.resource.data.photoData.matches('^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/]+=*$')));
-      allow delete: if isAdmin();
+      allow delete: if contentStaff();
     }
 
     // ---------------- app content (office.html → home.js) ----------------
@@ -448,7 +451,7 @@ service cloud.firestore {
     // anonymously over REST); only club admins write, with the exact shape office.html saves.
     match /appConfig/{docId} {
       allow read: if true;
-      allow write: if isAdmin() && docId == 'home'
+      allow write: if contentStaff() && docId == 'home'
         && request.resource.data.keys().hasOnly(['banner', 'specials', 'updatedAt', 'updatedBy'])
         && request.resource.data.banner is map
         && request.resource.data.specials is list && request.resource.data.specials.size() <= 40
@@ -470,7 +473,7 @@ service cloud.firestore {
     function contestAdmin() {
       // Contest-only admins by UID (create the Auth user first, confirm it is really theirs,
       // then add the UID here).
-      return isAdmin() || hasUid([
+      return contentStaff() || hasUid([
         'llzwbBrU7zO8FhyWmKbiDN7nCuS2'    // Gil, 0528114026@club-admin.local (created 2026-11-24, confirmed by owner)
       ]);
     }
@@ -609,13 +612,13 @@ service cloud.firestore {
         && (!('ua' in request.resource.data) || (request.resource.data.ua is string && request.resource.data.ua.size() < 300))
         && (!('memberId' in request.resource.data) || request.resource.data.memberId == null || safeId(request.resource.data.memberId));
       allow delete: if signedIn();
-      allow read: if contestBot() || isAdmin();
+      allow read: if contestBot() || clubStaff();
     }
     // pushMessages/{id}: what was sent. Public read: sw.js shows the newest one when a push arrives.
     // Admins create it ('pending'); the Worker (bot user) marks progress/sent.
     match /pushMessages/{msgId} {
       allow read: if true;
-      allow create: if isAdmin() && safeId(msgId)
+      allow create: if clubStaff() && safeId(msgId)
         && request.resource.data.keys().hasOnly(['id','title','body','url','createdAt','status','sentBy'])
         && request.resource.data.id == msgId
         && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
@@ -625,7 +628,7 @@ service cloud.firestore {
         && isDateishBounded(request.resource.data.createdAt, 40);
       allow update: if contestBot()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sent','failed','cursor','status','sentAt']);
-      allow delete: if isAdmin();
+      allow delete: if clubStaff();
     }
 
     // ---------------- settings (single 'main' doc: prices, days, terminals) ----------------
@@ -639,8 +642,8 @@ service cloud.firestore {
     }
 
     match /settings/{docId} {
-      allow read: if isAdmin();
-      allow write: if isAdmin() && settingsWriteOk(request.resource.data);
+      allow read: if clubStaff();
+      allow write: if clubStaff() && settingsWriteOk(request.resource.data);
     }
   }
 }

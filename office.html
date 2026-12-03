@@ -93,6 +93,7 @@
         .stf > div { flex: 1; min-width: 0; } .stf select { width: auto; flex: none; padding: 8px; }
         .stf small { display: block; color: #2e7d32; } .stf small.no { color: #c8202f; }
         #stf-form { margin-top: 16px; }
+        .nav[hidden], .tile[hidden], .quick button[hidden], .side-sep[hidden] { display: none !important; }
         /* restyle the shared login (admin-auth.js) */
         #admin-login-form { border-radius: 22px !important; font-family: "Assistant", Arial, sans-serif; }
         #admin-login-form h2 { color: var(--ink) !important; font-size: 1.5rem; }
@@ -127,10 +128,10 @@
             <h1>שלום 👋</h1>
             <p class="sub">כל הניהול במקום אחד</p>
             <div class="tiles">
-                <div class="tile"><div class="n" id="st-members">—</div><div class="l">חברי מועדון</div></div>
-                <div class="tile"><div class="n" id="st-new">—</div><div class="l">נרשמו ב-7 הימים האחרונים</div></div>
-                <div class="tile"><div class="n" id="st-push">—</div><div class="l">מכשירים עם התראות</div></div>
-                <div class="tile"><div class="n" id="st-events">—</div><div class="l">אירועים קרובים באפליקציה</div></div>
+                <div class="tile" data-need="club"><div class="n" id="st-members">—</div><div class="l">חברי מועדון</div></div>
+                <div class="tile" data-need="club"><div class="n" id="st-new">—</div><div class="l">נרשמו ב-7 הימים האחרונים</div></div>
+                <div class="tile" data-need="club"><div class="n" id="st-push">—</div><div class="l">מכשירים עם התראות</div></div>
+                <div class="tile" data-need="content"><div class="n" id="st-events">—</div><div class="l">אירועים קרובים באפליקציה</div></div>
             </div>
             <div class="quick">
                 <button data-go="content">📱 עריכת האירועים הקרובים</button>
@@ -220,10 +221,11 @@
                 <form id="stf-form" hidden>
                     <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
                     <div class="field"><span>טלפון נייד</span><input type="text" inputmode="tel" id="stf-phone" maxlength="20" dir="ltr" required></div>
-                    <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="guests">הוספת אורחים בלבד</option></select></div>
+                    <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option></select></div>
                     <button class="btn red" type="submit">➕ הוספה לצוות</button>
                 </form>
                 <p class="hint" id="stf-msg" role="status"></p>
+                <p class="hint"><b>מועדון בלבד:</b> חברים, תשלומים, כניסות, אורחים, מבצעים והתראות.<br><b>תוכן ומצעד בלבד:</b> תוכן האפליקציה, הריקודים שלי, אתר ההרקדות והמצעד.</p>
             </div>
         </section>
 
@@ -233,7 +235,7 @@
     </div>
 </div>
 
-<script src="admin-auth.js?v=8"></script>
+<script src="admin-auth.js?v=9"></script>
 <script>
 (function () {
     const $ = id => document.getElementById(id);
@@ -246,8 +248,16 @@
     const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
     let db = null;
 
+    // Sections per permission (admin: everything)
+    const ROLE_SECTIONS = { club: ['home', 'club'], content: ['home', 'content', 'dances', 'site', 'contest'] };
+    const may = page => !ROLE_SECTIONS[staffRole] || ROLE_SECTIONS[staffRole].includes(page);
+    function applyRole() {
+        document.querySelectorAll('[data-page], [data-go], .tile[data-need]').forEach(el => { el.hidden = !may(el.dataset.page || el.dataset.go || el.dataset.need); });
+        document.querySelectorAll('.side-sep').forEach(el => { el.hidden = !!ROLE_SECTIONS[staffRole]; });
+    }
+
     function go(page, fromHistory) {
-        if (!TITLES[page]) page = 'home';
+        if (!TITLES[page] || !may(page)) page = 'home';
         document.querySelectorAll('.nav[data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === page));
         document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== 'page-' + page; });
         $('top-title').textContent = TITLES[page];
@@ -576,7 +586,7 @@
             $('stf-form').hidden = !owner;
             $('stf-list').innerHTML = rows.map(r => '<div class="stf"><div><b>' + esc(r.name) + '</b> <span dir="ltr">' + esc(r.phone) + '</span><small' + (r.member ? '' : ' class="no"') + '>' +
                 (r.owner ? 'מנהל ראשי · ' : '') + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
-                (owner && !r.owner ? '<select data-role="' + esc(r.phone) + '" aria-label="הרשאה">' + [['admin', 'גישה מלאה'], ['guests', 'אורחים בלבד']].map(o =>
+                (owner && !r.owner ? '<select data-role="' + esc(r.phone) + '" aria-label="הרשאה">' + [['admin', 'גישה מלאה'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד']].map(o =>
                     '<option value="' + o[0] + '"' + ((r.role || 'admin') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button>' : '') + '</div>').join('') || '<p class="hint">הרשימה ריקה</p>';
         } catch (e) { $('stf-msg').textContent = 'שגיאה בטעינה: ' + (e.code || e.message); }
     }
@@ -607,6 +617,7 @@
     // ---------- start after login ----------
     requireAdmin(async d => {
         db = d;
+        applyRole();
         $('shell').hidden = false;
         const u = firebase.app('admin').auth().currentUser;
         $('who').textContent = adminWho(u);
@@ -619,6 +630,7 @@
             const snap = await db.collection('appConfig').doc('home').get();
             fillContent(snap.exists ? snap.data() : DEFAULT_CONTENT);
         } catch (e) { fillContent(DEFAULT_CONTENT); }
+        if (!may('club')) return;
         // stats
         try {
             const ms = await db.collection('members').get();
