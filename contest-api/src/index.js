@@ -216,11 +216,6 @@ async function voteSendOtp(ctx, req, b) {
   if (!tester && !st.testing && hasVoted(voter)) throw new HttpError(409, 'כבר הצבעת מהמספר הזה — תודה! נתראה במצעד');
 
   const now = Date.now();
-  if (tester) {   // test phone: no SMS, no limits — the code is shown on screen
-    const code = String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
-    await ctx.fsSet('contestVoteOtps/' + phone, { codeHash: await ctx.hmac('v:' + phone + ':' + code), name, city, email, expiresAt: now + 10 * 60e3, attempts: 0, sentAt: 0, sendCount: 0, windowStart: now });
-    return { ok: true, testCode: code };
-  }
   // Per-IP limit (hashed, never stored raw) and a daily cap for the whole vote.
   const ip = req.headers.get('CF-Connecting-IP') || 'none';
   const ipKey = 'contestVoteLimits/ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
@@ -325,13 +320,8 @@ async function clubSendOtp(ctx, req, b) {
   const phone = normalizePhone(b.phone);
   if (!phone) throw new HttpError(400, 'נא להזין מספר טלפון נייד ישראלי (מתחיל ב-05)');
   if (await ctx.fsGet('phones/' + phone)) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
-  const tester = await isTester(ctx, phone);
   const now = Date.now();
   const code = String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
-  if (tester) {
-    await ctx.fsSet('clubRegOtps/' + phone, { codeHash: await ctx.hmac('r:' + phone + ':' + code), expiresAt: now + 10 * 60e3, attempts: 0, sentAt: 0, sendCount: 0, windowStart: now });
-    return { ok: true, testCode: code };
-  }
   const ip = req.headers.get('CF-Connecting-IP') || 'none';
   const ipKey = 'contestVoteLimits/reg-ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
   const ipRec = (await ctx.fsGet(ipKey)) || {};
