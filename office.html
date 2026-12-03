@@ -342,23 +342,12 @@
     };
     const photoSrc = d => d.photoData && /^data:image\//.test(d.photoData) ? d.photoData
         : (/^images\/dances\/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/.test(d.photo || '') ? SITE + d.photo : '');
-    // Newest added first (addedAt); the original catalog has none → after them, by name
-    const byAdded = (a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')) || String(a.nameHe).localeCompare(String(b.nameHe), 'he');
+    // Gadi's newest dance first: year composed, then catalog number (same order as the app)
+    const byAdded = (a, b) => (Number(b.year) || 0) - (Number(a.year) || 0) || (Number(b.id) || 0) - (Number(a.id) || 0);
     const normName = x => String(x || '').replace(/[\s'"׳״’-]/g, '');
     let dnXl = [];
     async function checkXlImport() {
         try { dnXl = await (await fetch('data-dances-import-2026-12.json', { cache: 'no-store' })).json(); } catch (e) { dnXl = []; }
-        // The first import stamped the Excel's order upside down (oldest row on top) — put it right once
-        try {
-            const want = new Map(dnXl.map(d => [normName(d.nameHe), d.addedAt]));
-            const fix = dances.filter(d => /^2026-12-03T0[78]:/.test(d.addedAt || '') && want.has(normName(d.nameHe)) && want.get(normName(d.nameHe)) !== d.addedAt);
-            if (fix.length) {
-                const b = db.batch();
-                fix.forEach(d => { d.addedAt = want.get(normName(d.nameHe)); b.update(db.collection('dances').doc(String(d.id)), { addedAt: d.addedAt }); });
-                await b.commit();
-                renderDancesAdmin();
-            }
-        } catch (e) { console.warn('dance order fix', e); }
         const have = new Set(dances.map(d => normName(d.nameHe)));
         dnXl = dnXl.filter(d => !have.has(normName(d.nameHe)));
         $('dn-xl').hidden = !dnXl.length || !dances.length;
