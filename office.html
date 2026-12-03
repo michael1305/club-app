@@ -38,10 +38,17 @@
         .page iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
         h1 { margin: 0 0 4px; font-size: 1.7rem; }
         .sub { color: var(--muted); margin: 0 0 20px; }
-        .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
-        .tile { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
-        .tile .n { font-size: 2.1rem; font-weight: 800; }
-        .tile .l { color: var(--muted); }
+        /* opening screen: the whole menu, in the middle */
+        .at-home .side, .at-home .topbar { display: none; }
+        .home-in { max-width: 820px; margin: 0 auto; text-align: center; }
+        .home-in > img { width: 76px; height: 76px; border-radius: 50%; box-shadow: 0 0 0 2px var(--gold); margin: 8px 0; }
+        .home-in h1 { margin-bottom: 20px; }
+        .menu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .menu > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 124px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); font-size: 1.1rem; font-weight: 700; text-decoration: none; cursor: pointer; }
+        .menu > *:hover { border-color: var(--gold); }
+        .menu i { font-style: normal; font-size: 2rem; line-height: 1; }
+        .home-foot { margin-top: 24px; color: var(--muted); font-size: .9rem; display: flex; justify-content: center; align-items: center; gap: 12px; }
+        @media (max-width: 860px) { .menu { grid-template-columns: 1fr 1fr; } }
         .card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-bottom: 16px; }
         .card h2 { margin: 0 0 4px; font-size: 1.25rem; }
         .card p.hint { margin: 0 0 14px; color: var(--muted); font-size: .9rem; }
@@ -59,8 +66,6 @@
         .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
         .saved { color: #1fa855; font-weight: 700; }
         .switch { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 10px; }
-        .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-        .quick a, .quick button { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; color: var(--ink); text-decoration: none; font-weight: 600; cursor: pointer; }
         @media (max-width: 860px) {
             .side { position: fixed; inset: 0 0 0 auto; z-index: 20; transform: translateX(100%); transition: transform .2s; }
             .side.open { transform: none; box-shadow: -10px 0 30px rgba(0,0,0,.3); }
@@ -93,7 +98,7 @@
         .stf > div { flex: 1 1 100%; min-width: 0; } .stf-opts { display: flex; flex-wrap: wrap; gap: 8px; } .stf select { width: auto; flex: 1 1 40%; padding: 8px; }
         .stf small { display: block; color: #2e7d32; } .stf small.no { color: #c8202f; }
         #stf-form { margin-top: 16px; }
-        .nav[hidden], .tile[hidden], .quick button[hidden], .side-sep[hidden] { display: none !important; }
+        .nav[hidden], .menu [hidden], .side-sep[hidden] { display: none !important; }
         /* restyle the shared login (admin-auth.js) */
         #admin-login-form { border-radius: 22px !important; font-family: "Assistant", Arial, sans-serif; }
         #admin-login-form h2 { color: var(--ink) !important; font-size: 1.5rem; }
@@ -125,20 +130,20 @@
         <div class="topbar"><button id="btn-menu" aria-label="תפריט">☰</button><b id="top-title">משרד אחורי</b><span class="top-btns"><button id="btn-home" class="top-home">🏠 ראשי</button><a href="index.html" class="top-home top-exit">יציאה ←</a></span></div>
 
         <section class="page" id="page-home">
-            <h1>שלום 👋</h1>
-            <p class="sub">כל הניהול במקום אחד</p>
-            <div class="tiles">
-                <div class="tile" data-need="club"><div class="n" id="st-members">—</div><div class="l">חברי מועדון</div></div>
-                <div class="tile" data-need="club"><div class="n" id="st-new">—</div><div class="l">נרשמו ב-7 הימים האחרונים</div></div>
-                <div class="tile" data-need="club"><div class="n" id="st-push">—</div><div class="l">מכשירים עם התראות</div></div>
-                <div class="tile" data-need="content"><div class="n" id="st-events">—</div><div class="l">אירועים קרובים באפליקציה</div></div>
-            </div>
-            <div class="quick">
-                <button data-go="content">📱 עריכת האירועים הקרובים</button>
-                <button data-go="dances">🎵 הריקודים שלי</button>
-                <button data-go="club">👥 חברים, מבצעים והתראות</button>
-                <button data-go="site">🗓️ שעות ולוח זמנים של ההרקדות</button>
-                <button data-go="contest">🏆 ניהול המצעד</button>
+            <div class="home-in">
+                <img src="LOGO.jpg" alt="">
+                <h1>משרד אחורי</h1>
+                <nav class="menu" aria-label="תפריט ראשי">
+                    <button data-go="club"><i>👥</i>מועדון</button>
+                    <button data-go="content"><i>📱</i>תוכן האפליקציה</button>
+                    <button data-go="dances"><i>🎵</i>הריקודים שלי</button>
+                    <button data-go="site"><i>🗓️</i>אתר ההרקדות</button>
+                    <button data-go="contest"><i>🏆</i>מצעד הריקודים</button>
+                    <button data-go="staff"><i>🔑</i>צוות</button>
+                    <a href="index.html?member=1" target="_blank" rel="noopener"><i>👁</i>תצוגת חבר</a>
+                    <a href="index.html"><i>📲</i>יציאה לאפליקציה</a>
+                </nav>
+                <div class="home-foot"><span id="who-home" dir="ltr"></span><button class="btn light" id="btn-out-home">התנתקות</button></div>
             </div>
         </section>
 
@@ -255,7 +260,7 @@
     const ROLE_SECTIONS = { club: ['home', 'club'], content: ['home', 'content', 'dances', 'site', 'contest'] };
     const may = page => !ROLE_SECTIONS[staffRole] || ROLE_SECTIONS[staffRole].includes(page);
     function applyRole() {
-        document.querySelectorAll('[data-page], [data-go], .tile[data-need]').forEach(el => { el.hidden = !may(el.dataset.page || el.dataset.go || el.dataset.need); });
+        document.querySelectorAll('[data-page], [data-go]').forEach(el => { el.hidden = !may(el.dataset.page || el.dataset.go); });
         document.querySelectorAll('.side-sep').forEach(el => { el.hidden = !!ROLE_SECTIONS[staffRole]; });
     }
 
@@ -263,7 +268,8 @@
         if (!TITLES[page] || !may(page)) page = 'home';
         document.querySelectorAll('.nav[data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === page));
         document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== 'page-' + page; });
-        $('top-title').textContent = TITLES[page];
+        $('shell').classList.toggle('at-home', page === 'home');
+        $('top-title').textContent = page === 'home' ? 'משרד אחורי' : TITLES[page];
         const holder = $('page-' + page);
         if (page === 'dances' && db) loadDancesAdmin();
         if (page === 'staff' && db) loadStaff();
@@ -278,6 +284,7 @@
     $('btn-home').addEventListener('click', () => go('home'));
     window.addEventListener('popstate', e => go((e.state && e.state.page) || location.hash.replace('#', '') || 'home', true));
     $('btn-out').addEventListener('click', () => adminSignOut());
+    $('btn-out-home').addEventListener('click', () => adminSignOut());
 
     // ---------- app content: appConfig/home ----------
     // Read by home.js (public read). Shape: { banner:{show,title,sub,url}, specials:[{date,title,place,kind,url}], updatedAt, updatedBy }
@@ -343,7 +350,6 @@
         $('bn-url').value = bn.url || 'vote.html';
         specials = Array.isArray(c.specials) ? c.specials.map(s => Object.assign({ date: s.date || '', title: s.title || '', place: s.place || '', kind: s.kind || 'dance', url: s.url || '' }, /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+\/]+=*$/.test(s.image || '') ? { image: s.image } : {})) : [];
         renderSpecials();
-        $('st-events').textContent = specials.filter(s => s.date >= new Date().toISOString().slice(0, 10)).length;
     }
     const safeUrl = u => { u = String(u || '').trim(); return /^(https:\/\/|[a-z0-9-]+\.html)/i.test(u) ? u.slice(0, 300) : ''; };
     $('ct-save').addEventListener('click', async () => {
@@ -634,7 +640,7 @@
         applyRole();
         $('shell').hidden = false;
         const u = firebase.app('admin').auth().currentUser;
-        $('who').textContent = adminWho(u);
+        $('who').textContent = $('who-home').textContent = adminWho(u);
         // Opened without a section: start where this person works
         if (!location.hash && staffLanding === 'guests' && may('club')) { location.replace('guest.html'); return; }
         const first = location.hash.replace('#', '') || (may(staffLanding) ? staffLanding : 'home');
@@ -646,15 +652,6 @@
             const snap = await db.collection('appConfig').doc('home').get();
             fillContent(snap.exists ? snap.data() : DEFAULT_CONTENT);
         } catch (e) { fillContent(DEFAULT_CONTENT); }
-        if (!may('club')) return;
-        // stats
-        try {
-            const ms = await db.collection('members').get();
-            $('st-members').textContent = ms.size;
-            const weekAgo = Date.now() - 7 * 864e5;
-            $('st-new').textContent = ms.docs.filter(x => { const c = x.data().createdAt; return c && new Date(c).getTime() >= weekAgo; }).length;
-        } catch (e) {}
-        try { $('st-push').textContent = (await db.collection('pushSubs').count().get()).data().count; } catch (e) {}
     });
     // Same events home.js has built in (used until the first save here)
     const DEFAULT_CONTENT = {
