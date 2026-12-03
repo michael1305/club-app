@@ -244,7 +244,7 @@
 </div>
 
 <script src="keyboard.js?v=1"></script>
-<script src="admin-auth.js?v=11"></script>
+<script src="admin-auth.js?v=12"></script>
 <script>
 (function () {
     const $ = id => document.getElementById(id);
@@ -252,13 +252,13 @@
     // The existing back-office screens open inside the shell (same login: they all use the
     // "admin" Firebase app session from admin-auth.js).
     // ?v= forces a fresh copy (an old cached admin.html broke out of the frame)
-    const FV = '5';
+    const FV = '6';
     const FRAMES = { club: 'admin.html?full=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
     const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
     let db = null;
 
     // Sections per permission (admin: everything)
-    const ROLE_SECTIONS = { club: ['home', 'club'], content: ['home', 'content', 'dances', 'site', 'contest'] };
+    const ROLE_SECTIONS = { club: ['home', 'club'], content: ['home', 'content', 'dances', 'site', 'contest'], contest: ['home', 'contest'] };
     const may = page => !ROLE_SECTIONS[staffRole] || ROLE_SECTIONS[staffRole].includes(page);
     function applyRole() {
         document.querySelectorAll('[data-page], [data-go]').forEach(el => { el.hidden = !may(el.dataset.page || el.dataset.go); });

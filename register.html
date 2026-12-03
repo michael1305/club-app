@@ -579,7 +579,7 @@
             }
             document.getElementById('code-btn').addEventListener('click', confirmCode);
             // All 4 digits in (typed, or filled in by the phone): go on without another tap
-            document.getElementById('reg-code').addEventListener('input', e => { if (e.target.value.replace(/D/g, '').length === 4 && !document.getElementById('code-btn').disabled) confirmCode(); });
+            document.getElementById('reg-code').addEventListener('input', e => { if (e.target.value.replace(/\D/g, '').length === 4 && !document.getElementById('code-btn').disabled) confirmCode(); });
             document.getElementById('reg-code').addEventListener('keydown', e => { if (e.key === 'Enter') confirmCode(); });
             document.getElementById('code-resend').addEventListener('click', () => { document.getElementById('code-err').textContent = ''; sendCode().then(() => { if (!document.getElementById('reg-btn-err').textContent) document.getElementById('code-err').textContent = 'נשלח קוד חדש'; else document.getElementById('code-err').textContent = document.getElementById('reg-btn-err').textContent; }); });
             document.getElementById('code-back').addEventListener('click', () => { document.getElementById('reg-code-section').hidden = true; document.getElementById('reg-form-section').hidden = false; });

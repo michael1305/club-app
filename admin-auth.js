@@ -33,7 +33,9 @@ const _ADMIN_LANDING = {
 
 // What an SMS staff member may open (firestore.rules enforces the data itself)
 let staffRole = 'admin', staffLanding = 'home';   // landing: the page office.html opens on
-const _ROLE_PAGES = { guests: /guest\.html$/, club: /\/(office|admin|guest)\.html$/, content: /\/(office|contest-admin)\.html$/ };
+const _ROLE_PAGES = { guests: /guest\.html$/, club: /\/(office|admin|guest)\.html$/, content: /\/(office|contest-admin)\.html$/, contest: /\/(office|contest-admin)\.html$/ };
+// Password users who may only run the contest (same UIDs as contestAdmin() in firestore.rules)
+const _CONTEST_ONLY = ['llzwbBrU7zO8FhyWmKbiDN7nCuS2'];
 
 // Who is signed in, for display: the phone (SMS users are s<phone>-xxxx@club-staff.local) or the email
 function adminWho(user) {
@@ -173,6 +175,10 @@ function requireAdmin(onReady) {
                 const pages = _ROLE_PAGES[staffRole];
                 if (pages && !pages.test(location.pathname)) { location.replace(staffRole === 'guests' ? 'guest.html' : 'office.html'); return; }
                 document.documentElement.classList.toggle('guests-only', staffRole === 'guests');
+            }
+            if (_CONTEST_ONLY.includes(user.uid)) {
+                staffRole = 'contest'; staffLanding = 'contest';
+                if (!_ROLE_PAGES.contest.test(location.pathname)) { location.replace('office.html'); return; }
             }
             _setAdminDevice(true);
             const landing = _ADMIN_LANDING[adminWho(user)];
