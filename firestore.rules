@@ -92,7 +92,8 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/staffAuth/$(request.auth.uid))
         && staffPhone() == phone;
       allow create, update: if staffOwner() && phone.matches('^05[0-9]{8}$')
-        && request.resource.data.keys().hasOnly(['name', 'owner', 'role', 'addedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'role', 'landing', 'addedAt'])
+        && request.resource.data.get('landing', 'home') in ['home', 'club', 'guests']
         && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests']
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
         && (!('owner' in request.resource.data) || request.resource.data.owner is bool)

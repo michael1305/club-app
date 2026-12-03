@@ -32,7 +32,7 @@ const _ADMIN_LANDING = {
 };
 
 // What an SMS staff member may open (firestore.rules enforces the data itself)
-let staffRole = 'admin';
+let staffRole = 'admin', staffLanding = 'home';   // landing: the page office.html opens on
 const _ROLE_PAGES = { guests: /guest\.html$/, club: /\/(office|admin|guest)\.html$/, content: /\/(office|contest-admin)\.html$/ };
 
 // Who is signed in, for display: the phone (SMS users are s<phone>-xxxx@club-staff.local) or the email
@@ -163,11 +163,12 @@ function requireAdmin(onReady) {
                     const r = await fetch('https://firestore.googleapis.com/v1/projects/' + _ADMIN_FIREBASE_CONFIG.projectId + '/databases/(default)/documents/staff/' + adminWho(user),
                         { headers: { Authorization: 'Bearer ' + await user.getIdToken() } });
                     const f = r.ok ? (await r.json()).fields || {} : {};
-                    if (r.ok || r.status === 403 || r.status === 404) st = { name: (f.name || {}).stringValue, role: (f.role || {}).stringValue };
+                    if (r.ok || r.status === 403 || r.status === 404) st = { name: (f.name || {}).stringValue, role: (f.role || {}).stringValue, landing: (f.landing || {}).stringValue };
                 } catch (e) { /* offline: the rules still protect the data */ }
                 if (auth.currentUser !== user) return;
                 if (st && !st.name) { _setAdminDevice(false); await auth.signOut(); errEl.textContent = 'המספר הזה כבר לא ברשימת הצוות'; return; }
                 staffRole = (st && st.role) || 'admin';
+                staffLanding = (st && st.landing) || 'home';
                 const pages = _ROLE_PAGES[staffRole];
                 if (pages && !pages.test(location.pathname)) { location.replace(staffRole === 'guests' ? 'guest.html' : 'office.html'); return; }
                 document.documentElement.classList.toggle('guests-only', staffRole === 'guests');

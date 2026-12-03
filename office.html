@@ -89,8 +89,8 @@
         .dn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
         textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #fbf9f5; font: inherit; line-height: 1.6; }
         @media (max-width: 860px) { .dn-grid { grid-template-columns: 1fr; } }
-        .stf { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-        .stf > div { flex: 1; min-width: 0; } .stf select { width: auto; flex: none; padding: 8px; }
+        .stf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+        .stf > div { flex: 1 1 100%; min-width: 0; } .stf-opts { display: flex; flex-wrap: wrap; gap: 8px; } .stf select { width: auto; flex: 1 1 40%; padding: 8px; }
         .stf small { display: block; color: #2e7d32; } .stf small.no { color: #c8202f; }
         #stf-form { margin-top: 16px; }
         .nav[hidden], .tile[hidden], .quick button[hidden], .side-sep[hidden] { display: none !important; }
@@ -218,6 +218,7 @@
             <p class="sub">מי שברשימה נכנס עם קוד ב-SMS, וחייב להיות חבר מועדון. לכל אחד בוחרים מה הוא יכול לעשות.</p>
             <div class="card">
                 <div id="stf-list"></div>
+                <button class="btn red" type="button" id="stf-team" hidden style="margin-top:12px"></button>
                 <form id="stf-form" hidden>
                     <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
                     <div class="field"><span>טלפון נייד</span><input type="text" inputmode="tel" id="stf-phone" maxlength="20" dir="ltr" required></div>
@@ -235,7 +236,7 @@
     </div>
 </div>
 
-<script src="admin-auth.js?v=9"></script>
+<script src="admin-auth.js?v=10"></script>
 <script>
 (function () {
     const $ = id => document.getElementById(id);
@@ -572,6 +573,26 @@
     // ---------- staff list: staff/{phone} (firestore.rules staffOwner() decides who may edit) ----------
     const normPhone = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return /^05\d{8}$/.test(d) ? d : ''; };
     const OWNER_UIDS = ['3RdIeBqefGeVKvkE1H7JoG31hK12', 'EhAQXpFKXgaf9HDeKlyy5BbPgym1'];   // same as staffOwner() in firestore.rules
+    const ROLES = [['admin', 'גישה מלאה'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד']];
+    const LANDINGS = [['home', 'נפתח בראשי'], ['club', 'נפתח במועדון'], ['guests', 'נפתח באורחים']];
+    const pick = (phone, key, opts, v) => '<select data-phone="' + esc(phone) + '" data-key="' + key + '" aria-label="' + (key === 'role' ? 'הרשאה' : 'עמוד פתיחה') + '">' +
+        opts.map(o => '<option value="' + o[0] + '"' + ((v || opts[0][0]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+    // One-time (2026-12-03): the existing team with the permissions the owner asked for. Names come from the members list. Remove once added.
+    const TEAM = { '0523536536': ['club', 'club'], '0547448240': ['admin', 'home'], '0528588408': ['admin', 'guests'] };
+    let teamMissing = [];
+    $('stf-team').addEventListener('click', async () => {
+        $('stf-team').disabled = true;
+        try {
+            const names = {};
+            (await db.collection('members').get()).docs.forEach(x => { const m = x.data(), p = normPhone(m.phone); if (p && m.name && !names[p]) names[p] = String(m.name).slice(0, 120); });
+            const b = db.batch();
+            teamMissing.forEach(p => b.set(db.collection('staff').doc(p), { name: names[p] || p, role: TEAM[p][0], landing: TEAM[p][1], addedAt: new Date().toISOString() }));
+            await b.commit();
+            $('stf-msg').textContent = 'הצוות נוסף ✓';
+            loadStaff();
+        } catch (err) { $('stf-msg').textContent = 'ההוספה נכשלה: ' + (err.code || err.message); }
+        $('stf-team').disabled = false;
+    });
     async function loadStaff() {
         const u = firebase.app('admin').auth().currentUser, me = adminWho(u);
         try {
@@ -584,10 +605,13 @@
             const rows = await Promise.all(snap.docs.map(async x => ({ phone: x.id, ...x.data(), member: (await db.collection('phones').doc(x.id).get()).exists })));
             const owner = OWNER_UIDS.includes(u.uid) || rows.some(r => r.phone === me && r.owner);
             $('stf-form').hidden = !owner;
+            teamMissing = Object.keys(TEAM).filter(p => !rows.some(r => r.phone === p));
+            $('stf-team').hidden = !owner || !teamMissing.length;
+            $('stf-team').textContent = '➕ הוספת הצוות הקיים (' + teamMissing.length + ')';
             $('stf-list').innerHTML = rows.map(r => '<div class="stf"><div><b>' + esc(r.name) + '</b> <span dir="ltr">' + esc(r.phone) + '</span><small' + (r.member ? '' : ' class="no"') + '>' +
                 (r.owner ? 'מנהל ראשי · ' : '') + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
-                (owner && !r.owner ? '<select data-role="' + esc(r.phone) + '" aria-label="הרשאה">' + [['admin', 'גישה מלאה'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד']].map(o =>
-                    '<option value="' + o[0] + '"' + ((r.role || 'admin') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button>' : '') + '</div>').join('') || '<p class="hint">הרשימה ריקה</p>';
+                (owner && !r.owner ? '<div class="stf-opts">' + pick(r.phone, 'role', ROLES, r.role) + pick(r.phone, 'landing', LANDINGS, r.landing) +
+                    '<button class="btn light" type="button" data-nm="' + esc(r.phone) + '" aria-label="שינוי שם">✏️</button><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button></div>' : '') + '</div>').join('') || '<p class="hint">הרשימה ריקה</p>';
         } catch (e) { $('stf-msg').textContent = 'שגיאה בטעינה: ' + (e.code || e.message); }
     }
     $('stf-form').addEventListener('submit', async e => {
@@ -603,11 +627,17 @@
         } catch (err) { $('stf-msg').textContent = 'ההוספה נכשלה: ' + (err.code || err.message); }
     });
     $('stf-list').addEventListener('change', async e => {
-        const s = e.target.closest('[data-role]'); if (!s) return;
-        try { await db.collection('staff').doc(s.dataset.role).update({ role: s.value }); $('stf-msg').textContent = 'ההרשאה נשמרה ✓'; }
+        const s = e.target.closest('[data-key]'); if (!s) return;
+        try { await db.collection('staff').doc(s.dataset.phone).update({ [s.dataset.key]: s.value }); $('stf-msg').textContent = 'ההרשאה נשמרה ✓'; }
         catch (err) { $('stf-msg').textContent = 'השמירה נכשלה: ' + (err.code || err.message); loadStaff(); }
     });
     $('stf-list').addEventListener('click', async e => {
+        const nm = e.target.closest('[data-nm]');
+        if (nm) {
+            const name = (prompt('שם:') || '').trim().slice(0, 120);
+            if (name) { try { await db.collection('staff').doc(nm.dataset.nm).update({ name }); loadStaff(); } catch (err) { $('stf-msg').textContent = 'השמירה נכשלה: ' + (err.code || err.message); } }
+            return;
+        }
         const b = e.target.closest('[data-stf]');
         if (!b || !confirm('להסיר את ' + b.dataset.stf + ' מהצוות?')) return;
         try { await db.collection('staff').doc(b.dataset.stf).delete(); $('stf-msg').textContent = 'הוסר ✓'; loadStaff(); }
@@ -621,7 +651,9 @@
         $('shell').hidden = false;
         const u = firebase.app('admin').auth().currentUser;
         $('who').textContent = adminWho(u);
-        const first = location.hash.replace('#', '') || 'home';
+        // Opened without a section: start where this person works
+        if (!location.hash && staffLanding === 'guests' && may('club')) { location.replace('guest.html'); return; }
+        const first = location.hash.replace('#', '') || (may(staffLanding) ? staffLanding : 'home');
         if (first !== 'home') { try { history.replaceState({ page: 'home' }, '', '#home'); history.pushState({ page: first }, '', '#' + first); } catch (e) {} }
         go(first, true);
         if (first === 'dances') loadDancesAdmin();
