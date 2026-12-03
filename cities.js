@@ -60,11 +60,14 @@
                     .replace(/^(\d\d\/)(\d)\//, '$10$2/').replace(/^(\d\d\/)([2-9])$/, '$10$2').replace(/^(\d\d\/\d\d)(?=\d|$)/, '$1/');
             }
             text.value = last = v.slice(0, 10);
-            const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(text.value), s = m ? iso(m[3], m[2], m[1]) : '';
+            const m = /^(\d\d)\/(\d\d)\/(\d{4}|\d\d)$/.exec(text.value);
+            if (m && m[3].length === 2) m[3] = (iso('20' + m[3], m[2], m[1]) <= input.max ? '20' : '19') + m[3];   // 80 = 1980, 05 = 2005
+            const s = m ? iso(m[3], m[2], m[1]) : '';
             const ok = m && new Date(+m[3], m[2] - 1, +m[1]).getDate() === +m[1] && +m[2] >= 1 && +m[2] <= 12 && s >= input.min && s <= input.max;
             input.value = ok ? s : '';
             if (ok) text.classList.remove('error');
         });
+        text.addEventListener('blur', () => { if (input.value) { show(); last = text.value; } });   // a 2-digit year becomes the full year
         input.addEventListener('change', () => { show(); last = text.value; });
         input.addEventListener('click', () => { try { input.showPicker(); } catch (e) { /* opens by itself */ } });
     };
