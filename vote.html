@@ -369,6 +369,7 @@
 <div id="toast" class="toast" role="alert" hidden></div>
 
 <script src="contest-dances.js?v=7"></script>
+<script src="keyboard.js?v=1"></script>
 <script>
 const API = 'https://club-contest-api.contest-api.workers.dev/api/vote';
 const FS = 'https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/contestConfig/';
@@ -520,6 +521,7 @@ $('s-details').addEventListener('submit', e => {
 $('send-code').onclick = async () => {
   const b = $('send-code');
   b.disabled = true; b.textContent = 'שולח קוד…'; $('confirm-err').textContent = '';
+  const keyboardReady = keepKeyboard();
   try {
     const r = await call('/send-otp', { phone: S.phone, name: S.name, email: S.email || '', city: S.city, ios: IS_IOS, preview: TEST });
     $('code-phone').textContent = prettyPhone(S.phone); $('f-code').value = ''; $('code-err').textContent = '';
@@ -540,7 +542,7 @@ $('send-code').onclick = async () => {
       $('confirm-err').appendChild(a);
     }
     if (e.status === 409) { S.voted = true; keep(); setTimeout(() => showDone(), 1500); }
-  } finally { b.disabled = false; b.textContent = 'כן, שלחו לי קוד ←'; }
+  } finally { b.disabled = false; b.textContent = 'כן, שלחו לי קוד ←'; keyboardReady(); }
 };
 $('s-code').addEventListener('submit', async e => {
   e.preventDefault();

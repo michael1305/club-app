@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="הכרטיסיה שלי">
     <link rel="apple-touch-icon" href="icon-192.png">
     <title>הכרטיסיה שלי</title>
-    <script src="i18n.js?v=28"></script>
+    <script src="i18n.js?v=29"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=14">
     <!-- open the connections to Google now, in parallel with the scripts - the card opens faster after an NFC tap -->
@@ -85,16 +85,7 @@
             margin-top: 8px;
             font-size: 1rem;
         }
-        .balance-card.empty .balance-number { color: var(--danger); }
         .balance-card.low .balance-number { color: var(--warning); }
-        .empty-msg {
-            margin-top: 14px;
-            padding: 10px;
-            background: #f8d7da;
-            color: #721c24;
-            border-radius: 10px;
-            font-size: 0.9rem;
-        }
         .section-title {
             font-weight: 700;
             margin: 20px 0 10px;
@@ -208,9 +199,7 @@
         .balance-card { background: none; box-shadow: none; padding: 0; margin: 0; border-radius: 0; }
         .balance-number { color: var(--ink); font-size: 3.6rem; }
         .balance-card.low .balance-number { color: var(--gold); }
-        .balance-card.empty .balance-number { color: var(--red); }
         .balance-label { color: var(--muted); margin-top: 2px; }
-        .empty-msg { background: #fde3e5; color: var(--red); border-radius: 12px; }
         .u-dots { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 12px 0 2px; }
         .u-dots i { width: 14px; height: 14px; border-radius: 50%; background: #e4ded3; }
         .u-dots i.on { background: var(--gold); }
@@ -551,7 +540,7 @@
                     }
                 }
                 const balance = num(_member.balance);
-                const balanceClass = balance <= 0 ? 'empty' : (balance <= 2 ? 'low' : '');
+                const balanceClass = balance <= 2 ? 'low' : '';
                 const vip = num(_member.vipSlots);   // free-entry (VIP) members have no paid balance to show
                 const dayNames = { 0: 'ראשון', 1: 'שני', 2: 'שלישי', 3: 'רביעי', 4: 'חמישי', 5: 'שישי', 6: 'שבת' };
                 const vipDays = (Array.isArray(_member.days) && _member.days.length)
@@ -569,10 +558,10 @@
                             <div class="balance-label" style="font-weight:700">כניסה חופשית</div>
                             <div style="color:#636e72;margin-top:6px;font-size:0.95rem">עד ${vip} ${vip > 1 ? 'אנשים' : 'אדם'} · ${vipDays}</div>
                         </div>`
+                    : balance <= 0 ? '<div class="balance-card"><div class="balance-label" style="font-size:1.3rem;font-weight:700">אין כרטיסייה</div></div>'
                     : `<div class="balance-card ${balanceClass}">
                             <div class="balance-number">${balance}</div>
                             <div class="balance-label">כניסות נותרו</div>
-                            ${balance <= 0 ? '<div class="empty-msg">אין יתרת כניסות. כדי לקבל כרטיסיה, פנו לצוות בהרקדה.</div>' : ''}
                         </div>`;
                 const sorted = _checkins.slice().sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
                 const historyHtml = sorted.slice(0, 15).map(c => `

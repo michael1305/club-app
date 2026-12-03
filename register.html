@@ -6,7 +6,8 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=28"></script>
+    <script src="i18n.js?v=29"></script>
+    <script src="keyboard.js?v=1"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=21">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -537,6 +538,7 @@
             async function sendCode() {
                 const err = document.getElementById('reg-btn-err');
                 err.textContent = '';
+                const keyboardReady = keepKeyboard();
                 try {
                     const j = await api('/send-otp', { phone: _pending.phone, ios: IS_IOS });
                     document.getElementById('code-phone').textContent = _pending.phone.slice(0, 3) + '-' + _pending.phone.slice(3);
@@ -558,7 +560,7 @@
                         document.getElementById('reg-phone').classList.add('error');
                     }
                     err.textContent = e.message;
-                }
+                } finally { keyboardReady(); }
             }
             async function confirmCode() {
                 const btn = document.getElementById('code-btn'), err = document.getElementById('code-err');

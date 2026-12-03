@@ -122,6 +122,7 @@ function requireAdmin(onReady) {
         e.preventDefault();
         errEl.textContent = '';
         btn.disabled = true;
+        const keyboardReady = mode === 'phone' ? keepKeyboard() : () => {};
         try {
             if (mode === 'phone') {
                 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -142,7 +143,7 @@ function requireAdmin(onReady) {
                 : bad.includes(err.code) ? 'מספר הטלפון או הסיסמה שגויים'
                 : err.code === 'auth/too-many-requests' ? 'יותר מדי ניסיונות, נסה שוב מאוחר יותר'
                 : 'שגיאת התחברות — נסה שוב';
-        } finally { btn.disabled = false; }
+        } finally { btn.disabled = false; keyboardReady(); }
     });
 
     // A club member on this device: fill in their phone

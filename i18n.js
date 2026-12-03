@@ -55,7 +55,7 @@
         'מוכנים לרקוד?': 'Ready to dance?', 'הצטרפות למועדון': 'Join the club', 'חבר/ת מועדון': 'Club member', 'מבצעים ועדכונים': 'Notifications',
         'בוקר טוב,': 'Good morning,', 'צהריים טובים,': 'Good afternoon,', 'ערב טוב,': 'Good evening,', 'לילה טוב,': 'Good night,', 'שלום,': 'Hello,',
         'הכרטיסייה שלי': 'My punch card', 'הכרטיסיה שלי': 'My punch card', 'הזדהות למועדון': 'Sign in to the club', 'כבר חברים?': 'Already a member?', 'כניסה להרקדה': 'Dance entry', 'כניסה להרקדה עם QR אישי': 'Dance entry with personal QR',
-        'אין כניסות בכרטיסייה': 'No entries left on the card', 'נשארה כניסה אחת': 'One entry left', '⭐ כניסה חופשית': '⭐ Free entry', 'כניסה חופשית': 'Free entry',
+        'אין כרטיסייה': 'No punch card', 'נשארה כניסה אחת': 'One entry left', '⭐ כניסה חופשית': '⭐ Free entry', 'כניסה חופשית': 'Free entry',
         'מצעד הריקודים פתוח להצבעה': 'The dance contest is open for voting', 'בחרו את הריקודים האהובים עליכם': 'Choose your favorite dances',
         // dances this week
         'ההרקדות השבוע': 'Dance nights this week', 'לחיצה על יום פותחת פרטים, מקום וניווט': 'Tap a day for details, place and navigation',
