@@ -37,7 +37,7 @@ async function sendPush() {
     let url = document.getElementById('push-url').value.trim();
     if (!title) { showToast('יש להזין כותרת'); return; }
     if (url && !/^https:\/\//.test(url)) { showToast('קישור חייב להתחיל ב-https://'); return; }
-    if (!confirm('לשלוח את ההתראה "' + title + '" לכל מי שהפעיל התראות?')) return;
+    if (!(await askYes('לשלוח את ההתראה "' + title + '" לכל מי שהפעיל התראות?', 'שליחה'))) return;
     const btn = document.getElementById('push-send-btn');
     _pushSending = true; btn.disabled = true; btn.textContent = '⏳ שולח...';
     try {

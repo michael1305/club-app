@@ -39,13 +39,13 @@ function dismissDeletion(memberId) {
     _db.collection('deletionRequests').doc(memberId).delete();
 }
 
-function approveDeletion(memberId) {
+async function approveDeletion(memberId) {
     const m = getMembers().find(x => x.id === memberId);
     if (m) {
         const bal = num(m.balance);
         const msg = 'למחוק לצמיתות את ' + m.name + '?' +
             (bal > 0 ? '\n\n⚠️ נשארו לו ' + bal + ' כניסות. ודא שהסדרת איתו את היתרה לפני המחיקה.' : '');
-        if (!confirm(msg)) return;
+        if (!(await askYes(msg, 'מחיקה'))) return;
         _deleteMemberDoc(memberId);   // also clears the phone index and the member's history copy
     }
     _db.collection('deletionRequests').doc(memberId).delete();

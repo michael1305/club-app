@@ -93,6 +93,7 @@
 
 <main id="editor"></main>
 
+<script src="ask.js?v=1"></script>
 <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
@@ -243,7 +244,7 @@ function list(arr, label, makeItem, buildItem, title) {
       h('div', { class: 'item-head' }, h('b', {}, title(it, i)),
         h('button', { class: 'mini', type: 'button', title: 'למעלה', onclick: () => move(-1) }, '▲'),
         h('button', { class: 'mini', type: 'button', title: 'למטה', onclick: () => move(1) }, '▼'),
-        h('button', { class: 'mini del', type: 'button', onclick: () => { if (confirm('למחוק?')) { arr.splice(i, 1); markDirty(); render(); } } }, 'מחיקה')),
+        h('button', { class: 'mini del', type: 'button', onclick: async () => { if ((await askYes('למחוק?', 'מחיקה'))) { arr.splice(i, 1); markDirty(); render(); } } }, 'מחיקה')),
       buildItem(it, i)));
   });
   wrap.append(h('button', { class: 'add', type: 'button', onclick: () => { arr.push(makeItem()); markDirty(); render(); } }, '+ ' + label));
@@ -434,8 +435,8 @@ async function save() {
   }
 }
 
-$('page').addEventListener('change', e => {
-  if (dirty && !confirm('יש שינויים שלא נשמרו. לעבור בכל זאת?')) { e.target.value = pageId; return; }
+$('page').addEventListener('change', async e => {
+  if (dirty && !(await askYes('יש שינויים שלא נשמרו. לעבור בכל זאת?'))) { e.target.value = pageId; return; }
   load(e.target.value);
 });
 $('save').addEventListener('click', save);

@@ -137,6 +137,7 @@
 <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
+<script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=1"></script>
 <script src="admin-auth.js?v=14"></script>
 <script src="contest-dances.js?v=7"></script>
@@ -352,12 +353,12 @@ function pickClipFile(id) {
       const buf = await ac.decodeAudioData(await f.arrayBuffer());
       ac.close();
       let start = loudestStart(buf);
-      const ans = prompt(`"${d.name}": אורך השיר ${Math.round(buf.duration)} שניות. הפזמון זוהה בשנייה ${start}.\nאפשר לשנות את השנייה, ואז אישור:`, String(start));
+      const ans = (await askText(`"${d.name}": אורך השיר ${Math.round(buf.duration)} שניות. הפזמון זוהה בשנייה ${start}.\nאפשר לשנות את השנייה, ואז אישור:`, String(start)));
       if (ans === null) { status(''); return; }
       start = Math.max(0, Math.min(Math.floor(buf.duration - 5), Math.round(Number(ans) || 0)));
       const mp3 = await cutMp3(buf, start);
       playBlobUrl(URL.createObjectURL(mp3));
-      if (!confirm('מתנגן עכשיו הקטע שנחתך (15 שניות). לשמור אותו?')) { upAudio && upAudio.pause(); status(''); return; }
+      if (!(await askYes('מתנגן עכשיו הקטע שנחתך (15 שניות). לשמור אותו?'))) { upAudio && upAudio.pause(); status(''); return; }
       upAudio && upAudio.pause();
       status('שומר…');
       await db.collection('contestClips').doc(id).set({ data: await blobToB64(mp3), name: String(f.name).slice(0, 120), updatedAt: new Date().toISOString() });
@@ -374,7 +375,7 @@ async function playUploaded(id) {
   catch (e) { status('שגיאה: ' + e.message); }
 }
 async function removeUploaded(id) {
-  if (!confirm('להסיר את הקובץ שהועלה לריקוד הזה?')) return;
+  if (!(await askYes('להסיר את הקובץ שהועלה לריקוד הזה?', 'הסרה'))) return;
   try {
     const clips = { ...(voteCfg.clips || {}) }; delete clips[id];
     $('clip-rows').dataset.built = '';
@@ -398,9 +399,9 @@ $('v-refresh').onclick = async () => {
 async function clearTestResults() {
   setVoters(await db.collection('contestVoters').get());
   const real = allVoters.filter(v => v.votedAt && !v.test).length, n = allVoters.filter(v => v.votedAt).length;
-  if (!confirm('לפתוח את ההצבעה לקהל?\n' + (n ? 'כל התוצאות עד עכשיו יימחקו (' + n + ' מצביעים). אי אפשר לשחזר.' : 'מתחילים מאפס.') + '\nמעכשיו כל אחד מצביע פעם אחת.')) return false;
+  if (!(await askYes('לפתוח את ההצבעה לקהל?\n' + (n ? 'כל התוצאות עד עכשיו יימחקו (' + n + ' מצביעים). אי אפשר לשחזר.' : 'מתחילים מאפס.') + '\nמעכשיו כל אחד מצביע פעם אחת.'))) return false;
   // votes given while the public stage was open: one wrong click must not wipe them
-  const all = !real || confirm(real + ' מהקולות ניתנו כשההצבעה הייתה פתוחה לקהל.\nאישור = למחוק גם אותם\nביטול = להשאיר אותם');
+  const all = !real || (await askYes(real + ' מהקולות ניתנו כשההצבעה הייתה פתוחה לקהל.', 'למחוק גם אותם', 'להשאיר אותם'));
   const del = allVoters.filter(v => all || v.test || !v.votedAt);
   status('מוחק…');
   for (let i = 0; i < del.length; i += 400) {
@@ -415,9 +416,9 @@ async function clearTestResults() {
 document.querySelectorAll('[data-stage]').forEach(b => b.onclick = async () => {
   const to = b.dataset.stage, next = to !== 'closed';
   if (to === voteStage()) return;
-  if (next && !finalists.size && !confirm('עוד לא סומנו ריקודים לתחרות — הקהל יראה את כל הריקודים. לפתוח בכל זאת?')) return;
+  if (next && !finalists.size && !(await askYes('עוד לא סומנו ריקודים לתחרות — הקהל יראה את כל הריקודים. לפתוח בכל זאת?'))) return;
   const fromTesting = to === 'open' && voteCfg.testing;
-  if (!fromTesting && !confirm({ open: 'לפתוח את ההצבעה לקהל? מעכשיו הקולות נספרים, קול אחד לכל טלפון.', testing: 'לעבור לשלב בדיקות? כל אחד יוכל להצביע שוב ושוב. התוצאות יימחקו כשפותחים לקהל.', closed: 'לסגור את ההצבעה? לא ניתן יהיה להצביע יותר.' }[to])) return;
+  if (!fromTesting && !(await askYes({ open: 'לפתוח את ההצבעה לקהל? מעכשיו הקולות נספרים, קול אחד לכל טלפון.', testing: 'לעבור לשלב בדיקות? כל אחד יוכל להצביע שוב ושוב. התוצאות יימחקו כשפותחים לקהל.', closed: 'לסגור את ההצבעה? לא ניתן יהיה להצביע יותר.' }[to]))) return;
   status('שומר…');
   try {
     if (fromTesting && !(await clearTestResults())) { status(''); renderVote(); return; }
@@ -453,7 +454,7 @@ async function saveAdded(list) {
 // ✏️ next to a singer → change the name (shown everywhere, incl. the voting page)
 async function editSinger(id) {
   const d = CONTEST_DANCES.find(x => x.id === id); if (!d) return;
-  const v = prompt('שם המבצע של "' + d.name + '":', d.singer || '');
+  const v = (await askText('שם המבצע של "' + d.name + '":', d.singer || ''));
   if (v === null) return;
   const singer = v.trim().slice(0, 120);
   if (singer === (d.singer || '')) return;
@@ -474,7 +475,7 @@ document.addEventListener('click', e => {
 $('nd-add').onclick = async () => {
   const name = $('nd-name').value.trim(), singer = $('nd-singer').value.trim(), by = $('nd-by').value.trim(), style = $('nd-style').value;
   if (name.length < 2) { status('נא למלא שם ריקוד'); return; }
-  if (CONTEST_DANCES.some(d => d.name === name && d.style === style) && !confirm('כבר יש ריקוד בשם הזה. להוסיף בכל זאת?')) return;
+  if (CONTEST_DANCES.some(d => d.name === name && d.style === style) && !(await askYes('כבר יש ריקוד בשם הזה. להוסיף בכל זאת?'))) return;
   const top = addedDances.reduce((m, d) => Math.max(m, Number(d.id.slice(1))), 500);
   const d = { id: 'd' + (top + 1), name, singer, by, style };
   status('שומר…');
@@ -488,7 +489,7 @@ $('nd-add').onclick = async () => {
 };
 $('nd-list').addEventListener('click', async e => {
   const a = e.target.closest('a[data-del]'); if (!a) return; e.preventDefault();
-  const d = addedDances.find(x => x.id === a.dataset.del); if (!d || !confirm('להסיר את "' + d.name + '"?')) return;
+  const d = addedDances.find(x => x.id === a.dataset.del); if (!d || !(await askYes('להסיר את "' + d.name + '"?', 'הסרה'))) return;
   status('שומר…');
   try { await saveAdded(addedDances.filter(x => x.id !== d.id)); if (finalists.delete(d.id)) dirty = true; status('"' + d.name + '" הוסר'); }
   catch (err) { status('שגיאה: ' + err.message); }
@@ -498,7 +499,7 @@ $('voters').addEventListener('click', async e => {
   const b = e.target.closest('.pill[data-ph]'); if (!b) return;
   const i = instructors.find(x => x.phone === b.dataset.ph); if (!i) return;
   const next = !i.excluded;
-  if (!confirm(next ? 'לנטרל את ' + i.name + '? הבחירות שלו לא ייספרו בתוצאות.' : 'להחזיר את ' + i.name + ' לספירה?')) return;
+  if (!(await askYes(next ? 'לנטרל את ' + i.name + '? הבחירות שלו לא ייספרו בתוצאות.' : 'להחזיר את ' + i.name + ' לספירה?'))) return;
   status('שומר…');
   try { await db.collection('contestInstructors').doc(i.phone).update({ excluded: next }); i.excluded = next; status(next ? i.name + ' נוטרל' : i.name + ' הוחזר לספירה'); }
   catch (err) { status('שגיאה: ' + err.message); }
@@ -521,7 +522,7 @@ $('save').onclick = async () => {
 };
 $('open-btn').onclick = async () => {
   const next = !stage1Open;
-  if (!confirm(next ? 'לפתוח מחדש את הבחירה למרקידים?' : 'לסגור את הבחירה? מרקידים לא יוכלו יותר לשנות.')) return;
+  if (!(await askYes(next ? 'לפתוח מחדש את הבחירה למרקידים?' : 'לסגור את הבחירה? מרקידים לא יוכלו יותר לשנות.'))) return;
   status('שומר…');
   try { stage1Open = next; await saveCfg(); dirty = false; status(next ? 'הבחירה פתוחה' : 'הבחירה נסגרה'); }
   catch (e) { stage1Open = !next; status('שגיאה: ' + e.message); }

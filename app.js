@@ -542,7 +542,7 @@ function showMemberDetails(id) {
                 </div>
             </div>
             <button class="btn btn-success btn-block" style="padding:16px;font-size:1.1rem;margin-bottom:10px" onclick="closeModal();doCheckin('${id}')">✓ בצע כניסה (אין כרטיס ביד)</button>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+            <div class="btn-pairs">
                 <button class="btn btn-primary" style="padding:14px" onclick="closeModal();showAddEntriesFor('${id}')">➕ הוספת כניסות</button>
                 <button class="btn btn-primary" style="padding:14px" onclick="assignNfc('${id}', () => { _lastCheckinMemberId = null; doCheckin('${id}'); })">📱 ${member.nfcTag ? 'שיוך כרטיס חדש' : 'שיוך NFC'}</button>
                 <button class="btn btn-secondary" onclick="showEditBalance('${id}')">✏️ עריכת יתרה</button>
@@ -688,10 +688,10 @@ function updateMember(id) {
     showToast('עודכן בהצלחה ✓');
 }
 
-function deleteMember(id) {
+async function deleteMember(id) {
     const m = getMembers().find(x => x.id === id);
     const bal = num(m?.balance);
-    if (!confirm('למחוק את ' + (m ? m.name : 'המשתתף') + '?' + (bal > 0 ? '\n\n⚠️ נשארו בכרטיס ' + bal + ' כניסות, והן יימחקו יחד איתו.' : '') + '\n\nהפעולה לא ניתנת לביטול.')) return;
+    if (!(await askYes('למחוק את ' + (m ? m.name : 'המשתתף') + '?' + (bal > 0 ? '\n\n⚠️ נשארו בכרטיס ' + bal + ' כניסות, והן יימחקו יחד איתו.' : '') + '\n\nהפעולה לא ניתנת לביטול.', 'מחיקה'))) return;
     _deleteMemberDoc(id);
     closeModal();
     showToast('משתתף נמחק');
@@ -862,6 +862,7 @@ function updatePayCalc() {
         const m = getMembers().find(x => x.id === document.getElementById('pay-member')?.value);
         display.textContent = '🎟️ העברה מכרטיסייה ישנה — ללא תשלום (הזן כמה כניסות נשארו בכרטיסייה)'
             + (m && m.punchCardMigrated != null ? ` ⚠ למשתתף זה כבר הועברה כרטיסייה (${num(m.punchCardMigrated)} כניסות)` : '');
+        m = getMembers().find(x => x.id === memberId) || m;   // the balance may have changed while the question was open
     } else if (display) {
         display.textContent = bookletPrice > 0
             ? `סה"כ לתשלום: ₪${amount}`
@@ -879,7 +880,7 @@ function showAddPaymentFor(memberId) {
 
 function showAddEntriesFor(memberId) { showAddPaymentFor(memberId); }
 
-function addPayment() {
+async function addPayment() {
     const memberId = document.getElementById('pay-member').value;
     const quantity = parseInt(document.getElementById('pay-quantity').value, 10);
     const note = document.getElementById('pay-note').value.trim();
@@ -892,9 +893,9 @@ function addPayment() {
     if (paymentMethod === 'punchcard') {
         // Transfer from an old paper punch card: no payment, same record as the scan-screen swap.
         if (quantity > 100) { showToast('נא להזין מספר כניסות (1–100)'); return; }
-        const m = getMembers().find(x => x.id === memberId);
+        let m = getMembers().find(x => x.id === memberId);
         if (!m) return;
-        if (m.punchCardMigrated != null && !confirm(`למשתתף זה כבר הועברה כרטיסייה (${num(m.punchCardMigrated)} כניסות). להוסיף שוב?`)) return;
+        if (m.punchCardMigrated != null && !(await askYes(`למשתתף זה כבר הועברה כרטיסייה (${num(m.punchCardMigrated)} כניסות). להוסיף שוב?`))) return;
         _updateMember(memberId, {
             balance: (m.balance || 0) + quantity,
             punchCardMigrated: quantity,
@@ -1559,7 +1560,7 @@ function _assignNfcNative(nfc, memberId, member, url, onDone, wipe) {
                     if (failures >= 3) {
                         await end(isAndroid ? 4000 : 0);
                         closeModal();
-                        alert('שגיאה בכתיבה לכרטיס: ' + msg);
+                        tellUser('שגיאה בכתיבה לכרטיס: ' + msg);
                         return;
                     }
                     const st = document.getElementById('nfc-write-status');
@@ -1572,7 +1573,7 @@ function _assignNfcNative(nfc, memberId, member, url, onDone, wipe) {
         } catch (err) {
             await end();
             closeModal();
-            alert('לא ניתן להפעיל NFC: ' + ((err && err.message) || 'נסה שוב'));
+            tellUser('לא ניתן להפעיל NFC: ' + ((err && err.message) || 'נסה שוב'));
         }
     })();
 }
@@ -1635,7 +1636,7 @@ function assignNfc(memberId, onDone, wipe) {
             if (timedOut) showToast('לא זוהה כרטיס תוך 20 שניות. ודא ש-NFC פעיל, הצמד את הכרטיס לגב הטלפון ונסה שוב.');
             return;
         }
-        alert('שגיאה בכתיבה לכרטיס: ' + (err.name ? err.name + ' - ' : '') + (err.message || 'ודא שהכרטיס ניתן לכתיבה'));
+        tellUser('שגיאה בכתיבה לכרטיס: ' + (err.name ? err.name + ' - ' : '') + (err.message || 'ודא שהכרטיס ניתן לכתיבה'));
     });
 }
 
@@ -2068,8 +2069,8 @@ function addTempGuest() {
     showToast(`${name} נוסף לרשימה עד הבוקר ✓`);
 }
 
-function deleteTempGuest(id) {
-    if (!confirm('להסיר אורח זה מהרשימה?')) return;
+async function deleteTempGuest(id) {
+    if (!(await askYes('להסיר אורח זה מהרשימה?', 'הסרה'))) return;
     _deleteGuest(id);
     showToast('הוסר מהרשימה');
 }
@@ -2435,8 +2436,8 @@ function saveAllSettings() {
     showToast('הגדרות נשמרו ✓');
 }
 
-function deleteTerminal(name) {
-    if (!confirm(`למחוק את המסוף "${name}"?`)) return;
+async function deleteTerminal(name) {
+    if (!(await askYes(`למחוק את המסוף "${name}"?`, 'מחיקה'))) return;
     if (!_db) return;
     _db.collection('settings').doc('main').update({
         knownTerminals: firebase.firestore.FieldValue.arrayRemove(name)
@@ -2459,8 +2460,8 @@ function saveDays() {
 }
 
 async function resetAllData() {
-    if (!confirm('מחיקת כל הכניסות, הרכישות ואיפוס יתרות חברי המועדון?\nהפעולה בלתי הפיכה!')) return;
-    if (!confirm('אישור סופי — להמשיך?')) return;
+    if (!(await askYes('מחיקת כל הכניסות, הרכישות ואיפוס יתרות חברי המועדון?\nהפעולה בלתי הפיכה!', 'מחיקה'))) return;
+    if (!(await askYes('אישור סופי — להמשיך?'))) return;
 
     const batchDelete = async col => {
         const snap = await _db.collection(col).get();

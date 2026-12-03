@@ -130,6 +130,7 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
+    <script src="ask.js?v=1"></script>
     <script src="keyboard.js?v=1"></script>
 <script src="admin-auth.js?v=14"></script>
     <script>
@@ -282,13 +283,13 @@
         }
 
         async function deleteGuest(docId) {
-            if (!confirm('למחוק אורח זה מהרשימה?')) return;
+            if (!(await askYes('למחוק אורח זה מהרשימה?', 'מחיקה'))) return;
             await db.collection('guests').doc(docId).delete();
             await renderActiveGuests();
         }
 
         async function deleteAllGuests() {
-            if (!confirm('למחוק את כל האורחים הזמניים מהרשימה? הפעולה לא ניתנת לביטול.')) return;
+            if (!(await askYes('למחוק את כל האורחים הזמניים מהרשימה? הפעולה לא ניתנת לביטול.', 'מחיקה'))) return;
             const snap = await db.collection('guests').get();
             if (snap.empty) return;
             const batch = db.batch();
@@ -374,7 +375,7 @@
         async function clearMarathonList() {
             const toClear = _marathonMembers.filter(m => (m.marathonSlots || 0) > 0);
             if (toClear.length === 0) { showToast('אין מי לנקות'); return; }
-            if (!confirm('לבטל את הכניסה החופשית למרתון מכל מי שסומן? הפעולה לא ניתנת לביטול.')) return;
+            if (!(await askYes('לבטל את הכניסה החופשית למרתון מכל מי שסומן? הפעולה לא ניתנת לביטול.'))) return;
 
             const batch = db.batch();
             toClear.forEach(m => batch.update(db.collection('members').doc(m.id), { marathonSlots: 0 }));

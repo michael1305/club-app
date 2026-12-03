@@ -85,8 +85,8 @@ function togglePromo(id) {
     if (p) _db.collection('promotions').doc(id).update({ active: p.active === false });
 }
 
-function deletePromo(id) {
+async function deletePromo(id) {
     const p = _promos.find(x => x.id === id);
-    if (!p || !confirm('למחוק את המבצע "' + p.title + '"?')) return;
+    if (!p || !(await askYes('למחוק את המבצע "' + p.title + '"?', 'מחיקה'))) return;
     _db.collection('promotions').doc(id).delete();
 }

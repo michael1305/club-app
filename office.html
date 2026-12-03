@@ -245,6 +245,7 @@
     </div>
 </div>
 
+<script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=1"></script>
 <script src="admin-auth.js?v=14"></script>
 <script>
@@ -363,7 +364,7 @@
         };
         img.src = URL.createObjectURL(file);
     });
-    $('sp-list').addEventListener('click', e => {
+    $('sp-list').addEventListener('click', async e => {
         const pick = e.target.closest('[data-img]');
         if (pick) { spBig = false; spImgFor = Number(pick.dataset.img); spFile.click(); return; }
         const big = e.target.closest('[data-big]');
@@ -373,7 +374,7 @@
         const rm = e.target.closest('[data-noimg]');
         if (rm) { delete specials[Number(rm.dataset.noimg)].image; renderSpecials(); return; }
         const b = e.target.closest('[data-del]'); if (!b) return;
-        if (!confirm('למחוק את האירוע?')) return;
+        if (!(await askYes('למחוק את האירוע?', 'מחיקה'))) return;
         specials.splice(Number(b.dataset.del), 1); renderSpecials();
     });
     $('sp-add').addEventListener('click', () => { specials.push({ date: '', title: '', place: '', kind: 'dance', url: '' }); renderSpecials(); });
@@ -498,7 +499,7 @@
         const q = $('dn-q').value.trim().toLowerCase();
         const list = dances.filter(d => !q || [d.nameHe, d.nameEn, d.performer, d.year].some(v => String(v || '').toLowerCase().includes(q)))
             .sort(byAdded);
-        if (!list.length) { alert('אין ריקודים ליצוא'); return; }
+        if (!list.length) { tellUser('אין ריקודים ליצוא'); return; }
         const btn = $('dn-export'); btn.disabled = true; btn.textContent = '⏳ מכין קובץ...';
         try {
             await loadXlsx();
@@ -517,7 +518,7 @@
             XLSX.utils.book_append_sheet(wb, ws, 'הריקודים שלי');
             const d = new Date(), p = n => String(n).padStart(2, '0');
             XLSX.writeFile(wb, 'הריקודים-שלי-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xlsx');
-        } catch (e) { alert('היצוא נכשל: ' + (e.message || e)); }
+        } catch (e) { tellUser('היצוא נכשל: ' + (e.message || e)); }
         finally { btn.disabled = false; btn.textContent = '📥 יצוא לאקסל'; }
     });
     function setPrev(src) { const p = $('dn-photo-prev'); if (src) p.src = src; else p.removeAttribute('src'); }
@@ -587,7 +588,7 @@
     });
     $('dn-delete').addEventListener('click', async () => {
         const d = dances.find(x => String(x.id) === String(dnEditId));
-        if (!d || !confirm('למחוק את הריקוד "' + d.nameHe + '"? אי אפשר לבטל.')) return;
+        if (!d || !(await askYes('למחוק את הריקוד "' + d.nameHe + '"? אי אפשר לבטל.', 'מחיקה'))) return;
         try {
             await db.collection('dances').doc(String(d.id)).delete();
             dances = dances.filter(x => x !== d); renderDancesAdmin(); $('dn-edit').hidden = true;
@@ -667,12 +668,12 @@
     $('stf-list').addEventListener('click', async e => {
         const nm = e.target.closest('[data-nm]');
         if (nm) {
-            const name = (prompt('שם:') || '').trim().slice(0, 120);
+            const name = ((await askText('שם:')) || '').trim().slice(0, 120);
             if (name) { try { await db.collection('staff').doc(nm.dataset.nm).update({ name }); loadStaff(); } catch (err) { $('stf-msg').textContent = 'השמירה נכשלה: ' + (err.code || err.message); } }
             return;
         }
         const b = e.target.closest('[data-stf]');
-        if (!b || !confirm('להסיר את ' + b.dataset.stf + ' מהצוות?')) return;
+        if (!b || !(await askYes('להסיר את ' + b.dataset.stf + ' מהצוות?', 'הסרה'))) return;
         try { await db.collection('staff').doc(b.dataset.stf).delete(); $('stf-msg').textContent = 'הוסר ✓'; loadStaff(); }
         catch (err) { $('stf-msg').textContent = 'ההסרה נכשלה: ' + (err.code || err.message); }
     });
