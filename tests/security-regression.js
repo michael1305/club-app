@@ -70,6 +70,7 @@ check('worker: number look-ups are limited before they are answered', ['sendOtp'
 // Registering again updates the card: only after the SMS code, and never the birth date already on it
 check('rules: the bot cannot change an existing birth date', rulesCode.includes("hasAny(['birthDate']) || resource.data.get('birthDate', '') in ['', null])"));
 check('worker: details change only after the SMS code', (() => { const b = fnBody('clubLogin'); return b.indexOf('useCode(') > 0 && b.indexOf('updateDetails(') > b.indexOf('useCode('); })());
+check('worker: a phone number can never be registered twice at once', /fsNewMember\(/.test(fnBody('clubRegister')) && /fsNewMember\(/.test(fnBody('clubRegisterAbroad')) && !/fsSet\('members\//.test(worker));
 check('worker: every SMS code has 6 digits', !/String\(1000 \+|\? 100000 : 1000|code\.length !== 4|\[4, 6\]/.test(worker));
 check('public documents never say which staff member saved them', !/updatedBy|sentBy/.test(rulesCode) && ['office.html', 'site-admin.html', 'admin-push.js'].every(f => !/(updatedBy|sentBy):/.test(read(f))));
 // Text inside onclick="fn('...')": the browser decodes HTML entities first, so &#39; must not become a quote

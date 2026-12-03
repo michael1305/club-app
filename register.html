@@ -607,6 +607,7 @@
             async function confirmCode() {
                 const btn = document.getElementById('code-btn'), err = document.getElementById('code-err');
                 const code = document.getElementById('reg-code').value.replace(/\D/g, '');
+                if (btn.disabled) return;   // the phone filled the code in and it is already being checked
                 if (code.length !== 6) { err.textContent = 'נא להקליד את 6 הספרות מה-SMS'; return; }
                 btn.disabled = true; btn.textContent = 'בודק...'; err.textContent = '';
                 try {

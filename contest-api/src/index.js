@@ -337,12 +337,16 @@ async function clubRegister(ctx, b) {
   const code = String(b.code || '').replace(/\D/g, '');
   if (!phone || code.length !== 6) throw new HttpError(400, 'קוד לא תקין');
   const otp = await useCode(ctx, 'clubRegOtps', 'r', phone, code);
-  if (await ctx.fsGet('phones/' + phone)) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
   const doc = newMember(b.member || {}, phone, true);
   await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });
-  await ctx.fsSet('members/' + doc.id, doc);
-  await ctx.fsSet('phones/' + phone, { createdAt: doc.createdAt });
-  return { id: doc.id, ...(await staffLogin(ctx, phone)) };
+  let id = doc.id;
+  if (!(await ctx.fsNewMember(doc, phone))) {
+    // Already a member (the phone sent the code twice): the code proved the number, so it opens the card they have
+    const m = await memberByPhone(ctx, phone);
+    if (!m) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
+    id = m.id;
+  }
+  return { id, ...(await staffLogin(ctx, phone)) };
 }
 // Checks the form and builds the member. verified: the phone was proven by SMS (Israel); otherwise abroad, where the city is optional
 function newMember(m, phone, verified) {
@@ -391,8 +395,7 @@ async function clubRegisterAbroad(ctx, req, b) {
     }
     throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
   }
-  await ctx.fsSet('members/' + doc.id, doc);
-  await ctx.fsSet('phones/' + key, { createdAt: doc.createdAt });
+  if (!(await ctx.fsNewMember(doc, key))) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
   return { id: doc.id };
 }
 
@@ -406,6 +409,8 @@ async function clubLeave(ctx, b) {
   if (Number(m.balance) > 0) throw new HttpError(409, 'נשארו כניסות בכרטיס');
   let key = String(m.phone || '').replace(/\D/g, '');
   if (key.startsWith('972')) key = '0' + key.slice(3);
+  // Two cards with one number: the number stays taken as long as one of them is left
+  if (normalizePhone(key) && ((await memberByPhone(ctx, key)) || {}).shared) key = '';
   const base = FS_BASE.split('/v1/')[1];
   if (!(await ctx.fsDeleteMany([base + '/members/' + id, ...(key && key.length <= 20 ? [base + '/phones/' + key] : [])]))) throw new HttpError(500, 'המחיקה נכשלה');
   return { ok: true };
@@ -786,6 +791,22 @@ class Ctx {
       body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFs(v)])) })
     });
     if (!r.ok) throw new Error(`fsSet ${path}: ${r.status} ${await r.text()}`);
+  }
+  // The member and their phone number in one step: two requests at the same moment cannot both register it → false if it is taken
+  async fsNewMember(doc, key) {
+    const base = FS_BASE.split('/v1/')[1] + '/', fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, toFs(v)]));
+    const r = await fetch(FS_BASE.replace(/\/documents$/, '/documents:commit'), {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes: [
+        { update: { name: base + 'phones/' + key, fields: fields({ createdAt: doc.createdAt }) }, currentDocument: { exists: false } },
+        { update: { name: base + 'members/' + doc.id, fields: fields(doc) }, currentDocument: { exists: false } }
+      ] })
+    });
+    if (r.ok) return true;
+    // Taken: "already exists", or refused by the rules (the bot may not change a number that is there)
+    if (await this.fsGet('phones/' + key)) return false;
+    throw new Error('fsNewMember: ' + r.status + ' ' + await r.text());
   }
   // Read-change-write that fails if anyone else wrote the doc in between. change() → new data, or null to refuse.
   // create: a missing doc counts as {} and is created.

@@ -189,7 +189,7 @@ function _updateMember(id, fields) {
 function _deleteMemberDoc(id) {
     if (!_db) return;
     const old = getMembers().find(m => m.id === id);
-    if (old) _clearPhoneIndex(old.phone, id);
+    if (old && !findMemberByPhone(old.phone, id)) _clearPhoneIndex(old.phone, id);   // a second card with this number keeps it
     _db.collection('members').doc(id).collection('checkins').get()
         .then(snap => Promise.all(snap.docs.map(d => d.ref.delete()))).catch(() => {});
     _db.collection('members').doc(id).delete();
