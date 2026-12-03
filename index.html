@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="manifest" href="manifest.json">
     <title>מועדון מחול ישראלי</title>
-    <script src="i18n.js?v=17"></script>
+    <script src="i18n.js?v=18"></script>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <style>
@@ -308,7 +308,12 @@
         .tab-join-ico { width: 46px; height: 46px; margin-top: -22px; border-radius: 50%; background: linear-gradient(160deg, #e2c174, var(--gold)); color: var(--ink); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(201,162,74,.55), 0 0 0 4px #fff; }
         .tab-join-ico svg { width: 24px; height: 24px; }
         .dd-btns .on { background: var(--ink); color: #fff; border-color: var(--ink); }
-        .ev-head-sm { padding-top: max(56px, calc(env(safe-area-inset-top) + 44px)); padding-bottom: 22px; }
+        /* compact header: back button and title on one row */
+        .ev-head-sm { padding: max(12px, env(safe-area-inset-top)) 62px 12px; gap: 0; border-radius: 0 0 22px 22px; min-height: 40px; justify-content: center; }
+        .ev-head-sm .ev-back { top: max(10px, calc(env(safe-area-inset-top) - 2px)); }
+        .ev-head-sm h1 { font-size: 1.3rem; line-height: 1.25; }
+        .ev-head-sm .ev-date { font-size: .88rem; }
+        .ev-head:not(.ev-head-sm) { padding-top: max(46px, calc(env(safe-area-inset-top) + 36px)); padding-bottom: 20px; }
         .dn-q { width: 100%; box-sizing: border-box; margin-top: 16px; padding: 13px 16px; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; font: inherit; font-size: 1rem; }
         .dn-forms { margin: 10px 0 12px; }
         .dn-list { display: flex; flex-direction: column; gap: 8px; }
@@ -333,6 +338,10 @@
         .cal-ev b { font-weight: 700; }
         .cal-ev small { display: block; color: var(--muted); font-weight: 400; }
         .cal-ev.warn small { color: var(--red); }
+        .cal-ev { align-items: center; } .cal-txt { flex: 1; min-width: 0; }
+        .cal-link { cursor: pointer; } .cal-more { color: var(--red); font-weight: 800; }
+        .cal-add { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 10px; font: inherit; font-size: .82rem; font-weight: 700; color: var(--ink); cursor: pointer; white-space: nowrap; }
+        .ev-head-sm .soon-tag { display: none; }
         .soon-logo.full, .ev-logo.full { padding: 0; overflow: hidden; background: #0d1b45; }
         .soon-logo.full { width: 76px; }
         .soon-logo.full img, .ev-logo.full img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
@@ -605,7 +614,7 @@
     </main>
 
     <main id="screen-beginners" class="screen ev">
-        <header class="ev-head">
+        <header class="ev-head ev-head-sm">
             <button class="ev-back" data-go="menu" aria-label="חזרה">→</button>
             <span class="soon-tag gold">חוג חדש למתחילים</span>
             <h1>ריקודי עם מהצעד הראשון</h1>
@@ -683,6 +692,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
-    <script src="home.js?v=46"></script>
+    <script src="home.js?v=47"></script>
 </body>
 </html>

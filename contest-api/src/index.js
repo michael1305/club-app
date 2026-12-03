@@ -66,6 +66,7 @@ export default {
       if (path === '/api/picks' && req.method === 'GET') return json(200, await getPicks(ctx, req));
       if (path === '/api/vote/send-otp' && req.method === 'POST') return json(200, await voteSendOtp(ctx, req, await body(req)));
       if ((path === '/api/vote/verify' || path === '/api/vote/verify-otp') && req.method === 'POST') return json(200, await voteVerify(ctx, await body(req)));
+      if (path === '/api/ics' && req.method === 'GET') return icsFile(new URL(req.url).searchParams, cors);
       if (path === '/api/club/send-otp' && req.method === 'POST') return json(200, await clubSendOtp(ctx, req, await body(req)));
       if (path === '/api/club/register' && req.method === 'POST') return json(200, await clubRegister(ctx, await body(req)));
       if (path === '/api/vote/member' && req.method === 'POST') return json(200, await voteMember(ctx, await body(req)));
@@ -283,6 +284,22 @@ async function voteMember(ctx, b) {
   if (city.length < 2) return { ...details, needCity: true };
   await ctx.fsSet('contestVoters/' + phone, { name, city, email, verifiedAt: new Date().toISOString(), consent: CONSENT_TEXT, via: 'member', ...(tester ? { test: true } : {}) });
   return { ...details, city, token: await ctx.makeToken(phone, 'v'), voted: false, picks: null, test: tester };
+}
+
+// ---------------- "add to calendar" for iPhone: a real .ics file (Calendar opens it) ----------------
+// GET /api/ics?t=title&s=20261206T191500|20261206&e=...&p=place   (all-day when s has no time)
+function icsFile(q, cors) {
+  const clean = v => String(v || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 200).replace(/[\\;,]/g, m => '\\' + m);
+  const s = String(q.get('s') || ''), e = String(q.get('e') || '');
+  const allDay = /^\d{8}$/.test(s) && /^\d{8}$/.test(e), timed = /^\d{8}T\d{6}$/.test(s) && /^\d{8}T\d{6}$/.test(e);
+  if (!allDay && !timed) return new Response('bad dates', { status: 400, headers: cors });
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//gadibitton//club//HE', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    'UID:' + s + '-' + crypto.randomUUID() + '@club.gadibitton.co.il',
+    'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
+    allDay ? 'DTSTART;VALUE=DATE:' + s : 'DTSTART;TZID=Asia/Jerusalem:' + s,
+    allDay ? 'DTEND;VALUE=DATE:' + e : 'DTEND;TZID=Asia/Jerusalem:' + e,
+    'SUMMARY:' + clean(q.get('t')), 'LOCATION:' + clean(q.get('p')), 'URL:https://club.gadibitton.co.il/', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  return new Response(ics, { status: 200, headers: { ...cors, 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'inline; filename="event.ics"' } });
 }
 
 // ---------------- club registration with an SMS code ----------------

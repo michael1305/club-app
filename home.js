@@ -522,7 +522,29 @@
     }
     const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
     const WD = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+    // "Add to calendar": iPhone → .ics (opens the Calendar app), others → Google Calendar
+    let CAL_ADD = [];
+    const IS_IOS_DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    function addToCalendar(c) {
+        const dd = s => s.replace(/-/g, '');
+        let start, end, allDay = !c.time;
+        if (allDay) { const e = new Date(c.to + 'T12:00:00'); e.setDate(e.getDate() + 1); start = dd(c.from); end = isoDay(e).replace(/-/g, ''); }
+        else {
+            const [hh, mm] = c.time.split(':').map(Number), b = new Date(c.date + 'T00:00:00'); b.setHours(hh, mm);
+            const e = new Date(b.getTime() + (c.mins || 180) * 60000), t = x => isoDay(x).replace(/-/g, '') + 'T' + pad(x.getHours()) + pad(x.getMinutes()) + '00';
+            start = t(b); end = t(e);
+        }
+        const title = c.title + ' · מחול ישראלי';
+        if (IS_IOS_DEV) {
+            location.href = 'https://club-contest-api.contest-api.workers.dev/api/ics?t=' + encodeURIComponent(title) + '&s=' + start + '&e=' + end + '&p=' + encodeURIComponent(c.place || '');
+            return;
+        }
+        const u = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) + '&dates=' + start + '/' + end +
+            (allDay ? '' : '&ctz=Asia/Jerusalem') + '&location=' + encodeURIComponent(c.place || '') + '&details=' + encodeURIComponent('https://club.gadibitton.co.il/');
+        window.open(u, '_blank', 'noopener');
+    }
     function renderCalendar() {
+        CAL_ADD = [];
         const now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), 1);
         const danceDays = SESSIONS.map(s => s.dow);
         const months = [];
@@ -536,21 +558,35 @@
                 if (h && h.m === hm && h.d === hd) mo.items.push({ k: 'hol', day: new Date(d), title: name, warn: yt && danceDays.includes(d.getDay()) });
             });
             if (atzmautShift(d, h)) mo.items.push({ k: 'hol', day: new Date(d), title: 'יום העצמאות', warn: false });
-            CAL_EVENTS.forEach(ev => { if (ev.from === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: ev.title, note: ev.note + ' · ' + Number(ev.from.slice(8)) + '-' + Number(ev.to.slice(8)) + '.' + Number(ev.to.slice(5, 7)) + '.' + ev.to.slice(0, 4), screen: ev.screen }); });
-            SPECIALS.forEach(x => { if (x.date === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: x.ico + ' ' + x.title, note: x.url ? '' : x.place }); });
+            CAL_EVENTS.forEach(ev => { if (ev.from === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: ev.title, note: ev.note + ' · ' + Number(ev.from.slice(8)) + '-' + Number(ev.to.slice(8)) + '.' + Number(ev.to.slice(5, 7)) + '.' + ev.to.slice(0, 4), screen: ev.screen,
+                cal: { title: ev.title, from: ev.from, to: ev.to, place: ev.note } }); });
+            SPECIALS.forEach(x => {
+                if (x.date !== ymd(d)) return;
+                const s = SESSIONS.find(z => z.dow === d.getDay());   // our dance night that day → its time and hall
+                mo.items.push({ k: 'event', day: new Date(d), title: x.ico + ' ' + x.title, note: x.url ? (s ? s.short + ' · ' + s.time : '') : x.place + (s ? ' · ' + s.time : ''), url: x.url,
+                    cal: s ? { title: x.title, date: x.date, time: s.time, mins: s.durationMin, place: s.place } : { title: x.title, from: x.date, to: x.date, place: x.place } });
+            });
         }
         const sNames = SESSIONS.map(s => s.day + ' ' + s.short).join(' · ');
         $('cal-list').innerHTML = '<div class="cal-box" style="margin-top:12px"><div class="cal-ev"><span class="cd"><i class="k-dance"></i>כל שבוע</span><span><b>הרקדות קבועות</b><small>' + esc(sNames) + '</small></span></div></div>' + months.map(mo => {
             mo.items.sort((a, b) => a.day - b.day);
             if (!mo.items.length) return '';
             return '<section class="cal-month"><h2>' + MONTHS[mo.m] + ' ' + mo.yy + '</h2><div class="cal-box">' +
-                mo.items.map(it => '<div class="cal-ev' + (it.warn ? ' warn' : '') + '"' + (it.screen ? ' data-cal-screen="' + it.screen + '" style="cursor:pointer"' : '') + '>' +
+                mo.items.map(it => { if (it.cal) CAL_ADD.push(it.cal); return '<div class="cal-ev' + (it.warn ? ' warn' : '') + ((it.screen || it.url) ? ' cal-link' : '') + '"' + (it.screen ? ' data-cal-screen="' + it.screen + '"' : '') + (it.url ? ' data-cal-url="' + esc(it.url) + '"' : '') + '>' +
                     '<span class="cd"><i class="k-' + it.k + '"></i>' + WD[it.day.getDay()] + ' ' + it.day.getDate() + '.' + (it.day.getMonth() + 1) + '</span>' +
-                    '<span><b>' + esc(it.title) + '</b>' + (it.note ? '<small>' + esc(it.note) + '</small>' : '') + (it.warn ? '<small>ייתכן שינוי בהרקדה — נעדכן</small>' : '') + '</span></div>').join('') +
+                    '<span class="cal-txt"><b>' + esc(it.title) + ((it.screen || it.url) ? ' <span class="cal-more">←</span>' : '') + '</b>' + (it.note ? '<small>' + esc(it.note) + '</small>' : '') + (it.warn ? '<small>ייתכן שינוי בהרקדה — נעדכן</small>' : '') + '</span>' +
+                    (it.cal ? '<button type="button" class="cal-add" data-cal-add="' + (CAL_ADD.length - 1) + '" aria-label="הוספה ליומן: ' + esc(it.title) + '">📅 ליומן</button>' : '') + '</div>'; }).join('') +
                 '</div></section>';
         }).join('');
     }
-    $('cal-list').addEventListener('click', e => { const r = e.target.closest('[data-cal-screen]'); if (r) show(r.dataset.calScreen); });
+    $('cal-list').addEventListener('click', e => {
+        const a = e.target.closest('[data-cal-add]');
+        if (a) { addToCalendar(CAL_ADD[Number(a.dataset.calAdd)]); return; }
+        const r = e.target.closest('[data-cal-screen]');
+        if (r) { show(r.dataset.calScreen); return; }
+        const u = e.target.closest('[data-cal-url]');
+        if (u) location.href = u.dataset.calUrl;
+    });
     ON_SHOW.calendar = renderCalendar;
 
     // ---------- live details from the dance site's editor (sitePages, public read over REST) ----------
