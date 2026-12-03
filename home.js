@@ -987,4 +987,18 @@
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
     }
+
+    // A phone keeps the app alive in the background for days. When it comes back to the front,
+    // check whether a newer version was published (home.js?v=N in index.html) and reload into it.
+    const myVer = (/home\.js\?v=(\d+)/.exec((document.querySelector('script[src*="home.js"]') || {}).src || '') || [])[1];
+    let lastCheck = Date.now();
+    document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState !== 'visible' || !myVer || Date.now() - lastCheck < 20000) return;
+        lastCheck = Date.now();
+        try {
+            const html = await (await fetch('index.html', { cache: 'no-store' })).text();
+            const v = (/home\.js\?v=(\d+)/.exec(html) || [])[1];
+            if (v && v !== myVer) location.reload();
+        } catch (e) { /* offline — keep the current version */ }
+    });
 })();
