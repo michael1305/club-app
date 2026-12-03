@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=36"></script>
+    <script src="i18n.js?v=37"></script>
     <script src="keyboard.js?v=2"></script>
     <script src="cities.js?v=3"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
@@ -240,7 +240,7 @@
                 <div class="reg-field">
                     <label for="reg-email">אימייל <span id="email-opt" style="font-weight:400;color:var(--text-light)">(אופציונלי)</span></label>
                     <input type="email" id="reg-email" aria-describedby="err-email" placeholder="israel@example.com" autocomplete="email">
-                    <div class="reg-error" id="err-email" role="alert">נא להזין כתובת אימייל — לשם נשלח הקוד</div>
+                    <div class="reg-error" id="err-email" role="alert">נא להזין כתובת אימייל</div>
                 </div>
 
                 <div class="reg-field" id="reg-city-field">
@@ -346,7 +346,7 @@
                 document.getElementById('reg-city-field').hidden = isAbroad();
                 document.getElementById('phone-il').hidden = !isAbroad();
                 const byMail = isAbroad() && !/^05\d{8}$/.test(normalizePhone(phoneIn.value));   // an Israeli mobile gets an SMS anywhere
-                document.getElementById('email-opt').textContent = byMail ? '(לשם יישלח קוד)' : '(אופציונלי)';
+                document.getElementById('email-opt').textContent = byMail ? '(חובה, לשם יישלח הקוד)' : isAbroad() ? '(חובה)' : '(אופציונלי)';
                 phoneIn.placeholder = isAbroad() ? '+1 212 555 0123' : '050-0000000';
             }
             countrySel.addEventListener('change', countryChanged);
@@ -506,7 +506,7 @@
                 if (!cityOk) valid = false;
 
                 const israeli = /^05\d{8}$/.test(normalizePhone(phone));
-                const emailOk = !abroad || israeli || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+                const emailOk = !abroad || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
                 document.getElementById('err-email').classList.toggle('show', !emailOk);
                 document.getElementById('reg-email').classList.toggle('error', !emailOk);
                 if (!emailOk) valid = false;
