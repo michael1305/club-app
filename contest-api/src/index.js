@@ -13,7 +13,8 @@
 //   POST /api/vote/verify   {phone, code}            → {token, voted, picks}
 //   POST /api/club/send-otp {phone, ios}            → SMS code to a NEW club member (phone not registered yet)
 //   POST /api/club/register {phone, code, member}   → checks the code, creates members/{id} + phones/{phone} → {id}
-//   POST /api/club/register-abroad {phone, member}  → a member living abroad: no SMS, no city (never an Israeli mobile) → {id}
+//   POST /api/club/abroad-otp      {phone, member}  → a member living abroad (never an Israeli mobile): code by email
+//   POST /api/club/register-abroad {phone, code, member}  → checks that code → {id}
 //   POST /api/club/login-otp {phone, ios}           → 6-digit SMS code to an EXISTING member (new phone, no card at hand)
 //   POST /api/club/login    {phone, code}           → {id, staff?} that member's card (staff: their back-office user)
 //   POST /api/staff/check    {memberId}              → {staff, phone?, role?}: is this club member on the staff list
@@ -39,6 +40,7 @@
 //   MICROPAY_TOKEN, MICROPAY_FROM  — same Micropay account as camp2026 / dance-lock (sender must be pre-approved)
 //   CONTEST_BOT_PASSWORD           — password of the bot Firebase user
 //   SESSION_SECRET                 — HMAC key for session tokens + OTP hashes
+//   MAIL_URL, MAIL_KEY             — the script that sends email codes (google-mail.gs), and the key it expects
 
 const FB_API_KEY = 'AIzaSyCOBQNSRju9Fgxy3_DZAWapzuyv0DoUUCo';
 const FB_PROJECT = 'club-app-8f954';
@@ -77,7 +79,8 @@ export default {
       if (path === '/api/ics' && req.method === 'GET') return icsFile(new URL(req.url).searchParams, cors);
       if (path === '/api/club/send-otp' && req.method === 'POST') return json(200, await clubSendOtp(ctx, req, await body(req)));
       if (path === '/api/club/register' && req.method === 'POST') return json(200, await clubRegister(ctx, await body(req)));
-      if (path === '/api/club/register-abroad' && req.method === 'POST') return json(200, await clubRegisterAbroad(ctx, req, await body(req)));
+      if (path === '/api/club/abroad-otp' && req.method === 'POST') return json(200, await clubAbroadOtp(ctx, req, await body(req)));
+      if (path === '/api/club/register-abroad' && req.method === 'POST') return json(200, await clubRegisterAbroad(ctx, await body(req)));
       if (path === '/api/club/leave' && req.method === 'POST') return json(200, await clubLeave(ctx, await body(req)));
       if (path === '/api/dances' && req.method === 'GET') return new Response(await dancesPage(ctx, new URL(req.url).searchParams.get('page') || ''), { headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
       if (path === '/api/club/login-otp' && req.method === 'POST') return json(200, await clubLoginOtp(ctx, req, await body(req)));
@@ -270,8 +273,8 @@ async function voteVerify(ctx, b) {
 // If the phone was proven at registration (SMS code, phoneVerifiedAt) or the team registered them,
 // they vote straight away. Older self-registrations were never proven: they get the details only,
 // and the page sends the SMS code (/send-otp + /verify).
-// Members abroad (number not Israeli, country not Israel) vote without a code (the owner's decision, 2026-12-03);
-// their country stands in for the city, so these votes are easy to spot in the back office.
+// Members abroad (number not Israeli, country not Israel) proved their email instead; older cards do it now (needEmail →
+// the registration page). Their country stands in for the city, so these votes are easy to spot in the back office.
 async function voteMember(ctx, b) {
   const id = String(b.memberId || '');
   if (!/^[A-Za-z0-9_.-]{4,100}$/.test(id)) throw new HttpError(404, 'חבר המועדון לא נמצא');
@@ -283,6 +286,7 @@ async function voteMember(ctx, b) {
   if (!phone) throw new HttpError(422, 'אין במועדון מספר נייד לחבר הזה');
   const name = cleanText(m.name, 80), email = cleanText(m.email, 120).toLowerCase();
   const details = { name, phone, email, city: cleanText(abroad ? m.country : m.city, 60) };
+  if (abroad && m.registeredSelf && !m.emailVerifiedAt) return { ...details, needEmail: true };
   if (!(abroad || m.phoneVerifiedAt || !m.registeredSelf)) return details;
   const tester = await isTester(ctx, phone);
   const voter = (await ctx.fsGet('contestVoters/' + phone)) || {};
@@ -331,6 +335,7 @@ async function clubSendOtp(ctx, req, b) {
   return { ok: true };
 }
 
+const MAIL_RE = /^[^\s@,;:<>"()]+@[^\s@,;:<>"()]+\.[a-z0-9-]{2,}$/i;   // one plain address
 const PHOTO_RE = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/;
 async function clubRegister(ctx, b) {
   const phone = normalizePhone(b.phone);
@@ -371,32 +376,72 @@ function newMember(m, phone, verified) {
   return doc;
 }
 
-// Members abroad cannot get our SMS, so their number is not proven: no phoneVerifiedAt (voting still needs a code), and an
-// Israeli mobile is refused here, so nobody can take an Israeli number by choosing another country.
-// Coming back on a new phone: the same number with the same birth date opens the existing card.
-const ABROAD_IP_PER_HOUR = 10, ABROAD_PER_DAY = 300;
-async function clubRegisterAbroad(ctx, req, b) {
-  const m = b.member || {}, raw = String(b.phone || '').trim();
+// Members abroad cannot get our SMS: the code goes to their email (emailVerifiedAt; the phone number itself is not proven).
+// An Israeli mobile is refused here, so nobody can take an Israeli number by choosing another country.
+// Coming back on a new phone: the same number, birth date and email open the existing card.
+const ABROAD_IP_PER_HOUR = 10, ABROAD_PER_DAY = 300, CARDS_PER_EMAIL = 2;   // a couple may share one address
+function abroadForm(b) {
+  const raw = String(b.phone || '').trim();
   const key = raw.replace(/\D/g, '').replace(/^00/, ''), intl = /^(\+|00)/.test(raw);
-  const country = cleanText(m.country, 60);
+  const m = { ...(b.member || {}) }, country = cleanText(m.country, 60), email = m.email = cleanText(m.email, 120).toLowerCase();
   if (!country || country === 'ישראל') throw new HttpError(400, 'נא לבחור ארץ');
   if (key.startsWith('972') || normalizePhone(key)) throw new HttpError(400, 'למספר נייד ישראלי נשלח קוד ב-SMS');
   if (key.length < 7 || key.length > 15) throw new HttpError(400, 'נא להזין מספר טלפון תקין');
-  const doc = newMember(m, intl ? '+' + key : key, false);
-  await hitIp(ctx, req, 'abroad-ip', ABROAD_IP_PER_HOUR);
-  await hit(ctx, 'abroad-phone-' + key, 5, 864e5, 'יותר מדי בקשות — נסו שוב מחר');   // birth date guesses for one number
-  await hitDay(ctx, 'abroad-day', ABROAD_PER_DAY);
+  if (!MAIL_RE.test(email)) throw new HttpError(400, 'נא להזין כתובת אימייל — לשם נשלח הקוד');
+  return { key, m, email, doc: newMember(m, intl ? '+' + key : key, false) };
+}
+// The card this form may open, or null for a new member
+async function abroadCard(ctx, { key, email, doc }) {
+  let me = null;
   if (await ctx.fsGet('phones/' + key)) {
-    const found = await ctx.fsFind('members', 'phone', [key, '+' + key], ['birthDate', 'phoneVerifiedAt']);
-    const me = found.find(x => x.birthDate === doc.birthDate && !x.phoneVerifiedAt);
-    if (me) {
-      if (found.length === 1) await updateDetails(ctx, me.id, m, false);
-      return { id: me.id };
-    }
-    throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
+    const found = await ctx.fsFind('members', 'phone', [key, '+' + key], ['birthDate', 'phoneVerifiedAt', 'email', 'emailVerifiedAt']);
+    me = found.find(x => x.birthDate === doc.birthDate && !x.phoneVerifiedAt);
+    if (!me) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
+    if (me.emailVerifiedAt && me.email && String(me.email).toLowerCase() !== email) throw new HttpError(409, 'המספר הזה רשום עם כתובת אימייל אחרת. נא להזין אותה, או לפנות אלינו');
+    me.shared = found.length > 1;
   }
-  if (!(await ctx.fsNewMember(doc, key))) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
-  return { id: doc.id };
+  const same = (await ctx.fsFind('members', 'email', [email], ['emailVerifiedAt'])).filter(x => x.emailVerifiedAt && !(me && x.id === me.id));
+  if (same.length >= CARDS_PER_EMAIL) throw new HttpError(409, 'כתובת האימייל הזו כבר רשומה במועדון עם מספר אחר');
+  return me;
+}
+async function clubAbroadOtp(ctx, req, b) {
+  const f = abroadForm(b), path = 'contestVoteLimits/mail-' + f.key;
+  await hitIp(ctx, req, 'abroad-ip', ABROAD_IP_PER_HOUR);
+  await hit(ctx, 'abroad-phone-' + f.key, 5, 864e5, 'יותר מדי בקשות — נסו שוב מחר');   // birth date guesses for one number
+  await hit(ctx, 'abroad-mail-' + (await ctx.hmac('mail:' + f.email)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24), 5, 864e5, 'יותר מדי בקשות — נסו שוב מחר');
+  await hitDay(ctx, 'abroad-day', ABROAD_PER_DAY);
+  await abroadCard(ctx, f);
+  const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+  const rec = await newCode(ctx, 'contestVoteLimits', 'mail:' + f.email, 'mail-' + f.key, code);
+  await sendMail(ctx, f.email, code, () => ctx.fsSet(path, { ...rec, sentAt: 0 }).catch(() => {}));
+  return { ok: true };
+}
+async function clubRegisterAbroad(ctx, b) {
+  const code = String(b.code || '').replace(/\D/g, '');
+  if (code.length !== 6) throw new HttpError(400, 'קוד לא תקין — רעננו את הדף ונסו שוב');
+  const f = abroadForm(b), path = 'contestVoteLimits/mail-' + f.key;
+  const otp = await useCode(ctx, 'contestVoteLimits', 'mail:' + f.email, 'mail-' + f.key, code);
+  await ctx.fsSet(path, { ...otp, codeHash: '', attempts: 5 });   // one use, also when the birth date is wrong
+  const me = await abroadCard(ctx, f), now = new Date().toISOString();
+  if (me) {
+    if (!me.shared) await updateDetails(ctx, me.id, f.m, false);
+    if (!me.emailVerifiedAt) await ctx.fsUpdate('members/' + me.id, { email: f.email, emailVerifiedAt: now });
+    return { id: me.id };
+  }
+  if (!(await ctx.fsNewMember({ ...f.doc, emailVerifiedAt: now }, f.key))) throw new HttpError(409, 'מספר טלפון זה כבר רשום במועדון');
+  return { id: f.doc.id };
+}
+// The code is sent from the club's own Google account, by a small script there (contest-api/google-mail.gs)
+async function sendMail(ctx, to, code, unblock) {
+  let txt = '';
+  try {
+    const r = await fetch(ctx.env.MAIL_URL, { method: 'POST', body: JSON.stringify({ key: ctx.env.MAIL_KEY, to, code }), signal: AbortSignal.timeout(20000) });
+    txt = (await r.text()).slice(0, 80);
+  } catch (e) { txt = 'fetch ' + (e && e.name); }
+  if (txt === 'OK') return;
+  console.error('mail', txt);
+  await unblock();
+  throw new HttpError(502, 'שליחת המייל נכשלה, נסו שוב בעוד רגע');
 }
 
 // A member leaves the club: the page deletes their history, then this removes the member and frees their phone number.

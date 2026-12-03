@@ -476,6 +476,11 @@ async function memberLogin(city) {
     if (j.voted) { S.voted = true; if (j.picks) S.picks = { circle: [], couple: [], line: [], ...j.picks }; keep(); showDone(); return; }
     keep(); openPick(); return;
   }
+  if (j.needEmail) {   // lives abroad and has not proven an email yet: the registration page does it and comes back here
+    try { sessionStorage.setItem('club_new_phone', '+' + j.phone); } catch (e) { /* private mode */ }
+    location.href = 'register.html?next=vote' + (TEST ? '&test=1' : '') + '&name=' + encodeURIComponent(S.name) + '&phone=' + encodeURIComponent('+' + j.phone) + (S.email ? '&email=' + encodeURIComponent(S.email) : '');
+    return;
+  }
   if (j.needCity || S.city.length < 2) { _cityThenToken = !!j.needCity; $('m-city').value = ''; $('city-err').textContent = ''; show('s-city'); $('m-city').focus(); return; }
   toConfirm();
 }

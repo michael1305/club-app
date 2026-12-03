@@ -137,7 +137,7 @@ service cloud.firestore {
 
     // ---------------- members ----------------
     function memberCreateOk(d, memberId) {
-      return d.keys().hasOnly(['id','name','phone','email','city','country','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp','termsAt','termsVote','phoneVerifiedAt'])
+      return d.keys().hasOnly(['id','name','phone','email','city','country','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp','termsAt','termsVote','phoneVerifiedAt','emailVerifiedAt'])
         && d.id is string && d.id == memberId
         && d.name is string && d.name.size() > 0 && d.name.size() < 120
         && (!('phone' in d) || (d.phone is string && d.phone.size() < 40))
@@ -162,7 +162,8 @@ service cloud.firestore {
         && (!('consentAt' in d) || isDateishBounded(d.consentAt, 40))
         && (!('termsAt' in d) || isDateishBounded(d.termsAt, 40))
         && (!('termsVote' in d) || d.termsVote is bool)
-        && (!('phoneVerifiedAt' in d) || isDateishBounded(d.phoneVerifiedAt, 40));
+        && (!('phoneVerifiedAt' in d) || isDateishBounded(d.phoneVerifiedAt, 40))
+        && (!('emailVerifiedAt' in d) || isDateishBounded(d.emailVerifiedAt, 40));
     }
 
     function memberUpdateOk(newData, oldData, memberId) {
@@ -215,9 +216,9 @@ service cloud.firestore {
       allow update: if clubStaff() && memberUpdateOk(request.resource.data, resource.data, memberId)
         || signedIn() && memberUpdateOk(request.resource.data, resource.data, memberId)
            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp'])
-        // a member who registers again (Worker, after the SMS code; abroad: phone + birth date): new details, but the first birth date stays
+        // a member who registers again (Worker, after the SMS code; abroad: email code + birth date): new details, but the first birth date stays
         || contestBot() && memberUpdateOk(request.resource.data, resource.data, memberId)
-           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','email','city','country','photo','birthDate','marketingConsent','consentText','consentAt','phoneVerifiedAt'])
+           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','email','city','country','photo','birthDate','marketingConsent','consentText','consentAt','phoneVerifiedAt','emailVerifiedAt'])
            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['birthDate']) || resource.data.get('birthDate', '') in ['', null])
         || guestStaff() && memberUpdateOk(request.resource.data, resource.data, memberId)
            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marathonSlots']);

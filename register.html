@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=35"></script>
+    <script src="i18n.js?v=36"></script>
     <script src="keyboard.js?v=2"></script>
     <script src="cities.js?v=3"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
@@ -237,8 +237,9 @@
                 </div>
 
                 <div class="reg-field">
-                    <label for="reg-email">אימייל <span style="font-weight:400;color:var(--text-light)">(אופציונלי)</span></label>
-                    <input type="email" id="reg-email" placeholder="israel@example.com" autocomplete="email">
+                    <label for="reg-email">אימייל <span id="email-opt" style="font-weight:400;color:var(--text-light)">(אופציונלי)</span></label>
+                    <input type="email" id="reg-email" aria-describedby="err-email" placeholder="israel@example.com" autocomplete="email">
+                    <div class="reg-error" id="err-email" role="alert">נא להזין כתובת אימייל — לשם נשלח הקוד</div>
                 </div>
 
                 <div class="reg-field" id="reg-city-field">
@@ -284,12 +285,13 @@
                 <p class="reg-privacy">מסירת הפרטים היא מרצונך ואינה חובה לפי חוק. הפרטים ישמשו לניהול הכרטיסייה, לזיהוי בכניסה ולקשר בנושא פעילות המועדון, ולא יועברו לאחרים. פרטים נוספים ב<a href="privacy.html">מדיניות הפרטיות</a>.</p>
             </div>
             <div id="reg-code-section" hidden>
-                <div class="code-title">אימות הטלפון</div>
+                <div class="code-title" id="code-title">אימות הטלפון</div>
                 <p id="code-known" class="code-sub" hidden style="color:var(--red);font-weight:700">המספר הזה כבר רשום במועדון. הקלידו את הקוד, והכרטיס שלכם ייפתח עם הפרטים שמילאתם. תאריך הלידה נשאר כפי שנרשם בפעם הראשונה.</p>
-                <p class="code-sub">שלחנו קוד בן 6 ספרות ב-SMS למספר <b id="code-phone" dir="ltr"></b>. אם לא הגיע תוך דקה, בדקו ב"שולחים לא מוכרים".</p>
+                <p class="code-sub" id="code-mail-sub" hidden><span>שלחנו קוד בן 6 ספרות לכתובת</span> <b id="code-mail" dir="ltr"></b><br><span>אם לא הגיע תוך דקה, בדקו בתיקיית הספאם.</span></p>
+                <p class="code-sub" id="code-sms-sub">שלחנו קוד בן 6 ספרות ב-SMS למספר <b id="code-phone" dir="ltr"></b>. אם לא הגיע תוך דקה, בדקו ב"שולחים לא מוכרים".</p>
                 <p id="code-test" class="code-sub" hidden style="color:#8a6a1f;font-weight:700">🧪 מספר בדיקה — לא נשלח SMS, הקוד כבר ממולא</p>
                 <div class="reg-field">
-                    <label for="reg-code">קוד מה-SMS</label>
+                    <label for="reg-code" id="code-label">קוד מה-SMS</label>
                     <input type="text" id="reg-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" dir="ltr" style="text-align:center;font-size:1.6rem;letter-spacing:.4em">
                 </div>
                 <button class="reg-submit" id="code-btn">אישור</button>
@@ -336,11 +338,12 @@
             let _photoDataUrl = null;
             cityField(document.getElementById('reg-city'), document.getElementById('reg-country'));
             dateField(document.getElementById('reg-birthdate'));
-            // Living abroad: no city and no SMS code
+            // Living abroad: no city, and the code comes by email (SMS does not reach them)
             const countrySel = document.getElementById('reg-country'), phoneIn = document.getElementById('reg-phone');
             const isAbroad = () => countrySel.value !== 'ישראל';
             function countryChanged() {
                 document.getElementById('reg-city-field').hidden = isAbroad();
+                document.getElementById('email-opt').textContent = isAbroad() ? '(לשם יישלח קוד)' : '(אופציונלי)';
                 phoneIn.placeholder = isAbroad() ? '+1 212 555 0123' : '050-0000000';
             }
             countrySel.addEventListener('change', countryChanged);
@@ -499,6 +502,12 @@
                 document.getElementById('reg-city').classList.toggle('error', !cityOk);
                 if (!cityOk) valid = false;
 
+                const israeli = /^05\d{8}$/.test(normalizePhone(phone));
+                const emailOk = !abroad || israeli || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+                document.getElementById('err-email').classList.toggle('show', !emailOk);
+                document.getElementById('reg-email').classList.toggle('error', !emailOk);
+                if (!emailOk) valid = false;
+
                 countrySel.classList.toggle('error', !countrySel.value);
                 if (!countrySel.value) valid = false;
 
@@ -523,7 +532,6 @@
 
                 const btn = document.getElementById('reg-btn');
                 const normPhone = normalizePhone(phone);
-                const israeli = /^05\d{8}$/.test(normPhone);
                 if (!israeli && !abroad) {
                     document.getElementById('err-phone').textContent = 'נא להזין מספר נייד ישראלי (מתחיל ב-05). גרים בחו"ל? בחרו למעלה את הארץ';
                     document.getElementById('err-phone').classList.add('show');
@@ -534,7 +542,8 @@
                 }
                 // Everything the server needs once the code checks out
                 _pending = {
-                    phone: normPhone,
+                    phone: israeli ? normPhone : phone,
+                    mail: israeli ? '' : email,   // abroad: the code goes here
                     member: {
                         name, phone, email, city, country: countrySel.value, birthDate, photo: _photoDataUrl || '',
                         terms: true, termsVote: NEXT_VOTE,
@@ -544,14 +553,6 @@
                     back: { name, phone, email }
                 };
                 btn.disabled = true;
-                if (!israeli) {   // abroad: straight in, without a code
-                    btn.textContent = 'שולח...';
-                    api('/register-abroad', { phone, member: _pending.member }).then(j => {
-                        try { localStorage.setItem('club_member_id', j.id); } catch (e) { /* private mode */ }
-                        location.href = NEXT_VOTE ? VOTE_URL(_pending.back) : 'index.html';
-                    }).catch(e => { document.getElementById('reg-btn-err').textContent = e.message; btn.disabled = false; btn.textContent = 'הרשמה'; });
-                    return;
-                }
                 btn.textContent = 'שולח קוד...';
                 sendCode().finally(() => { btn.disabled = false; btn.textContent = 'הרשמה'; });
             });
@@ -575,7 +576,8 @@
                 try {
                     const ask = { phone: _pending.phone, ios: IS_IOS, digits: 6 };
                     _known = false;
-                    const j = await api('/send-otp', ask).catch(async e => {
+                    const mail = _pending.mail;
+                    const j = mail ? await api('/abroad-otp', { phone: _pending.phone, member: { ..._pending.member, photo: '' } }) : await api('/send-otp', ask).catch(async e => {
                         if (e.status !== 409) throw e;
                         // Already a member: send the sign-in code right away (no card found for the number = the first message stays)
                         const l = await api('/login-otp', ask).catch(e2 => { throw e2.status === 404 ? e : e2; });
@@ -583,6 +585,11 @@
                         return l;
                     });
                     document.getElementById('code-known').hidden = !_known;
+                    document.getElementById('code-title').textContent = mail ? 'אימות האימייל' : 'אימות הטלפון';
+                    document.getElementById('code-label').textContent = mail ? 'הקוד מהמייל' : 'קוד מה-SMS';
+                    document.getElementById('code-sms-sub').hidden = !!mail;
+                    document.getElementById('code-mail-sub').hidden = !mail;
+                    document.getElementById('code-mail').textContent = mail;
                     document.getElementById('code-phone').textContent = _pending.phone.slice(0, 3) + '-' + _pending.phone.slice(3);
                     document.getElementById('reg-code').value = j.testCode || '';
                     document.getElementById('code-test').hidden = !j.testCode;
@@ -591,12 +598,12 @@
                     document.getElementById('reg-code-section').hidden = false;
                     scrollTo(0, 0);
                     document.getElementById('reg-code').focus();
-                    if (!j.testCode && 'OTPCredential' in window) {   // Android Chrome fills the code from the SMS
+                    if (!mail && !j.testCode && 'OTPCredential' in window) {   // Android Chrome fills the code from the SMS
                         navigator.credentials.get({ otp: { transport: ['sms'] } }).then(o => { if (o && o.code) { document.getElementById('reg-code').value = o.code; confirmCode(); } }).catch(() => {});
                     }
                 } catch (e) {
-                    if (e.status === 409 && NEXT_VOTE) { location.href = VOTE_URL(_pending.back); return; }   // already a member: go vote
-                    if (e.status === 409) {
+                    if (e.status === 409 && NEXT_VOTE && !_pending.mail) { location.href = VOTE_URL(_pending.back); return; }   // already a member: go vote
+                    if (e.status === 409 && !_pending.mail) {
                         document.getElementById('err-phone').textContent = 'מספר טלפון זה כבר רשום במערכת';
                         document.getElementById('err-phone').classList.add('show');
                         document.getElementById('reg-phone').classList.add('error');
@@ -608,10 +615,11 @@
                 const btn = document.getElementById('code-btn'), err = document.getElementById('code-err');
                 const code = document.getElementById('reg-code').value.replace(/\D/g, '');
                 if (btn.disabled) return;   // the phone filled the code in and it is already being checked
-                if (code.length !== 6) { err.textContent = 'נא להקליד את 6 הספרות מה-SMS'; return; }
+                if (code.length !== 6) { err.textContent = 'נא להקליד את 6 הספרות'; return; }
                 btn.disabled = true; btn.textContent = 'בודק...'; err.textContent = '';
                 try {
-                    const j = _known ? await api('/login', { phone: _pending.phone, code, member: _pending.member }) : await api('/register', { phone: _pending.phone, code, member: _pending.member });
+                    const j = _pending.mail ? await api('/register-abroad', { phone: _pending.phone, code, member: _pending.member })
+                        : _known ? await api('/login', { phone: _pending.phone, code, member: _pending.member }) : await api('/register', { phone: _pending.phone, code, member: _pending.member });
                     try { localStorage.setItem('club_member_id', j.id); } catch (e) { /* private mode */ }
                     await staffSignIn(j.staff);
                     if (NEXT_VOTE) { location.href = VOTE_URL(_pending.back); return; }
