@@ -46,7 +46,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'יש לסמן את אישור מדיניות הפרטיות ותקנון ההצבעה': 'Please accept the privacy policy and the voting rules', 'יש לסמן את אישור מדיניות הפרטיות': 'Please accept the privacy policy',
         'קראתי ואני מאשר/ת את': 'I have read and accept the', 'מדיניות הפרטיות': 'privacy policy', 'ואת': 'and the', 'תקנון ההצבעה וההגרלה': 'voting and prize draw rules', '(חובה)': '(required)', '(רשות)': '(optional)', 'יש לסמן את האישור כדי להירשם': 'Please tick this box to register',
         'חסרים פרטים — מסומן באדום למעלה': 'Some details are missing — marked in red above',
-        'יום / חודש / שנה': 'Day / month / year', 'בחירה מלוח שנה': 'Choose from a calendar', 'בחרו ארץ': 'Choose a country', 'כניסה מחו"ל': 'Joining from abroad', 'שולח...': 'Sending...',
+        '(יום / חודש / שנה)': '(day / month / year)', 'בחירה מלוח שנה': 'Choose from a calendar', 'בחרו ארץ': 'Choose a country', 'כניסה מחו"ל': 'Joining from abroad', 'שולח...': 'Sending...',
         'נא להזין מספר נייד ישראלי (מתחיל ב-05). גרים בחו"ל? בחרו למעלה את הארץ': 'Please enter an Israeli mobile number (starts with 05). Live abroad? Choose your country above',
         'נא להזין מספר טלפון נייד ישראלי (מתחיל ב-05). מספר מחו"ל? הקלידו עם + וקידומת המדינה': 'Please enter an Israeli mobile number (starts with 05). Number from abroad? Type it with + and the country code',
         'לצאת מהמועדון ולמחוק את הכרטיס?': 'Leave the club and delete your card?', 'כן, לצאת מהמועדון': 'Yes, leave the club', 'למחוק סופית?': 'Delete for good?', 'כן, למחוק': 'Yes, delete', 'אי אפשר לשחזר את הכרטיס אחרי המחיקה.': 'A deleted card cannot be restored.',

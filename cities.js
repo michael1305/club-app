@@ -37,7 +37,7 @@
         }
         const text = document.createElement('input'), wrap = document.createElement('div'), pick = document.createElement('div');
         text.type = 'text'; text.id = input.id + '-text'; text.inputMode = 'numeric'; text.maxLength = 10; text.autocomplete = 'bday';
-        text.placeholder = 'יום / חודש / שנה'; text.dir = 'ltr';
+        text.placeholder = '31/12/1980'; text.dir = 'ltr';
         ['aria-required', 'aria-describedby'].forEach(a => { if (input.hasAttribute(a)) text.setAttribute(a, input.getAttribute(a)); });
         const label = document.querySelector('label[for="' + input.id + '"]');
         if (label) label.htmlFor = text.id; else text.setAttribute('aria-label', 'תאריך לידה');
