@@ -159,7 +159,7 @@
     // Same button for a club member whose phone is on the staff list. Only shows the way in: office.html still asks for an SMS code.
     const showFab = (on, role) => {
         const f = $('staff-fab'); if (!f) return;
-        f.hidden = !(on || isAdminDevice());
+        f.hidden = !getStored() || !(on || isAdminDevice());   // nobody identified in the app: no staff button
         f.textContent = on && role === 'guests' ? '🎫 הזמנת אורחים' : '⚙️ משרד אחורי';
         f.href = on && role === 'guests' ? 'guest.html' : 'office.html';
     };
