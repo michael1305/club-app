@@ -11,7 +11,7 @@
     <link rel="manifest" href="manifest.json">
     <title>מחול ישראלי - גדי ביטון</title>
     <meta property="og:title" content="מחול ישראלי - גדי ביטון">
-    <script src="i18n.js?v=25"></script>
+    <script src="i18n.js?v=26"></script>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <style>
@@ -117,8 +117,7 @@
         .coach-btns .btn-link { padding: 10px 8px; color: var(--muted); font-weight: 600; }
         @media (prefers-reduced-motion: reduce) { .coach-hole, .coach-bubble { transition: none; animation: none; } }
         .hint .help-link { background: none; border: none; color: var(--primary); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; }
-        #qr-wrap { display: none; margin-top: 12px; }
-        #qr-video { width: 100%; border-radius: 12px; background: #000; }
+        .id-in { width: 100%; box-sizing: border-box; padding: 14px; border: 1.5px solid var(--line); border-radius: 14px; background: #fbf9f5; font: inherit; font-size: 1.15rem; direction: ltr; text-align: center; }
         /* ===== Design 2026-12: black / cream / red / gold ===== */
         :root { --ink: #141414; --cream: #f5f1ea; --red: #c8202f; --red-dark: #a81a27; --gold: #c9a24a; --gold-soft: #e8d9b0; --line: #ebe4d8; --primary: #c8202f; --primary-dark: #a81a27; --bg: #f5f1ea; --muted: #6b655c; }
         html, body { background: var(--cream); font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; }
@@ -683,13 +682,16 @@
 
     <!-- Identify sheet (shown when this device doesn't know the member yet) -->
     <div class="sheet-bg" id="identify">
-        <div class="sheet" role="dialog" aria-modal="true" aria-label="זיהוי לכרטיסיה">
-            <h3>זיהוי לכרטיסיה</h3>
-            <p>כדי להציג את הכרטיסיה שלכם, זהו את עצמכם באחת הדרכים:</p>
-            <button class="btn" id="btn-nfc">📱 הצמדת כרטיס NFC</button>
-            <button class="btn btn-light" id="btn-scan">📷 סריקת QR אישי</button>
-            <div id="qr-wrap"><video id="qr-video" playsinline muted></video></div>
-            <div class="status" id="identify-status"></div>
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="הזדהות לכרטיסייה">
+            <h3>הזדהות לכרטיסייה</h3>
+            <p id="id-text">פעם אחת, והטלפון זוכר אתכם. נשלח לכם קוד ב-SMS.</p>
+            <form id="id-form" novalidate>
+                <input class="id-in" id="id-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="050-0000000" aria-label="מספר טלפון">
+                <input class="id-in" id="id-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 ספרות" aria-label="הקוד מה-SMS" hidden>
+                <button class="btn" type="submit" id="id-btn">שליחת קוד</button>
+            </form>
+            <div class="status" id="identify-status" role="status"></div>
+            <button class="btn btn-light" id="btn-nfc">💳 יש לי כרטיס מועדון – הצמדה לטלפון</button>
             <a class="btn btn-link" href="register.html">עדיין לא רשומים? להרשמה</a>
             <button class="btn btn-link" id="btn-close-identify">סגירה</button>
         </div>
@@ -698,8 +700,7 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
-    <script src="jsQR.js"></script>
     <script src="push-client.js?v=1"></script>
-    <script src="home.js?v=58"></script>
+    <script src="home.js?v=59"></script>
 </body>
 </html>

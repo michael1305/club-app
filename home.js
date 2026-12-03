@@ -798,17 +798,57 @@
     $('notif').addEventListener('click', e => { if (e.target === $('notif')) $('notif').classList.remove('open'); });
     if (pushSupported) setTimeout(refreshNotif, 0);
 
-    // ---------- identify (NFC card / personal QR) ----------
-    let nfcAbort = null, camStream = null, scanning = false;
+    // ---------- identify (phone + SMS code / NFC card) ----------
+    let nfcAbort = null;
 
     function status(msg, isErr) {
         const el = $('identify-status');
         el.textContent = msg || '';
         el.classList.toggle('err', !!isErr);
     }
-    function openIdentify() { status(''); $('identify').classList.add('open'); }
-    function closeIdentify() { stopNfc(); stopCamera(); $('identify').classList.remove('open'); }
+    function openIdentify() { idStep(false); $('identify').classList.add('open'); }
+    function closeIdentify() { stopNfc(); $('identify').classList.remove('open'); }
     $('btn-close-identify').addEventListener('click', closeIdentify);
+
+    // Phone → SMS code → the member's card (Worker club/login)
+    let idPhone = '';   // set = waiting for the code
+    function idStep(code) {
+        if (!code) idPhone = '';
+        status('');
+        $('id-phone').hidden = code; $('id-code').hidden = !code; $('btn-nfc').hidden = code;
+        $('id-code').value = '';
+        $('id-btn').textContent = code ? 'כניסה' : 'שליחת קוד';
+        $('id-text').textContent = code ? 'שלחנו לכם קוד ב-SMS' : 'פעם אחת, והטלפון זוכר אתכם. נשלח לכם קוד ב-SMS.';
+        if (code) $('id-code').focus();
+    }
+    async function idCall(path, data) {
+        let r;
+        try { r = await fetch('https://club-contest-api.contest-api.workers.dev/api/club/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); }
+        catch (e) { throw new Error('שגיאת חיבור — נסו שוב.'); }
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'שגיאה — נסו שוב.');
+        return j;
+    }
+    $('id-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        if ($('id-btn').disabled) return;
+        stopNfc(); status(''); $('id-btn').disabled = true;
+        try {
+            if (!idPhone) {
+                const phone = $('id-phone').value;
+                const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                await idCall('login-otp', { phone, ios });
+                idPhone = phone; idStep(true);
+                // Android reads the code from the SMS by itself
+                if ('OTPCredential' in window) navigator.credentials.get({ otp: { transport: ['sms'] }, signal: AbortSignal.timeout(120000) })
+                    .then(c => { if (idPhone && c) { $('id-code').value = c.code; $('id-form').requestSubmit(); } }).catch(() => {});
+            } else {
+                await acceptId((await idCall('login', { phone: idPhone, code: $('id-code').value })).id);
+            }
+        } catch (err) { status(err.message, true); }
+        finally { $('id-btn').disabled = false; }
+    });
+    $('id-code').addEventListener('input', () => { if ($('id-code').value.replace(/\D/g, '').length === 6) $('id-form').requestSubmit(); });
 
     // The personal QR and the NFC card both hold the member's card link (…user.html?id=<id>).
     function idFromText(text) {
@@ -881,7 +921,7 @@
         try { await n.stopScanning(); } catch (e) { /* ignore */ }
     }
     async function readNativeNfc(n) {
-        stopCamera(); stopNfc();
+        stopNfc();
         try {
             nativeNfcOn = true;
             await n.startScanning({
@@ -909,7 +949,7 @@
             status('הצמידו את הכרטיס לחלק העליון של גב הטלפון...');
         } catch (e) {
             nativeNfcOn = false;
-            status('לא ניתן להפעיל NFC כרגע. אפשר לסרוק QR אישי.', true);
+            status('לא ניתן להפעיל NFC כרגע. אפשר להזדהות עם מספר הטלפון.', true);
         }
     }
 
@@ -921,13 +961,13 @@
             // iOS never exposes NFC to web pages. iPhone XS and later still read a card natively:
             // tap it to the top back of the phone (screen on, outside this screen) and the card page opens.
             if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-                status('באייפון מצמידים את הכרטיס לחלק העליון של גב הטלפון (בזמן שהמסך דלוק, מחוץ למסך הזה) והכרטיסיה נפתחת. אפשר גם לסרוק QR אישי.', false);
+                status('באייפון מצמידים את הכרטיס לחלק העליון של גב הטלפון (בזמן שהמסך דלוק, מחוץ למסך הזה) והכרטיסיה נפתחת.', false);
             } else {
-                status('NFC לא נתמך במכשיר זה. אפשר לסרוק QR אישי.', true);
+                status('NFC לא נתמך במכשיר זה. אפשר להזדהות עם מספר הטלפון.', true);
             }
             return;
         }
-        stopCamera(); stopNfc();
+        stopNfc();
         try {
             nfcAbort = new AbortController();
             const ndef = new NDEFReader();
@@ -948,48 +988,6 @@
         } catch (e) {
             status('לא ניתן להפעיל NFC. ודאו שהוא פעיל בהגדרות הטלפון ושנתתם הרשאה.', true);
         }
-    });
-
-    function stopCamera() {
-        scanning = false;
-        if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
-        $('qr-wrap').style.display = 'none';
-    }
-    $('btn-scan').addEventListener('click', async () => {
-        stopNfc();
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            status('המצלמה לא זמינה במכשיר זה.', true);
-            return;
-        }
-        try {
-            camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        } catch (e) {
-            // Informational only: never asks the user to reconsider a denied permission
-            // (App Store guideline 5.1.1(iv)) — just offers the other identification paths.
-            status('לא ניתן להפעיל את המצלמה כרגע. אפשר להשתמש בהצמדת כרטיס NFC, או להירשם כחבר חדש.', true);
-            return;
-        }
-        const video = $('qr-video');
-        video.srcObject = camStream;
-        await video.play().catch(() => {});
-        $('qr-wrap').style.display = 'block';
-        status('כוונו את המצלמה ל-QR האישי שלכם');
-        scanning = true;
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        const tick = async () => {
-            if (!scanning) return;
-            if (video.readyState === video.HAVE_ENOUGH_DATA) {
-                canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-                ctx.drawImage(video, 0, 0);
-                const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const code = window.jsQR && jsQR(img.data, img.width, img.height);
-                const id = code && idFromText(code.data);
-                if (id) { scanning = false; if (await acceptId(id)) return; scanning = true; }
-            }
-            requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
     });
 
     // A saved member id that no longer exists (deleted member) must not trap the user.

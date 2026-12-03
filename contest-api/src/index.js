@@ -13,6 +13,8 @@
 //   POST /api/vote/verify   {phone, code}            → {token, voted, picks}
 //   POST /api/club/send-otp {phone, ios}            → SMS code to a NEW club member (phone not registered yet)
 //   POST /api/club/register {phone, code, member}   → checks the code, creates members/{id} + phones/{phone} → {id}
+//   POST /api/club/login-otp {phone, ios}           → 6-digit SMS code to an EXISTING member (new phone, no card at hand)
+//   POST /api/club/login    {phone, code}           → {id} of that member's card
 //   POST /api/staff/check    {memberId}              → {staff, phone?, role?}: is this club member on the staff list
 //   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
 //   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
@@ -74,6 +76,8 @@ export default {
       if (path === '/api/ics' && req.method === 'GET') return icsFile(new URL(req.url).searchParams, cors);
       if (path === '/api/club/send-otp' && req.method === 'POST') return json(200, await clubSendOtp(ctx, req, await body(req)));
       if (path === '/api/club/register' && req.method === 'POST') return json(200, await clubRegister(ctx, await body(req)));
+      if (path === '/api/club/login-otp' && req.method === 'POST') return json(200, await clubLoginOtp(ctx, req, await body(req)));
+      if (path === '/api/club/login' && req.method === 'POST') return json(200, await clubLogin(ctx, await body(req)));
       if (path === '/api/staff/check' && req.method === 'POST') return json(200, await staffCheck(ctx, await body(req)));
       if (path === '/api/staff/send-otp' && req.method === 'POST') return json(200, await staffSendOtp(ctx, req, await body(req)));
       if (path === '/api/staff/verify' && req.method === 'POST') return json(200, await staffVerify(ctx, await body(req)));
@@ -386,6 +390,63 @@ async function clubRegister(ctx, b) {
   await ctx.fsSet('members/' + id, doc);
   await ctx.fsSet('phones/' + phone, { createdAt: now });
   return { id };
+}
+
+// ---------------- an existing member identifies on a phone ----------------
+// The code opens that member's card, so: 6 digits, and it is never returned to the page (testers included).
+const LOGIN_IP_PER_HOUR = 40;   // many members share one venue Wi-Fi
+// members.phone is stored as typed, so ask for every usual spelling of the number
+async function memberByPhone(ctx, phone) {
+  const a = phone.slice(0, 3), b = phone.slice(3), b1 = b.slice(0, 3), b2 = b.slice(3), n = a.slice(1);
+  const tails = [b, b1 + '-' + b2, b1 + ' ' + b2];
+  const spellings = [phone, ...tails.flatMap(t => [a + '-' + t, a + ' ' + t]), '972' + n + b, '+972' + n + b,
+    ...tails.flatMap(t => ['+972-' + n + '-' + t, '+972 ' + n + '-' + t, '+972 ' + n + ' ' + t])];
+  const found = await ctx.fsFind('members', 'phone', spellings, ['balance']);
+  return found.sort((x, y) => (Number(y.balance) || 0) - (Number(x.balance) || 0))[0] || null;
+}
+async function clubLoginOtp(ctx, req, b) {
+  const phone = normalizePhone(b.phone);
+  if (!phone) throw new HttpError(400, 'נא להזין מספר טלפון נייד ישראלי (מתחיל ב-05)');
+  const now = Date.now();
+  const ip = req.headers.get('CF-Connecting-IP') || 'none';
+  const ipKey = 'contestVoteLimits/login-ip-' + (await ctx.hmac('ip:' + ip)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
+  const ipRec = (await ctx.fsGet(ipKey)) || {};
+  const ipFresh = ipRec.windowStart && now - ipRec.windowStart < 3600e3;
+  const ipCount = ipFresh ? (ipRec.count || 0) : 0;
+  if (ipCount >= LOGIN_IP_PER_HOUR) throw new HttpError(429, 'יותר מדי בקשות מהרשת הזו — נסו שוב בעוד שעה');
+  await ctx.fsSet(ipKey, { count: ipCount + 1, windowStart: ipFresh ? ipRec.windowStart : now });   // failed tries count too
+  if (!(await memberByPhone(ctx, phone))) throw new HttpError(404, 'המספר הזה לא רשום במועדון');
+  const dayKey = 'contestVoteLimits/login-day-' + new Date(now + 2 * 3600e3).toISOString().slice(0, 10);
+  const dayRec = (await ctx.fsGet(dayKey)) || {};
+  if ((dayRec.count || 0) >= REG_DAILY_SMS_CAP) throw new HttpError(429, 'המערכת עמוסה כרגע — נסו שוב מחר');
+  const prev = (await ctx.fsGet('clubRegOtps/' + phone)) || {};
+  if (prev.sentAt && now - prev.sentAt < 60e3) throw new HttpError(429, 'קוד נשלח לפני רגע — אפשר לבקש חדש בעוד דקה');
+  const inWindow = prev.windowStart && now - prev.windowStart < 3600e3;
+  const sendCount = inWindow ? (prev.sendCount || 0) : 0;
+  if (sendCount >= 5) throw new HttpError(429, 'יותר מדי בקשות קוד — נסו שוב בעוד שעה');
+  const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+  const rec = { codeHash: await ctx.hmac('l:' + phone + ':' + code), expiresAt: now + 10 * 60e3, attempts: 0, sentAt: now, sendCount: sendCount + 1, windowStart: inWindow ? prev.windowStart : now };
+  await ctx.fsSet('clubRegOtps/' + phone, rec);
+  await ctx.fsSet(dayKey, { count: (dayRec.count || 0) + 1 });
+  const msg = b.ios
+    ? `מחול ישראלי – קוד הכניסה שלך: ${code}\nYour Dance Club code is ${code}`
+    : `מחול ישראלי\nקוד הכניסה שלך: ${code}\nאין למסור את הקוד לאיש\n\n@club.gadibitton.co.il #${code}`;
+  await sendSms(ctx, phone, msg, () => ctx.fsSet('clubRegOtps/' + phone, { ...rec, sentAt: 0 }).catch(() => {}));
+  return { ok: true };
+}
+async function clubLogin(ctx, b) {
+  const phone = normalizePhone(b.phone);
+  const code = String(b.code || '').replace(/\D/g, '');
+  if (!phone || code.length !== 6) throw new HttpError(400, 'קוד לא תקין');
+  // Each guess is paid for BEFORE it is checked (see staffVerify)
+  const otp = await ctx.fsTake('clubRegOtps/' + phone, o => o.codeHash && o.expiresAt > Date.now() && (o.attempts || 0) < 5
+    ? { ...o, attempts: (o.attempts || 0) + 1 } : null);
+  if (!otp) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
+  if (!safeEqual(otp.codeHash, await ctx.hmac('l:' + phone + ':' + code))) throw new HttpError(400, 'קוד שגוי');
+  const m = await memberByPhone(ctx, phone);
+  await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '' });   // one use only
+  if (!m) throw new HttpError(404, 'המספר הזה לא רשום במועדון');
+  return { id: m.id };
 }
 
 // ---------------- back office login for staff ----------------
@@ -738,6 +799,19 @@ class Ctx {
     if (!r.ok) throw new Error(`fsList ${coll}: ${r.status} ${await r.text()}`);
     const j = await r.json();
     return { docs: j.documents || [], next: j.nextPageToken || '' };
+  }
+  // Docs whose field equals one of the values → [{id, ...fields}] (at most 5, only the given fields)
+  async fsFind(coll, field, values, fields) {
+    const r = await fetch(`${FS_BASE}:runQuery`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: {
+        select: { fields: fields.map(f => ({ fieldPath: f })) }, from: [{ collectionId: coll }], limit: 5,
+        where: { fieldFilter: { field: { fieldPath: field }, op: 'IN', value: { arrayValue: { values: values.map(toFs) } } } }
+      } })
+    });
+    if (!r.ok) throw new Error(`fsFind ${coll}: ${r.status} ${await r.text()}`);
+    return (await r.json()).filter(x => x.document).map(x => ({ ...docData(x.document), id: x.document.name.split('/').pop() }));
   }
   // Delete several docs (full resource names) in one request
   async fsDeleteMany(names) {

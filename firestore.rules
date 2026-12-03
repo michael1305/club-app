@@ -189,6 +189,7 @@ service cloud.firestore {
     match /members/{memberId} {
       allow get: if signedIn();
       allow list: if clubStaff() || guestStaff();   // guest.html marathon picker
+      allow list: if contestBot() && request.query.limit <= 5;   // Worker: find a member by phone (club/login)
       allow delete: if clubStaff() || (signedIn() && resource.data.get('balance', 0) == 0);
       allow create: if safeId(memberId) && (clubStaff() && memberCreateOk(request.resource.data, memberId)
         // self-registration: only through the Worker, after the SMS code proved the phone (club/register)
