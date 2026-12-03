@@ -385,6 +385,7 @@ function abroadForm(b) {
   const m = { ...(b.member || {}) }, country = cleanText(m.country, 60), email = m.email = cleanText(m.email, 120).toLowerCase();
   if (!country || country === 'ישראל') throw new HttpError(400, 'נא לבחור ארץ');
   if (key.startsWith('972') || normalizePhone(key)) throw new HttpError(400, 'למספר נייד ישראלי נשלח קוד ב-SMS');
+  if (!intl && /^5\d{8}$/.test(key)) throw new HttpError(400, 'מספר ישראלי? הקלידו אותו עם 05 בהתחלה. מספר מחו"ל? עם + וקידומת המדינה');   // 50-1234567 could be either
   if (key.length < 7 || key.length > 15) throw new HttpError(400, 'נא להזין מספר טלפון תקין');
   if (!MAIL_RE.test(email)) throw new HttpError(400, 'נא להזין כתובת אימייל — לשם נשלח הקוד');
   return { key, m, email, doc: newMember(m, intl ? '+' + key : key, false) };

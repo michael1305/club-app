@@ -398,7 +398,8 @@
             }
 
             function normalizePhone(p) {
-                return (p || '').replace(/\D/g, '').replace(/^(00)?9720?/, '0');   // +972 50, 00972 50, +972 (0)50
+                const d = (p || '').replace(/\D/g, '').replace(/^(00)?9720?/, '0');   // +972 50, 00972 50, +972 (0)50
+                return !isAbroad() && /^5\d{8}$/.test(d) ? '0' + d : d;   // 50-1234567, lives in Israel
             }
 
             function resizeImage(src, cb) {
