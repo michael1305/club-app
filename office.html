@@ -90,6 +90,7 @@
         textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #fbf9f5; font: inherit; line-height: 1.6; }
         @media (max-width: 860px) { .dn-grid { grid-template-columns: 1fr; } }
         .stf { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+        .stf > div { flex: 1; min-width: 0; } .stf select { width: auto; flex: none; padding: 8px; }
         .stf small { display: block; color: #2e7d32; } .stf small.no { color: #c8202f; }
         #stf-form { margin-top: 16px; }
         /* restyle the shared login (admin-auth.js) */
@@ -213,12 +214,13 @@
 
         <section class="page" id="page-staff" hidden>
             <h1>צוות</h1>
-            <p class="sub">מי שברשימה נכנס למשרד האחורי עם קוד ב-SMS, ורואה את כל הנתונים. הוא חייב להיות חבר מועדון.</p>
+            <p class="sub">מי שברשימה נכנס עם קוד ב-SMS, וחייב להיות חבר מועדון. לכל אחד בוחרים מה הוא יכול לעשות.</p>
             <div class="card">
                 <div id="stf-list"></div>
                 <form id="stf-form" hidden>
                     <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
                     <div class="field"><span>טלפון נייד</span><input type="text" inputmode="tel" id="stf-phone" maxlength="20" dir="ltr" required></div>
+                    <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="guests">הוספת אורחים בלבד</option></select></div>
                     <button class="btn red" type="submit">➕ הוספה לצוות</button>
                 </form>
                 <p class="hint" id="stf-msg" role="status"></p>
@@ -231,7 +233,7 @@
     </div>
 </div>
 
-<script src="admin-auth.js?v=7"></script>
+<script src="admin-auth.js?v=8"></script>
 <script>
 (function () {
     const $ = id => document.getElementById(id);
@@ -574,7 +576,8 @@
             $('stf-form').hidden = !owner;
             $('stf-list').innerHTML = rows.map(r => '<div class="stf"><div><b>' + esc(r.name) + '</b> <span dir="ltr">' + esc(r.phone) + '</span><small' + (r.member ? '' : ' class="no"') + '>' +
                 (r.owner ? 'מנהל ראשי · ' : '') + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
-                (owner && !r.owner ? '<button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button>' : '') + '</div>').join('') || '<p class="hint">הרשימה ריקה</p>';
+                (owner && !r.owner ? '<select data-role="' + esc(r.phone) + '" aria-label="הרשאה">' + [['admin', 'גישה מלאה'], ['guests', 'אורחים בלבד']].map(o =>
+                    '<option value="' + o[0] + '"' + ((r.role || 'admin') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button>' : '') + '</div>').join('') || '<p class="hint">הרשימה ריקה</p>';
         } catch (e) { $('stf-msg').textContent = 'שגיאה בטעינה: ' + (e.code || e.message); }
     }
     $('stf-form').addEventListener('submit', async e => {
@@ -584,10 +587,15 @@
         try {
             const ref = db.collection('staff').doc(phone);
             if ((await ref.get()).exists) { $('stf-msg').textContent = 'המספר כבר ברשימה'; return; }
-            await ref.set({ name, addedAt: new Date().toISOString() });
+            await ref.set({ name, role: $('stf-role').value, addedAt: new Date().toISOString() });
             $('stf-form').reset(); $('stf-msg').textContent = name + ' נוסף לצוות ✓';
             loadStaff();
         } catch (err) { $('stf-msg').textContent = 'ההוספה נכשלה: ' + (err.code || err.message); }
+    });
+    $('stf-list').addEventListener('change', async e => {
+        const s = e.target.closest('[data-role]'); if (!s) return;
+        try { await db.collection('staff').doc(s.dataset.role).update({ role: s.value }); $('stf-msg').textContent = 'ההרשאה נשמרה ✓'; }
+        catch (err) { $('stf-msg').textContent = 'השמירה נכשלה: ' + (err.code || err.message); loadStaff(); }
     });
     $('stf-list').addEventListener('click', async e => {
         const b = e.target.closest('[data-stf]');

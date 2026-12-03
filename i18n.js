@@ -29,7 +29,7 @@
     const DAYS = { 'ראשון': 'Sunday', 'שני': 'Monday', 'שלישי': 'Tuesday', 'רביעי': 'Wednesday', 'חמישי': 'Thursday', 'שישי': 'Friday', 'שבת': 'Saturday' };
     const EXACT = {
         // brand / common
-        'כניסת צוות': 'Staff login', '⚙️ משרד אחורי': '⚙️ Back office',
+        'כניסת צוות': 'Staff login', '🎫 הוספת אורחים': '🎫 Add guests', '⚙️ משרד אחורי': '⚙️ Back office',
         '📅 ליומן': '📅 Add to calendar',
         'אימות הטלפון': 'Phone verification', 'קוד מה-SMS': 'Code from the SMS', 'אישור': 'Confirm', 'שליחת קוד חדש': 'Send a new code', 'תיקון הפרטים': 'Edit details', 'נשלח קוד חדש': 'A new code was sent', 'שולח קוד...': 'Sending code...', 'בודק...': 'Checking...',
         'יש לסמן את אישור מדיניות הפרטיות ותקנון ההצבעה': 'Please accept the privacy policy and the voting rules', 'יש לסמן את אישור מדיניות הפרטיות': 'Please accept the privacy policy',

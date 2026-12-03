@@ -153,6 +153,8 @@
             border-bottom: 1px solid var(--border);
             font-size: 0.9rem;
         }
+        .to-app, .guests-only .to-office { display: none !important; }
+        .guests-only .to-app { display: inline-block !important; }
         .guest-list-item:last-child { border-bottom: none; }
         .guest-expiry {
             font-size: 0.78rem;
@@ -163,7 +165,8 @@
 <body>
     <div class="guest-page">
         <div class="guest-topbar">
-            <a href="admin.html?full=1">🏢 משרד אחורי</a>
+            <a class="to-office" href="admin.html?full=1">🏢 משרד אחורי</a>
+            <a class="to-app" href="index.html">→ חזרה לאפליקציה</a>
             <button onclick="adminSignOut()">🚪 התנתקות</button>
         </div>
         <div class="guest-logo">
@@ -246,7 +249,7 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
-    <script src="admin-auth.js?v=7"></script>
+    <script src="admin-auth.js?v=8"></script>
     <script>
         const firebaseConfig = {
             apiKey: "AIzaSyCOBQNSRju9Fgxy3_DZAWapzuyv0DoUUCo",

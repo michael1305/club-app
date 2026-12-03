@@ -149,8 +149,20 @@ function requireAdmin(onReady) {
     }
 
     let started = false;
-    auth.onAuthStateChanged(user => {
+    auth.onAuthStateChanged(async user => {
         if (user && !user.isAnonymous) {
+            // SMS staff: their entry on the staff list decides what they may open
+            if (/@club-staff\.local$/i.test(user.email || '')) {
+                let st = null;
+                try { const x = await app.firestore().collection('staff').doc(adminWho(user)).get(); st = x.exists ? x.data() : {}; }
+                catch (e) { if (e.code === 'permission-denied') st = {}; /* otherwise offline: the rules still protect the data */ }
+                if (auth.currentUser !== user) return;
+                if (st && !st.name) { _setAdminDevice(false); await auth.signOut(); errEl.textContent = 'המספר הזה כבר לא ברשימת הצוות'; return; }
+                if (st && st.role === 'guests') {
+                    if (!/guest\.html$/.test(location.pathname)) { location.replace('guest.html'); return; }
+                    document.documentElement.classList.add('guests-only');
+                }
+            }
             _setAdminDevice(true);
             const landing = _ADMIN_LANDING[adminWho(user)];
             const skipLanding = /[?&]full=1(&|$)/.test(location.search);

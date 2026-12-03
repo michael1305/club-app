@@ -13,7 +13,7 @@
 //   POST /api/vote/verify   {phone, code}            → {token, voted, picks}
 //   POST /api/club/send-otp {phone, ios}            → SMS code to a NEW club member (phone not registered yet)
 //   POST /api/club/register {phone, code, member}   → checks the code, creates members/{id} + phones/{phone} → {id}
-//   POST /api/staff/check    {memberId}              → {staff, phone?}: is this club member on the staff list
+//   POST /api/staff/check    {memberId}              → {staff, phone?, role?}: is this club member on the staff list
 //   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
 //   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
 //   POST /api/vote/member   {memberId}               → the member's club details {name, phone, email, city} (SMS still required)
@@ -394,7 +394,8 @@ async function staffCheck(ctx, b) {
   if (!/^[A-Za-z0-9_.-]{4,100}$/.test(id)) return { staff: false };
   const m = await ctx.fsGet('members/' + id);
   const phone = m && normalizePhone(m.phone);
-  return phone && await ctx.fsGet('staff/' + phone) ? { staff: true, phone } : { staff: false };
+  const st = phone && await ctx.fsGet('staff/' + phone);
+  return st ? { staff: true, phone, role: st.role || 'admin' } : { staff: false };
 }
 
 async function staffSendOtp(ctx, req, b) {

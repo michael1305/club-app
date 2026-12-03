@@ -65,12 +65,16 @@ service cloud.firestore {
     function staffPhone() {
       return get(/databases/$(database)/documents/staffAuth/$(request.auth.uid)).data.phone;
     }
-    function isStaff() {
+    // role: 'admin' (everything, the default) or 'guests' (only what guest.html does)
+    function staffIs(role) {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'password'
         && exists(/databases/$(database)/documents/staffAuth/$(request.auth.uid))
-        && exists(/databases/$(database)/documents/staff/$(staffPhone()));
+        && exists(/databases/$(database)/documents/staff/$(staffPhone()))
+        && get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('role', 'admin') == role;
     }
+    function isStaff() { return staffIs('admin'); }
+    function guestStaff() { return staffIs('guests'); }
     // Who may edit the staff list
     function staffOwner() {
       return hasUid([
@@ -80,8 +84,13 @@ service cloud.firestore {
     }
     match /staff/{phone} {
       allow read: if contestBot() || isAdmin();
+      // everyone on the list may read their own entry (the page needs to know the role)
+      allow get: if request.auth != null
+        && exists(/databases/$(database)/documents/staffAuth/$(request.auth.uid))
+        && staffPhone() == phone;
       allow create, update: if staffOwner() && phone.matches('^05[0-9]{8}$')
-        && request.resource.data.keys().hasOnly(['name', 'owner', 'addedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'role', 'addedAt'])
+        && request.resource.data.get('role', 'admin') in ['admin', 'guests']
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
         && (!('owner' in request.resource.data) || request.resource.data.owner is bool)
         && isDateishBounded(request.resource.data.addedAt, 40);
@@ -171,7 +180,7 @@ service cloud.firestore {
     // team via deletionRequests below). The admin can always delete.
     match /members/{memberId} {
       allow get: if signedIn();
-      allow list: if isAdmin();
+      allow list: if isAdmin() || guestStaff();   // guest.html marathon picker
       allow delete: if isAdmin() || (signedIn() && resource.data.get('balance', 0) == 0);
       allow create: if safeId(memberId) && (isAdmin() && memberCreateOk(request.resource.data, memberId)
         // self-registration: only through the Worker, after the SMS code proved the phone (club/register)
@@ -179,10 +188,16 @@ service cloud.firestore {
            && request.resource.data.registeredSelf == true
            && request.resource.data.get('balance', 0) == 0
            && !('vipSlots' in request.resource.data)
-           && !('nfcTag' in request.resource.data));
+           && !('nfcTag' in request.resource.data)
+        // guest.html: a permanent guest or a new marathon name, never with money on the card
+        || guestStaff() && memberCreateOk(request.resource.data, memberId)
+           && request.resource.data.keys().hasOnly(['id','name','vipSlots','days','marathonSlots','balance','createdAt'])
+           && request.resource.data.get('balance', 0) == 0);
       allow update: if isAdmin() && memberUpdateOk(request.resource.data, resource.data, memberId)
         || signedIn() && memberUpdateOk(request.resource.data, resource.data, memberId)
-           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo']);
+           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo'])
+        || guestStaff() && memberUpdateOk(request.resource.data, resource.data, memberId)
+           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marathonSlots']);
 
       // A member's own check-in history (copy of top-level checkins, written by the admin app).
       match /checkins/{checkinId} {
@@ -294,9 +309,9 @@ service cloud.firestore {
     }
 
     match /guests/{guestId} {
-      allow read, delete: if isAdmin();
-      allow create: if isAdmin() && guestCreateOk(request.resource.data, guestId);
-      allow update: if isAdmin() && guestUpdateOk(request.resource.data, resource.data, guestId);
+      allow read, delete: if isAdmin() || guestStaff();
+      allow create: if (isAdmin() || guestStaff()) && guestCreateOk(request.resource.data, guestId);
+      allow update: if (isAdmin() || guestStaff()) && guestUpdateOk(request.resource.data, resource.data, guestId);
     }
 
     // ---------------- guestcheckins (VIP + temp-guest arrivals) ----------------
