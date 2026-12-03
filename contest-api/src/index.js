@@ -105,8 +105,7 @@ export default {
 async function body(req) { try { return await req.json(); } catch (e) { return {}; } }
 
 function normalizePhone(p) {
-  let d = String(p || '').replace(/\D/g, '');
-  if (d.startsWith('972')) d = '0' + d.slice(3);
+  const d = String(p || '').replace(/\D/g, '').replace(/^(00)?9720?/, '0');   // +972 50, 00972 50, +972 (0)50
   return /^05\d{8}$/.test(d) ? d : '';
 }
 
@@ -285,7 +284,7 @@ async function voteMember(ctx, b) {
   const phone = abroad ? digits : normalizePhone(m.phone);
   if (!phone) throw new HttpError(422, 'אין במועדון מספר נייד לחבר הזה');
   const name = cleanText(m.name, 80), email = cleanText(m.email, 120).toLowerCase();
-  const details = { name, phone, email, city: cleanText(abroad ? m.country : m.city, 60) };
+  const details = { name, phone, email, city: cleanText((!abroad && m.city) || (m.country !== 'ישראל' && m.country), 60) };
   if (abroad && m.registeredSelf && !m.emailVerifiedAt) return { ...details, needEmail: true };
   if (!(abroad || m.phoneVerifiedAt || !m.registeredSelf)) return details;
   const tester = await isTester(ctx, phone);

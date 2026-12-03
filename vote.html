@@ -506,7 +506,7 @@ $('go-details').onclick = async () => {
   }
   detailsForm();
 };
-function normPhone(p) { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return /^05\d{8}$/.test(d) ? d : ''; }
+function normPhone(p) { const d = String(p || '').replace(/\D/g, '').replace(/^(00)?9720?/, '0'); return /^05\d{8}$/.test(d) ? d : ''; }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 $('f-phone').addEventListener('input', e => { const v = e.target.value.replace(/[^\d-]/g, ''); if (v !== e.target.value) e.target.value = v; });
 const prettyPhone = p => p.slice(0, 3) + '-' + p.slice(3);

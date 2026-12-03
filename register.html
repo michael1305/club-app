@@ -233,6 +233,7 @@
                 <div class="reg-field">
                     <label for="reg-phone">טלפון</label>
                     <input type="tel" id="reg-phone" aria-required="true" aria-describedby="err-phone" placeholder="050-0000000" autocomplete="tel">
+                    <p class="reg-note" id="phone-il" hidden>יש לכם מספר נייד ישראלי? הזינו אותו, והקוד יגיע ב-SMS.</p>
                     <div class="reg-error" id="err-phone" role="alert">נא להזין מספר טלפון תקין</div>
                 </div>
 
@@ -343,10 +344,13 @@
             const isAbroad = () => countrySel.value !== 'ישראל';
             function countryChanged() {
                 document.getElementById('reg-city-field').hidden = isAbroad();
-                document.getElementById('email-opt').textContent = isAbroad() ? '(לשם יישלח קוד)' : '(אופציונלי)';
+                document.getElementById('phone-il').hidden = !isAbroad();
+                const byMail = isAbroad() && !/^05\d{8}$/.test(normalizePhone(phoneIn.value));   // an Israeli mobile gets an SMS anywhere
+                document.getElementById('email-opt').textContent = byMail ? '(לשם יישלח קוד)' : '(אופציונלי)';
                 phoneIn.placeholder = isAbroad() ? '+1 212 555 0123' : '050-0000000';
             }
             countrySel.addEventListener('change', countryChanged);
+            phoneIn.addEventListener('input', countryChanged);
             // From the contest vote page: ?next=vote (+ name/phone/email to prefill)
             const _qs = new URLSearchParams(location.search);
             const NEXT_VOTE = _qs.get('next') === 'vote';
@@ -390,13 +394,11 @@
             }
 
             function validatePhone(p) {
-                return /^[\d\-\+\s]{7,15}$/.test(p.trim());
+                return /^[\d\-+\s().]{7,25}$/.test(p.trim()) && /^\d{7,17}$/.test(p.replace(/\D/g, ''));
             }
 
             function normalizePhone(p) {
-                let d = (p || '').replace(/\D/g, '');
-                if (d.startsWith('972')) d = '0' + d.slice(3);
-                return d;
+                return (p || '').replace(/\D/g, '').replace(/^(00)?9720?/, '0');   // +972 50, 00972 50, +972 (0)50
             }
 
             function resizeImage(src, cb) {
