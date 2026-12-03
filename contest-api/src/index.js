@@ -278,22 +278,26 @@ async function voteVerify(ctx, b) {
 // If the phone was proven at registration (SMS code, phoneVerifiedAt) or the team registered them,
 // they vote straight away. Older self-registrations were never proven: they get the details only,
 // and the page sends the SMS code (/send-otp + /verify).
+// Members abroad (number not Israeli, country not Israel) vote without a code (the owner's decision, 2026-12-03);
+// their country stands in for the city, so these votes are easy to spot in the back office.
 async function voteMember(ctx, b) {
   const id = String(b.memberId || '');
   if (!/^[A-Za-z0-9_.-]{4,100}$/.test(id)) throw new HttpError(404, 'חבר המועדון לא נמצא');
   const m = await ctx.fsGet('members/' + id);
   if (!m) throw new HttpError(404, 'חבר המועדון לא נמצא');
-  const phone = normalizePhone(m.phone);
+  const digits = String(m.phone || '').replace(/\D/g, '').replace(/^00/, '');
+  const abroad = !normalizePhone(digits) && !digits.startsWith('972') && /^\d{7,15}$/.test(digits) && !!m.country && m.country !== 'ישראל';
+  const phone = abroad ? digits : normalizePhone(m.phone);
   if (!phone) throw new HttpError(422, 'אין במועדון מספר נייד לחבר הזה');
   const name = cleanText(m.name, 80), email = cleanText(m.email, 120).toLowerCase();
-  const details = { name, phone, email, city: cleanText(m.city, 60) };
-  if (!(m.phoneVerifiedAt || !m.registeredSelf)) return details;
+  const details = { name, phone, email, city: cleanText(abroad ? m.country : m.city, 60) };
+  if (!(abroad || m.phoneVerifiedAt || !m.registeredSelf)) return details;
   const tester = await isTester(ctx, phone);
   const voter = (await ctx.fsGet('contestVoters/' + phone)) || {};
   const st = await voteState(ctx), test = tester || st.testing;
   if (!test && hasVoted(voter)) return { ...details, token: await ctx.makeToken(phone, 'v'), voted: true, picks: voter.picks || null };
   if (!tester && !b.preview && !st.open) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
-  const city = cleanText(b.city || m.city || voter.city, 60);
+  const city = details.city || cleanText(b.city || voter.city, 60);
   if (city.length < 2) return { ...details, needCity: true };
   await ctx.fsSet('contestVoters/' + phone, { name, city, email, verifiedAt: new Date().toISOString(), consent: CONSENT_TEXT, ...(test ? { test: true } : {}) });
   return { ...details, city, token: await ctx.makeToken(phone, 'v'), voted: false, picks: null, test };
@@ -778,7 +782,7 @@ class Ctx {
     if (!m) return '';
     const [b, sig] = m[1].split('.');
     if (!b || !sig || !safeEqual(sig, await this.hmac('s:' + b))) return '';
-    try { const { p, k, e } = JSON.parse(fromB64urlText(b)); return e > Date.now() && (k || '') === kind ? normalizePhone(p) : ''; }
+    try { const { p, k, e } = JSON.parse(fromB64urlText(b)); return e > Date.now() && (k || '') === kind ? normalizePhone(p) || (kind === 'v' && /^\d{7,15}$/.test(p) ? p : '') : ''; }
     catch (e) { return ''; }
   }
 

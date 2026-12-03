@@ -547,7 +547,7 @@
                     btn.textContent = 'שולח...';
                     api('/register-abroad', { phone, member: _pending.member }).then(j => {
                         try { localStorage.setItem('club_member_id', j.id); } catch (e) { /* private mode */ }
-                        location.href = 'index.html';
+                        location.href = NEXT_VOTE ? VOTE_URL(_pending.back) : 'index.html';
                     }).catch(e => { document.getElementById('reg-btn-err').textContent = e.message; btn.disabled = false; btn.textContent = 'הרשמה'; });
                     return;
                 }

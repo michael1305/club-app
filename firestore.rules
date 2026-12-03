@@ -586,7 +586,7 @@ service cloud.firestore {
     match /contestVoters/{phone} {
       allow read: if contestBot() || contestAdmin();
       allow write: if contestBot()
-        && phone.matches('^05[0-9]{8}$')
+        && phone.matches('^[0-9]{7,15}$')   // members abroad vote too
         && request.resource.data.keys().hasOnly(['name', 'city', 'email', 'verifiedAt', 'consent', 'picks', 'votedAt', 'test'])
         && (!('consent' in request.resource.data) || (request.resource.data.consent is string && request.resource.data.consent.size() <= 300))
         && request.resource.data.name is string && request.resource.data.name.size() <= 80
