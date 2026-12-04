@@ -373,6 +373,8 @@ function newMember(m, phone, verified) {
   if (city) doc.city = city;
   if (email) doc.email = email;
   if (country) doc.country = country;
+  const danceDays = [0, 2, 4].filter(d => Array.isArray(m.danceDays) && m.danceDays.includes(d));   // Sunday, Tuesday, Thursday
+  if (danceDays.length) doc.danceDays = danceDays;
   if (m.termsVote) doc.termsVote = true;
   if (typeof m.photo === 'string' && m.photo.length < 900000 && PHOTO_RE.test(m.photo)) doc.photo = m.photo;
   doc.marketingConsent = !!m.marketingConsent;
@@ -502,6 +504,7 @@ async function updateDetails(ctx, id, form, verified) {
     const f = newMember(form, '', verified), set = {};   // same checks as a new registration
     for (const k of ['name', 'lastName', 'email', 'city', 'country', 'photo']) if (f[k] && f[k] !== old[k]) set[k] = f[k];
     if (f.country && f.country !== 'ישראל' && !f.city && old.city) set.city = '';   // moved abroad
+    if (f.danceDays && String(f.danceDays) !== String(old.danceDays)) set.danceDays = f.danceDays;
     if (!old.birthDate) set.birthDate = f.birthDate;
     if (f.marketingConsent && !old.marketingConsent) Object.assign(set, { marketingConsent: true, consentText: f.consentText, consentAt: f.consentAt });   // an empty box never cancels a consent
     if (verified && !old.phoneVerifiedAt) set.phoneVerifiedAt = f.phoneVerifiedAt;

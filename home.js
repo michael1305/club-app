@@ -191,7 +191,7 @@
     if ($('screen-menu').classList.contains('active') && !onbSeen()) setTimeout(openOnb, 600);
 
     // "מועדון" tile and the gold tab: members open their card, everyone else joins
-    function openClub() { if (getStored()) openCard(); else location.href = 'register.html?v=67'; }
+    function openClub() { if (getStored()) openCard(); else location.href = 'register.html?v=68'; }
     document.querySelectorAll('[data-club]').forEach(b => b.addEventListener('click', openClub));
     if (getStored()) { $('act-club-text').textContent = 'המועדון שלי'; $('tab-join-text').textContent = 'המועדון'; }
     // "הרקדות" opens the landing page (dance.gadibitton.co.il/harkadot.html, kept up to date from site-admin)
@@ -896,7 +896,7 @@
                 const phone = $('id-phone').value;
                 if (/^\s*(\+|00)(?!972)/.test(phone)) {   // from abroad: no SMS, the registration page lets them in
                     try { sessionStorage.setItem('club_new_phone', phone); } catch (e) { /* private mode */ }
-                    location.href = 'register.html?v=67';
+                    location.href = 'register.html?v=68';
                     return;
                 }
                 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -914,7 +914,7 @@
             // Not a member yet: the registration page opens with this as its title and the number filled in
             if (err.status === 404 && err.known && !idPhone) {
                 try { sessionStorage.setItem('club_new_phone', $('id-phone').value); } catch (e) { /* private mode */ }
-                location.href = 'register.html?v=67';
+                location.href = 'register.html?v=68';
                 return;
             }
             status(err.message + (err.status === 400 && !idPhone ? '. מספר מחו"ל? יש להקליד עם + וקידומת המדינה' : ''), true);

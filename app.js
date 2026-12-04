@@ -627,6 +627,7 @@ function showMemberDetails(id) {
                 <p>📞 ${escHtml(member.phone)}</p>
                 ${member.email ? `<p>📧 ${escHtml(member.email)}</p>` : ''}
                 ${member.city ? `<p>🏠 ${escHtml([member.city, member.country].filter(Boolean).join(', '))}</p>` : ''}
+                ${_danceDays(member) ? `<p>💃 רוקד/ת בימים: ${_danceDays(member)}</p>` : ''}
                 ${member.birthDate ? `<p>🎂 תאריך לידה: ${formatDate(new Date(member.birthDate + 'T00:00:00'))}</p>` : ''}
                 <p>📅 הצטרף: ${formatDate(new Date(member.createdAt))}</p>
                 <p>💰 שילם סה"כ: ₪${totalPaid}</p>
@@ -1858,6 +1859,11 @@ function _nfcWritten(memberId, url, wipe) {
 // `days` = array of weekday numbers (0=Sunday); missing/empty = valid on every day.
 const _CLUB_DAYS = [[0, 'ראשון'], [2, 'שלישי'], [4, 'חמישי']];
 
+// The days the member said they dance on (registration form); nothing to do with `days` above
+function _danceDays(m) {
+    return _CLUB_DAYS.filter(([n]) => Array.isArray(m.danceDays) && m.danceDays.includes(n)).map(([, name]) => name).join(', ');
+}
+
 function _daysPickerHtml(prefix, selected) {
     const sel = Array.isArray(selected) && selected.length ? selected : _CLUB_DAYS.map(d => d[0]);
     return `<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">` +
@@ -2465,6 +2471,7 @@ function exportExcel(share = false) {
             'אימייל':          sheetSafe(m.email || ''),
             'עיר':             sheetSafe(m.city || ''),
             'ארץ':             sheetSafe(m.country || ''),
+            'ימי ריקוד':       _danceDays(m),
             'דיוור':           mailChannels(m),
             'יתרת כניסות':    num(m.balance),
             'סוג':             m.vipSlots > 0 ? `VIP (${num(m.vipSlots)})` : 'רגיל',
