@@ -2,7 +2,10 @@
 // The subscription goes to pushSubs/{sha256(endpoint)}; admins send from admin.html through the Worker; sw.js shows it.
 window.ClubPush = (function () {
     const VAPID_PUBLIC = 'BMIVLhTu55hmYIont52kqBHtkqYQDZi3l_5z2FkL-O72Azqb8BpXnSeg2318CTlzr1dXtZKD0ha6laqZOs2w2aY';
-    const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    // Android app (1.3.0 and later): the app itself subscribes and shows the notifications (ClubPush, PushReceiver)
+    const C = window.Capacitor;
+    const app = C && C.isNativePlatform && C.isNativePlatform() && C.isPluginAvailable('ClubPush') ? C.Plugins.ClubPush : null;
+    const supported = !!app || 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
     function b64ToBytes(s) {
         const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
         return Uint8Array.from(b, c => c.charCodeAt(0));
@@ -15,23 +18,50 @@ window.ClubPush = (function () {
         if (!supported) return null;
         try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch (e) { return null; }
     }
-    async function isOn() { return !!(await current()) && Notification.permission === 'granted'; }
-    // → false when the person did not allow notifications. getDb: () => signed-in Firestore (or a promise of it)
-    async function enable(getDb, memberId) {
-        if (await Notification.requestPermission() !== 'granted') return false;
-        const reg = await navigator.serviceWorker.ready;
-        const sub = (await reg.pushManager.getSubscription()) ||
-            await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+    async function save(endpoint, getDb, memberId) {
         const db = await getDb();
-        await db.collection('pushSubs').doc(await subId(sub.endpoint)).set({
-            endpoint: sub.endpoint,
+        await db.collection('pushSubs').doc(await subId(endpoint)).set({
+            endpoint,
             createdAt: new Date().toISOString(),
             ua: navigator.userAgent.slice(0, 290),
             memberId: memberId && /^[A-Za-z0-9_.-]{1,100}$/.test(memberId) ? memberId : null
         });
+    }
+    async function appOn(getDb, memberId) {
+        const r = await app.enable({ key: VAPID_PUBLIC });
+        if (!r.on) return false;
+        if (localStorage.getItem('club_push_app') !== r.endpoint) {   // new, or Google replaced the address
+            await save(r.endpoint, getDb, memberId);
+            localStorage.setItem('club_push_app', r.endpoint);
+        }
+        return true;
+    }
+    async function isOn(getDb, memberId) {
+        if (app) {
+            const on = (await app.status()).on;
+            if (on) appOn(getDb, memberId).catch(() => {});
+            return on;
+        }
+        return !!(await current()) && Notification.permission === 'granted';
+    }
+    // → false when the person did not allow notifications. getDb: () => signed-in Firestore (or a promise of it)
+    async function enable(getDb, memberId) {
+        if (app) return appOn(getDb, memberId);
+        if (await Notification.requestPermission() !== 'granted') return false;
+        const reg = await navigator.serviceWorker.ready;
+        const sub = (await reg.pushManager.getSubscription()) ||
+            await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+        await save(sub.endpoint, getDb, memberId);
         return true;
     }
     async function disable(getDb) {
+        if (app) {
+            const { endpoint } = await app.status();
+            await app.disable();
+            localStorage.removeItem('club_push_app');
+            if (endpoint) try { await (await getDb()).collection('pushSubs').doc(await subId(endpoint)).delete(); } catch (e) { /* the server drops it on the next send */ }
+            return;
+        }
         const sub = await current();
         if (!sub) return;
         const id = await subId(sub.endpoint);

@@ -800,7 +800,7 @@
     const pushSupported = ClubPush.supported;
     function notifStatus(msg, isErr) { $('notif-status').textContent = msg || ''; $('notif-status').classList.toggle('err', !!isErr); }
     async function refreshNotif() {
-        const on = await ClubPush.isOn();
+        const on = await ClubPush.isOn(getDb, getStored());
         $('btn-bell').classList.toggle('on', on);
         $('notif-on').hidden = on;
         $('notif-off').hidden = !on;
@@ -824,7 +824,7 @@
     $('notif-on').addEventListener('click', async () => {
         notifStatus('רגע...');
         try {
-            if (!(await ClubPush.enable(getDb, getStored()))) { notifStatus('ההתראות לא אושרו. אפשר לאשר אותן בהגדרות האתר בדפדפן.', true); return; }
+            if (!(await ClubPush.enable(getDb, getStored()))) { notifStatus(inNativeApp ? 'ההתראות לא אושרו. אפשר לאשר אותן בהגדרות הטלפון.' : 'ההתראות לא אושרו. אפשר לאשר אותן בהגדרות האתר בדפדפן.', true); return; }
             await refreshNotif();
             notifStatus('מעולה! ההתראות הופעלו 🎉');
         } catch (e) {
