@@ -119,7 +119,7 @@
                 <button type="button" onclick="closeMarathonModal()" aria-label="סגירה">✕</button>
             </div>
             <div class="modal-body">
-                <p class="g-hint" style="margin:0 4px 12px">בחרו כמה מקומות לכל מי שמוזמן. לחיצה נוספת על אותו מספר מבטלת. הבחירה נשמרת מיד.</p>
+                <p class="g-hint" style="margin:0 4px 12px">יש לבחור כמה מקומות לכל מי שמוזמן. לחיצה נוספת על אותו מספר מבטלת. הבחירה נשמרת מיד.</p>
                 <input type="text" id="marathon-search" class="g-in" placeholder="חיפוש לפי שם" aria-label="חיפוש לפי שם" oninput="renderMarathonPicker()">
                 <div id="marathon-picker-list" class="m-list"></div>
                 <button type="button" class="g-link" onclick="clearMarathonList()">ניקוי כל רשימת המרתון</button>
@@ -175,7 +175,7 @@
                 b.setAttribute('aria-pressed', t === k);
             });
             document.getElementById('type-hint').textContent = t === 'recurring'
-                ? 'כניסה חופשית בכל שבוע, בימים שתבחרו.'
+                ? 'כניסה חופשית בכל שבוע, בימים לבחירתך.'
                 : 'בתוקף עד ' + untilText() + '.';
             // A one-time guest is already bounded by its expiry — the weekday
             // picker only matters for a recurring member's ongoing weekly schedule.
@@ -275,7 +275,7 @@
                 selectedType = 'temp';
                 selectType('temp');
             } catch (e) {
-                showError('שגיאה בשמירה — נסה שוב');
+                showError('שגיאה בשמירה — נא לנסות שוב');
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'הוספה לרשימה';
@@ -314,7 +314,7 @@
                 _marathonMembers = snap.docs.filter(d => /^[A-Za-z0-9_.-]{1,100}$/.test(d.id)).map(d => d.data()); // unsafe ids never rendered (see app.js _safeDocs)
                 renderMarathonPicker();
             } catch (e) {
-                document.getElementById('marathon-picker-list').innerHTML = '<p class="g-empty">שגיאה בטעינת רשימת החברים — נסה שוב</p>';
+                document.getElementById('marathon-picker-list').innerHTML = '<p class="g-empty">שגיאה בטעינת רשימת החברים — נא לנסות שוב</p>';
             }
         }
 
@@ -352,7 +352,7 @@
                 member.marathonSlots = next;
                 renderMarathonPicker();
             } catch (e) {
-                showToast('שגיאה בשמירה — נסה שוב');
+                showToast('שגיאה בשמירה — נא לנסות שוב');
             }
         }
 
@@ -368,7 +368,7 @@
                 renderMarathonPicker();
                 showToast(`✓ ${name} נוסף כחדש למרתון`);
             } catch (e) {
-                showToast('שגיאה בהוספה — נסה שוב');
+                showToast('שגיאה בהוספה — נא לנסות שוב');
             }
         }
 

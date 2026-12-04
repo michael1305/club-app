@@ -97,21 +97,21 @@
   <div id="step-loading" class="card">
     <h2 id="load-msg">טוען…</h2>
     <div id="load-err" class="err"></div>
-    <button id="load-retry" class="main" type="button" hidden>נסו שוב</button>
+    <button id="load-retry" class="main" type="button" hidden>ניסיון נוסף</button>
   </div>
 
   <!-- step 1: phone -->
   <form id="step-phone" class="card" hidden>
     <h2>כניסת מרקידים</h2>
-    <p>הקלידו את מספר הטלפון שלכם. נשלח אליכם קוד בהודעת SMS.</p>
+    <p>נא להקליד את מספר הטלפון שלך. נשלח אליך קוד בהודעת SMS.</p>
     <input id="phone" aria-label="מספר טלפון" class="big" type="tel" inputmode="tel" autocomplete="tel" placeholder="050-0000000" required>
     <div id="phone-err" class="err"></div>
-    <button id="phone-btn" class="main" type="submit">שלחו לי קוד</button>
+    <button id="phone-btn" class="main" type="submit">שליחת קוד</button>
   </form>
 
   <!-- step 2: code -->
   <form id="step-code" class="card" hidden>
-    <h2>הקלידו את הקוד</h2>
+    <h2>נא להקליד את הקוד</h2>
     <p id="code-sent">שלחנו קוד בן 6 ספרות ב-SMS. אם הוא לא מגיע תוך דקה, כדאי לבדוק בתיקיית הספאם או "שולחים לא מוכרים".</p>
     <input id="code" aria-label="קוד בן 6 ספרות" class="big" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required>
     <div id="code-err" class="err"></div>
@@ -123,7 +123,7 @@
   <section id="step-pick" hidden>
     <div class="hello"><b id="hello"></b><button id="logout" class="link" type="button">יציאה</button></div>
     <div id="offline" class="closed" hidden>⚠ אין כרגע חיבור לשרת (רשת חלשה). אפשר להמשיך לבחור — הבחירות יישמרו אוטומטית כשהחיבור יחזור.</div>
-    <div id="closed" class="closed" hidden>הבחירה נסגרה. אפשר לראות את מה שבחרתם, אבל אי אפשר לשנות.</div>
+    <div id="closed" class="closed" hidden>הבחירה נסגרה. אפשר לראות את מה שבחרת, אבל אי אפשר לשנות.</div>
     <details id="mine" class="mine" hidden><summary>הריקודים שבחרתי (<span id="mine-n">0</span>)</summary><ol id="mine-list"></ol></details>
     <div class="tools">
       <input id="search" aria-label="חיפוש ריקוד" type="search" placeholder="🔍 חיפוש לפי שם ריקוד או יוצר">
@@ -163,7 +163,7 @@ try {
   fbAuth = app.auth(); db = app.firestore();
 } catch (e) { console.warn('firebase', e); }
 const FBMAP_KEY = 'contest_fb_' + CONTEST_YEAR + 'r1';   // {uid, phone, name} of the signed-in Firebase user
-function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('אין חיבור לשרת, נסו שוב')), ms))]); }
+function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('אין חיבור לשרת, נא לנסות שוב')), ms))]); }
 function fbReady() { return fbAuth ? new Promise(r => { const off = fbAuth.onAuthStateChanged(u => { off(); r(u); }); }) : Promise.resolve(null); }
 async function fbIdentity() {
   const u = fbAuth && fbAuth.currentUser;
@@ -222,10 +222,10 @@ async function call(path, opts = {}, ms = 25000) {
   if (token) headers.Authorization = 'Bearer ' + token;
   let r;
   try { r = await fetch(API + path, { ...opts, headers, signal: AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined }); }
-  catch (e) { throw new Error(e && e.name === "TimeoutError" ? "השרת לא ענה, נסו שוב בעוד רגע" : "אין חיבור לשרת. נסו לפתוח את הקישור בדפדפן Safari או Chrome (לא Brave), או לעבור בין Wi-Fi לגלישה סלולרית"); }
+  catch (e) { throw new Error(e && e.name === "TimeoutError" ? "השרת לא ענה, נא לנסות שוב בעוד רגע" : "אין חיבור לשרת. כדאי לפתוח את הקישור בדפדפן Safari או Chrome (לא Brave), או לעבור בין Wi-Fi לגלישה סלולרית"); }
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) { logout(); throw new Error(j.error || 'יש להתחבר מחדש'); }
-  if (!r.ok) throw new Error(j.error || 'שגיאה, נסו שוב');
+  if (!r.ok) throw new Error(j.error || 'שגיאה, נא לנסות שוב');
   return j;
 }
 
@@ -245,7 +245,7 @@ $('step-phone').addEventListener('submit', async e => {
       }).catch(() => {});
     }
   } catch (err) { $('phone-err').textContent = err.message; }
-  finally { $('phone-btn').disabled = false; $('phone-btn').textContent = 'שלחו לי קוד'; }
+  finally { $('phone-btn').disabled = false; $('phone-btn').textContent = 'שליחת קוד'; }
 });
 
 $('step-code').addEventListener('submit', async e => {
@@ -404,7 +404,7 @@ $('save-now').onclick = async () => {
   while (saving) await new Promise(r => setTimeout(r, 150));
   const ok = await save();
   btn.disabled = false; btn.textContent = '💾 שמירה';
-  toast(ok ? '✓ הבחירה שלך נשמרה (' + (picks.size + extraLines().length) + ' ריקודים). אפשר לסגור את העמוד, או לחזור ולשנות עד סוף המועד.' : '⚠ השמירה לא הצליחה — נסו שוב');
+  toast(ok ? '✓ הבחירה שלך נשמרה (' + (picks.size + extraLines().length) + ' ריקודים). אפשר לסגור את העמוד, או לחזור ולשנות עד סוף המועד.' : '⚠ השמירה לא הצליחה — נא לנסות שוב');
 };
 addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 

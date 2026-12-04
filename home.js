@@ -90,11 +90,11 @@
     const ONB_KEY = 'club_onboarded_v1';
     // Each step points a bubble at one menu button (target: null = centered welcome card)
     const ONB = [
-        { target: null, ico: '💃', title: 'ברוכים הבאים!', text: 'סיור קצר של חצי דקה באפליקציה של מועדון מחול ישראלי.' },
-        { target: '#btn-card', ico: '🎫', title: 'הכרטיסייה שלי', text: 'כמה כניסות נשארו, וכפתור כניסה להרקדה עם QR אישי. מזדהים פעם אחת והטלפון זוכר אתכם.' },
+        { target: null, ico: '💃', title: 'כיף שבאת!', text: 'סיור קצר של חצי דקה באפליקציה של מועדון מחול ישראלי.' },
+        { target: '#btn-card', ico: '🎫', title: 'הכרטיסייה שלי', text: 'כמה כניסות נשארו, וכפתור כניסה להרקדה עם QR אישי. הזדהות אחת, והטלפון זוכר אותך.' },
         { target: '#btn-dances', ico: '🗓️', title: 'ההרקדות השבוע', text: 'לחיצה על יום פותחת מקום, ניווט ולוח הזמנים של הערב.' },
         { target: '.acts', ico: '💃', title: 'כל הפעילויות', text: 'המועדון, חוג מתחילים, הריקודים שלי, מצעד הריקודים ועוד.' },
-        { target: '.tab-join', ico: '👑', title: 'הצטרפות למועדון', text: 'עוד לא חברים? כאן נרשמים למועדון.' }
+        { target: '.tab-join', ico: '👑', title: 'הצטרפות למועדון', text: 'עוד לא במועדון? ההרשמה כאן.' }
     ];
     let onbStep = 0;
     function placeOnb() {
@@ -256,14 +256,14 @@
             const items = snap.docs.map(d => d.data())
                 .filter(p => p.active !== false && (!p.expiresAt || new Date(p.expiresAt).getTime() >= now))
                 .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
-            if (!items.length) { box.innerHTML = '<div class="empty">אין מבצעים כרגע.<br>בקרו שוב בקרוב 🙂</div>'; return; }
+            if (!items.length) { box.innerHTML = '<div class="empty">אין מבצעים כרגע.<br>שווה לבדוק שוב בקרוב 🙂</div>'; return; }
             box.innerHTML = items.map(p =>
                 '<div class="promo"><h3>' + esc(p.title) + '</h3>' +
                 (p.body ? '<p>' + esc(p.body) + '</p>' : '') +
                 (p.expiresAt ? '<div class="until">בתוקף עד ' + esc(new Date(p.expiresAt).toLocaleDateString('he-IL')) + '</div>' : '') +
                 '</div>').join('');
         } catch (e) {
-            box.innerHTML = '<div class="empty">לא ניתן לטעון מבצעים כרגע.<br>נסו שוב מאוחר יותר.</div>';
+            box.innerHTML = '<div class="empty">לא ניתן לטעון מבצעים כרגע.<br>נא לנסות שוב מאוחר יותר.</div>';
         }
     }
 
@@ -298,7 +298,7 @@
         { date: '2026-12-06', dow: 0, title: 'הרקדת חנוכה', place: 'רעננה', kind: 'hanuka', ico: '🕎' },
         { date: '2026-12-08', dow: 2, title: 'הרקדת אומנים — חנוכה', place: 'כפר המכביה', kind: 'artists', ico: '🎤' },
         { date: '2026-12-10', dow: 4, title: 'הרקדת חנוכה', place: 'אוניברסיטת ת״א', kind: 'hanuka', ico: '🕎' },
-        { date: '2026-12-31', title: 'מצעד הריקודים', place: 'בחרו את הריקודים האהובים עליכם', kind: 'contest', ico: '🏆', url: 'vote.html' }
+        { date: '2026-12-31', title: 'מצעד הריקודים', place: 'לבחירת הריקודים האהובים עליך', kind: 'contest', ico: '🏆', url: 'vote.html' }
     ];
     const isoDay = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const specialOn = (d, dow) => SPECIALS.find(x => x.date === isoDay(d) && x.dow === dow);
@@ -339,7 +339,7 @@
         $('btn-dances').innerHTML = list.map(s =>
             '<button class="day' + (s.inDays === 0 ? ' today' : '') + (openDay === s.dow ? ' open' : '') + '" data-dow="' + s.dow + '" aria-expanded="' + (openDay === s.dow) + '" aria-label="' + esc('יום ' + s.day + ' ' + s.date.getDate() + '.' + (s.date.getMonth() + 1) + ', ' + s.time + ', ' + s.short + (specialOn(s.date, s.dow) ? ', ' + specialOn(s.date, s.dow).title : '')) + '">' +
             (specialOn(s.date, s.dow) ? '<span class="d-badge special">' + specialOn(s.date, s.dow).ico + (s.inDays === 0 ? ' הערב' : ' חנוכה') + '</span>' : s.inDays === 0 ? '<span class="d-badge">הערב</span>' : s.inDays === 1 ? '<span class="d-badge">מחר</span>' : '') +
-            '<div class="d-name">' + s.day + '</div><div class="d-num">' + s.date.getDate() + '</div>' +
+            '<div class="d-name">' + s.day + '</div><div class="d-num">' + s.date.getDate() + '.' + (s.date.getMonth() + 1) + '</div>' +
             '<div class="d-time">' + s.time + '</div><div class="d-place">' + esc(s.short) + '</div><span class="d-chev">⌄</span></button>').join('');
         const box = $('day-detail');
         const s = list.find(x => x.dow === openDay);
@@ -425,7 +425,7 @@
             }
             if (box.dataset.id !== id) return;
             img.src = _pics[id]; img.hidden = false; st.hidden = true;
-        } catch (e) { if (box.dataset.id === id) st.textContent = 'שגיאה — נסו שוב.'; }
+        } catch (e) { if (box.dataset.id === id) st.textContent = 'שגיאה — נא לנסות שוב.'; }
     }
     function closePic() {
         if (history.state && history.state.pic) history.back(); // popstate hides it
@@ -773,7 +773,7 @@
         try {
             const db = await getDb();
             const doc = await db.collection('members').doc(id).get();
-            if (!doc.exists) { $('cw-label').textContent = 'כבר חברים?'; $('cw-main').textContent = 'הזדהות למועדון'; $('club-chip').style.display = ''; return; }
+            if (!doc.exists) { $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'הזדהות למועדון'; $('club-chip').style.display = ''; return; }
             const m = doc.data();
             const first = String(m.name || '').trim().split(/\s+/)[0];
             if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
@@ -803,8 +803,8 @@
         $('notif-on').hidden = on;
         $('notif-off').hidden = !on;
         $('notif-text').textContent = on
-            ? 'ההתראות פעילות ✓ נעדכן אתכם על הרקדות מיוחדות, שינויים ומבצעים.'
-            : 'קבלו הודעה על הרקדות מיוחדות, שינויים ומבצעים — ישר לטלפון.';
+            ? 'ההתראות פעילות ✓ נעדכן אותך על הרקדות מיוחדות, שינויים ומבצעים.'
+            : 'הודעות על הרקדות מיוחדות, שינויים ומבצעים — ישר לטלפון.';
         return on;
     }
     async function openNotif() {
@@ -812,7 +812,7 @@
         $('notif').classList.add('open');
         if (!pushSupported) {
             $('notif-on').hidden = true; $('notif-off').hidden = true;
-            if (isIos && !isStandalone && !inNativeApp) $('notif-text').textContent = 'באייפון, התראות עובדות רק כשהאתר מותקן במסך הבית: לחצו על כפתור השיתוף ⬆️ ובחרו "הוספה למסך הבית", פתחו משם ולחצו שוב על הפעמון.';
+            if (isIos && !isStandalone && !inNativeApp) $('notif-text').textContent = 'באייפון, התראות עובדות רק כשהאתר מותקן במסך הבית: יש ללחוץ על כפתור השיתוף ⬆️, לבחור "הוספה למסך הבית", לפתוח משם וללחוץ שוב על הפעמון.';
             else if (inNativeApp) $('notif-text').textContent = 'התראות באפליקציה יגיעו בעדכון הקרוב. בינתיים אפשר להצטרף לקבוצת ההודעות בוואטסאפ.';
             else $('notif-text').textContent = 'הדפדפן הזה לא תומך בהתראות. אפשר להצטרף לקבוצת ההודעות בוואטסאפ.';
             return;
@@ -826,7 +826,7 @@
             await refreshNotif();
             notifStatus('מעולה! ההתראות הופעלו 🎉');
         } catch (e) {
-            notifStatus('לא הצלחנו להפעיל התראות. נסו שוב מאוחר יותר.', true);
+            notifStatus('לא הצלחנו להפעיל התראות. נא לנסות שוב מאוחר יותר.', true);
         }
     });
     $('notif-off').addEventListener('click', async () => {
@@ -834,7 +834,7 @@
             await ClubPush.disable(getDb);
             await refreshNotif();
             notifStatus('ההתראות הושתקו.');
-        } catch (e) { notifStatus('שגיאה — נסו שוב.', true); }
+        } catch (e) { notifStatus('שגיאה — נא לנסות שוב.', true); }
     });
     $('notif-close').addEventListener('click', () => $('notif').classList.remove('open'));
     $('notif').addEventListener('click', e => { if (e.target === $('notif')) $('notif').classList.remove('open'); });
@@ -861,15 +861,15 @@
         $('id-phone').hidden = code; $('id-code').hidden = !code; $('btn-nfc').hidden = code;
         $('id-code').value = '';
         $('id-btn').textContent = code ? 'כניסה' : 'שליחת קוד';
-        $('id-text').textContent = code ? 'שלחנו לכם קוד ב-SMS' : 'פעם אחת, והטלפון זוכר אתכם. נשלח לכם קוד ב-SMS.';
+        $('id-text').textContent = code ? 'שלחנו לך קוד ב-SMS' : 'פעם אחת, והטלפון זוכר אותך. נשלח לך קוד ב-SMS.';
         if (code) $('id-code').focus();
     }
     async function idCall(path, data) {
         let r;
         try { r = await fetch('https://club-contest-api.contest-api.workers.dev/api/club/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); }
-        catch (e) { throw new Error('שגיאת חיבור — נסו שוב.'); }
+        catch (e) { throw new Error('שגיאת חיבור — נא לנסות שוב.'); }
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw Object.assign(new Error(j.error || 'שגיאה — נסו שוב.'), { status: r.status, known: !!j.error });
+        if (!r.ok) throw Object.assign(new Error(j.error || 'שגיאה — נא לנסות שוב.'), { status: r.status, known: !!j.error });
         return j;
     }
     $('id-form').addEventListener('submit', async e => {
@@ -903,7 +903,7 @@
                 location.href = 'register.html?v=67';
                 return;
             }
-            status(err.message + (err.status === 400 && !idPhone ? '. מספר מחו"ל? הקלידו עם + וקידומת המדינה' : ''), true);
+            status(err.message + (err.status === 400 && !idPhone ? '. מספר מחו"ל? יש להקליד עם + וקידומת המדינה' : ''), true);
         }
         finally { $('id-btn').disabled = false; keyboardReady(); }
     });
@@ -920,9 +920,9 @@
         try {
             const db = await getDb();
             const doc = await db.collection('members').doc(id).get();
-            if (!doc.exists) { status('הכרטיס לא זוהה. ודאו שזה הכרטיס האישי שלכם.', true); return false; }
+            if (!doc.exists) { status('הכרטיס לא זוהה. יש לוודא שזה הכרטיס האישי שלך.', true); return false; }
         } catch (e) {
-            status('שגיאת חיבור — נסו שוב.', true);
+            status('שגיאת חיבור — נא לנסות שוב.', true);
             return false;
         }
         setStored(id);
@@ -988,7 +988,7 @@
             await n.startScanning({
                 iosSessionType: 'ndef',
                 invalidateAfterFirstRead: true,
-                alertMessage: 'הצמידו את הכרטיס לחלק העליון של גב הטלפון'
+                alertMessage: 'יש להצמיד את הכרטיס לחלק העליון של גב הטלפון'
             });
             nativeNfcListener = await n.addListener('nfcEvent', async ev => {
                 const recs = (ev && ev.tag && ev.tag.ndefMessage) || [];
@@ -1005,9 +1005,9 @@
                     await stopNativeNfc();
                 }
                 if (id) acceptId(id);
-                else status('הכרטיס לא משויך לכרטיסיה. פנו אלינו לשיוך.', true);
+                else status('הכרטיס לא משויך לכרטיסיה. אפשר לפנות אלינו לשיוך.', true);
             });
-            status('הצמידו את הכרטיס לחלק העליון של גב הטלפון...');
+            status('יש להצמיד את הכרטיס לחלק העליון של גב הטלפון...');
         } catch (e) {
             nativeNfcOn = false;
             status('לא ניתן להפעיל NFC כרגע. אפשר להזדהות עם מספר הטלפון.', true);
@@ -1033,7 +1033,7 @@
             nfcAbort = new AbortController();
             const ndef = new NDEFReader();
             await ndef.scan({ signal: nfcAbort.signal });
-            status('הצמידו את הכרטיס לגב הטלפון...');
+            status('יש להצמיד את הכרטיס לגב הטלפון...');
             ndef.onreading = ev => {
                 let id = null;
                 for (const r of ev.message.records) {
@@ -1043,11 +1043,11 @@
                     }
                 }
                 if (id) acceptId(id);
-                else status('הכרטיס לא משויך לכרטיסיה. פנו אלינו לשיוך.', true);
+                else status('הכרטיס לא משויך לכרטיסיה. אפשר לפנות אלינו לשיוך.', true);
             };
-            ndef.onreadingerror = () => status('שגיאה בקריאת הכרטיס — נסו שוב.', true);
+            ndef.onreadingerror = () => status('שגיאה בקריאת הכרטיס — נא לנסות שוב.', true);
         } catch (e) {
-            status('לא ניתן להפעיל NFC. ודאו שהוא פעיל בהגדרות הטלפון ושנתתם הרשאה.', true);
+            status('לא ניתן להפעיל NFC. יש לוודא שהוא פעיל בהגדרות הטלפון ושנתת הרשאה.', true);
         }
     });
 

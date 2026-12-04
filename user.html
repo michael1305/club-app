@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="הכרטיסיה שלי">
     <link rel="apple-touch-icon" href="icon-192.png">
     <title>הכרטיסיה שלי</title>
-    <script src="i18n.js?v=37"></script>
+    <script src="i18n.js?v=38"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=14">
     <!-- open the connections to Google now, in parallel with the scripts - the card opens faster after an NFC tap -->
@@ -243,8 +243,8 @@
         <canvas id="u-camera-canvas" hidden></canvas>
         <p id="u-camera-error" style="color:#e17055;margin-top:8px;font-size:0.85rem"></p>
         <div style="display:flex;gap:8px;margin-top:12px;justify-content:center;flex-wrap:wrap">
-            <button onclick="uCapturePhoto()" style="background:var(--success);color:white;border:none;border-radius:12px;padding:10px 18px;font-size:1rem;cursor:pointer">📸 צלם</button>
-            <button onclick="uSwitchCamera()" style="background:#636e72;color:white;border:none;border-radius:12px;padding:10px 18px;font-size:1rem;cursor:pointer">🔄 החלף</button>
+            <button onclick="uCapturePhoto()" style="background:var(--success);color:white;border:none;border-radius:12px;padding:10px 18px;font-size:1rem;cursor:pointer">📸 צילום</button>
+            <button onclick="uSwitchCamera()" style="background:#636e72;color:white;border:none;border-radius:12px;padding:10px 18px;font-size:1rem;cursor:pointer">🔄 החלפה</button>
             <button onclick="uCloseCamera()" style="background:#d63031;color:white;border:none;border-radius:12px;padding:10px 18px;font-size:1rem;cursor:pointer">ביטול</button>
         </div>
     </div>
@@ -256,8 +256,8 @@
     <div id="u-qr-box">
         <h2 style="margin-bottom:12px">הקוד שלי לכניסה</h2>
         <div id="u-qr-canvas" style="display:flex;justify-content:center"></div>
-        <p style="margin-top:12px;color:var(--text-light);font-size:0.9rem">הצג/י את הקוד למסך הכניסה</p>
-        <button onclick="uCloseQr()" style="margin-top:12px;background:#d63031;color:white;border:none;border-radius:12px;padding:10px 18px;font-size:1rem;cursor:pointer">סגור</button>
+        <p style="margin-top:12px;color:var(--text-light);font-size:0.9rem">יש להציג את הקוד למסך הכניסה</p>
+        <button onclick="uCloseQr()" style="margin-top:12px;background:#d63031;color:white;border:none;border-radius:12px;padding:10px 18px;font-size:1rem;cursor:pointer">סגירה</button>
     </div>
 </div>
 
@@ -269,7 +269,7 @@
     <div id="u-install-box">
         <h2 style="margin-bottom:12px">📲 הוספה למסך הבית</h2>
         <p id="u-install-instructions" style="text-align:right;line-height:1.9"></p>
-        <button onclick="uCloseInstall()" style="margin-top:12px;background:#d63031;color:white;border:none;border-radius:12px;padding:10px 18px;font-size:1rem;cursor:pointer">סגור</button>
+        <button onclick="uCloseInstall()" style="margin-top:12px;background:#d63031;color:white;border:none;border-radius:12px;padding:10px 18px;font-size:1rem;cursor:pointer">סגירה</button>
     </div>
 </div>
 
@@ -371,7 +371,7 @@
 
             function uCopyLink() {
                 navigator.clipboard.writeText(location.href)
-                    .then(() => uToast('הקישור הועתק, הדבק/י בדפדפן'))
+                    .then(() => uToast('הקישור הועתק, אפשר להדביק אותו בדפדפן'))
                     .catch(() => uToast('לא ניתן להעתיק אוטומטית'));
             }
             window.uCopyLink = uCopyLink;
@@ -388,18 +388,18 @@
                     return;
                 }
                 document.getElementById('u-install-instructions').innerHTML = (_isIOS ? `
-                    1. הקש/י על כפתור השיתוף <span style="font-weight:700">⬆️</span> בתחתית המסך<br>
-                    2. גלול/י ובחר/י <span style="font-weight:700">"הוסף למסך הבית"</span><br>
-                    3. הקש/י <span style="font-weight:700">"הוסף"</span>
+                    1. להקיש על כפתור השיתוף <span style="font-weight:700">⬆️</span> בתחתית המסך<br>
+                    2. לגלול ולבחור <span style="font-weight:700">"הוסף למסך הבית"</span><br>
+                    3. להקיש <span style="font-weight:700">"הוסף"</span>
                 ` : `
-                    1. הקש/י על תפריט הדפדפן <span style="font-weight:700">⋮</span> (בפינה העליונה)<br>
-                    2. בחר/י <span style="font-weight:700">"הוספה למסך הבית"</span> או <span style="font-weight:700">"התקנת אפליקציה"</span><br>
-                    3. אשר/י את ההוספה
+                    1. להקיש על תפריט הדפדפן <span style="font-weight:700">⋮</span> (בפינה העליונה)<br>
+                    2. לבחור <span style="font-weight:700">"הוספה למסך הבית"</span> או <span style="font-weight:700">"התקנת אפליקציה"</span><br>
+                    3. לאשר את ההוספה
                 `) + `
                     <div style="margin-top:16px;padding-top:12px;border-top:1px solid #eee;font-size:0.85rem;color:#636e72">
-                        לא רואה/ה תפריט כזה? כנראה שהעמוד נפתח בתוך אפליקציה אחרת (כמו וואטסאפ).
-                        <button onclick="uCopyLink()" style="background:none;border:none;color:var(--primary);text-decoration:underline;font-weight:700;cursor:pointer;padding:0;font-size:inherit">העתק/י את הקישור</button>
-                        ופתח/י אותו בכרום/ספארי.
+                        אין תפריט כזה? כנראה שהעמוד נפתח בתוך אפליקציה אחרת (כמו וואטסאפ).
+                        <button onclick="uCopyLink()" style="background:none;border:none;color:var(--primary);text-decoration:underline;font-weight:700;cursor:pointer;padding:0;font-size:inherit">אפשר להעתיק את הקישור</button>
+                        ולפתוח אותו בכרום/ספארי.
                     </div>
                 `;
                 document.getElementById('u-install-overlay').classList.add('visible');
@@ -540,7 +540,7 @@
                     let linked = null;
                     try { linked = _member.nfcTag ? new URL(_member.nfcTag).searchParams.get('c') : null; } catch (e) {}
                     if (linked !== cardToken) {
-                        content.innerHTML = '<div class="not-found"><h2>הכרטיס בוטל</h2><p>כרטיס זה כבר לא בתוקף. לפרטים פנו לצוות בהרקדה.</p></div>';
+                        content.innerHTML = '<div class="not-found"><h2>הכרטיס בוטל</h2><p>כרטיס זה כבר לא בתוקף. לפרטים אפשר לפנות לצוות בהרקדה.</p></div>';
                         return;
                     }
                 }
@@ -661,7 +661,7 @@
                     await db.collection('deletionRequests').doc(id).set({ memberId: id, createdAt: new Date().toISOString() });
                     await uAsk('הכרטיס נמחק. הצוות ייצור איתך קשר לגבי היתרה.');
                 } catch (e) {
-                    await uAsk('לא הצלחנו לשלוח את הבקשה כרגע. נסו שוב מאוחר יותר או פנו לצוות בהרקדה.');
+                    await uAsk('לא הצלחנו לשלוח את הבקשה כרגע. נא לנסות שוב מאוחר יותר או לפנות לצוות בהרקדה.');
                 }
             }
             async function uDeleteAccount() {
@@ -689,7 +689,7 @@
                     location.href = 'index.html';
                 } catch (e) {
                     if (btn) btn.disabled = false;
-                    await uAsk('לא הצלחנו למחוק כרגע. נסו שוב מאוחר יותר או פנו אלינו.');
+                    await uAsk('לא הצלחנו למחוק כרגע. נא לנסות שוב מאוחר יותר או לפנות אלינו.');
                 }
             }
 
@@ -716,7 +716,7 @@
                     try { if (doc.exists) localStorage.setItem('club_member_id', id); else if (localStorage.getItem('club_member_id') === id) localStorage.removeItem('club_member_id'); } catch (e) {}
                     render();
                 }, () => {
-                    content.innerHTML = '<div class="not-found"><h2>שגיאת חיבור</h2><p>נסה שוב מאוחר יותר</p></div>';
+                    content.innerHTML = '<div class="not-found"><h2>שגיאת חיבור</h2><p>נא לנסות שוב מאוחר יותר</p></div>';
                 });
 
                 db.collection('deletionRequests').doc(id).onSnapshot(doc => {
@@ -729,7 +729,7 @@
                     render();
                 }, () => {});
             }).catch(() => {
-                content.innerHTML = '<div class="not-found"><h2>שגיאת חיבור</h2><p>נסה שוב מאוחר יותר</p></div>';
+                content.innerHTML = '<div class="not-found"><h2>שגיאת חיבור</h2><p>נא לנסות שוב מאוחר יותר</p></div>';
             });
         })();
     </script>

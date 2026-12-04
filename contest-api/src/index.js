@@ -122,18 +122,18 @@ async function hit(ctx, key, max, span, msg) {
   if (await ctx.fsCount('contestVoteLimits/' + key + '-' + Math.floor(Date.now() / span)) > max) throw new HttpError(429, msg);
 }
 async function hitIp(ctx, req, kind, max) {
-  await hit(ctx, kind + '-' + (await ctx.hmac('ip:' + clientIp(req))).replace(/[^A-Za-z0-9]/g, '').slice(0, 24), max, 3600e3, 'יותר מדי בקשות מהרשת הזו — נסו שוב בעוד שעה');
+  await hit(ctx, kind + '-' + (await ctx.hmac('ip:' + clientIp(req))).replace(/[^A-Za-z0-9]/g, '').slice(0, 24), max, 3600e3, 'יותר מדי בקשות מהרשת הזו — נא לנסות שוב בעוד שעה');
 }
 // Pages that answer "is this number on the list" count every question, before looking, so nobody can go over all numbers
 const hitAsk = (ctx, req) => hitIp(ctx, req, 'ask-ip', 100);
-const hitDay = (ctx, kind, max, msg) => hit(ctx, kind, max, 864e5, msg || 'המערכת עמוסה כרגע — נסו שוב מחר');
+const hitDay = (ctx, kind, max, msg) => hit(ctx, kind, max, 864e5, msg || 'המערכת עמוסה כרגע — נא לנסות שוב מחר');
 // Saves a new code for this phone: one a minute, five an hour
 async function newCode(ctx, path, tag, phone, code, extra = {}) {
   const codeHash = await ctx.hmac(tag + ':' + phone + ':' + code), now = Date.now();
   return await ctx.fsTake(path + '/' + phone, prev => {
     if (prev.sentAt && now - prev.sentAt < 60e3) throw new HttpError(429, 'קוד נשלח לפני רגע — אפשר לבקש חדש בעוד דקה');
     const inWindow = prev.windowStart && now - prev.windowStart < 3600e3, sendCount = inWindow ? (prev.sendCount || 0) : 0;
-    if (sendCount >= 5) throw new HttpError(429, 'יותר מדי בקשות קוד — נסו שוב בעוד שעה');
+    if (sendCount >= 5) throw new HttpError(429, 'יותר מדי בקשות קוד — נא לנסות שוב בעוד שעה');
     return { codeHash, ...extra, expiresAt: now + 10 * 60e3, attempts: 0, sentAt: now, sendCount: sendCount + 1, windowStart: inWindow ? prev.windowStart : now };
   }, true);
 }
@@ -141,7 +141,7 @@ async function newCode(ctx, path, tag, phone, code, extra = {}) {
 async function useCode(ctx, path, tag, phone, code) {
   const otp = await ctx.fsTake(path + '/' + phone, o => o.codeHash && o.expiresAt > Date.now() && (o.attempts || 0) < 5
     ? { ...o, attempts: (o.attempts || 0) + 1 } : null);
-  if (!otp) throw new HttpError(400, 'הקוד פג תוקף — בקשו קוד חדש');
+  if (!otp) throw new HttpError(400, 'הקוד פג תוקף — אפשר לבקש קוד חדש');
   if (!safeEqual(otp.codeHash, await ctx.hmac(tag + ':' + phone + ':' + code))) throw new HttpError(400, 'קוד שגוי');
   return otp;
 }
@@ -173,12 +173,12 @@ async function sendOtp(ctx, req, b) {
     + '&from=' + encodeURIComponent(ctx.env.MICROPAY_FROM || '');
   let txt;
   try { txt = await (await fetch(url, { signal: AbortSignal.timeout(12000) })).text(); }
-  catch (e) { console.error("micropay fetch", phone, e && e.name, e && e.message); await unblock(); throw new HttpError(504, "שירות ה-SMS לא ענה, נסו שוב בעוד רגע"); }
+  catch (e) { console.error("micropay fetch", phone, e && e.name, e && e.message); await unblock(); throw new HttpError(504, "שירות ה-SMS לא ענה, נא לנסות שוב בעוד רגע"); }
   console.log("sms", phone, txt.slice(0, 80));
   if (!txt.startsWith('OK')) {
     console.error('micropay', txt);
     await unblock();
-    throw new HttpError(502, 'שליחת ה-SMS נכשלה, נסו שוב');
+    throw new HttpError(502, 'שליחת ה-SMS נכשלה, נא לנסות שוב');
   }
   return { ok: true };
 }
@@ -385,7 +385,7 @@ function abroadForm(b) {
   const m = { ...(b.member || {}) }, country = cleanText(m.country, 60), email = m.email = cleanText(m.email, 120).toLowerCase();
   if (!country || country === 'ישראל') throw new HttpError(400, 'נא לבחור ארץ');
   if (key.startsWith('972') || normalizePhone(key)) throw new HttpError(400, 'למספר נייד ישראלי נשלח קוד ב-SMS');
-  if (!intl && /^5\d{8}$/.test(key)) throw new HttpError(400, 'מספר ישראלי? הקלידו אותו עם 05 בהתחלה. מספר מחו"ל? עם + וקידומת המדינה');   // 50-1234567 could be either
+  if (!intl && /^5\d{8}$/.test(key)) throw new HttpError(400, 'מספר ישראלי? יש להקליד אותו עם 05 בהתחלה. מספר מחו"ל? עם + וקידומת המדינה');   // 50-1234567 could be either
   if (key.length < 7 || key.length > 15) throw new HttpError(400, 'נא להזין מספר טלפון תקין');
   if (!MAIL_RE.test(email)) throw new HttpError(400, 'נא להזין כתובת אימייל — לשם נשלח הקוד');
   return { key, m, email, doc: newMember(m, intl ? '+' + key : key, false) };
@@ -407,8 +407,8 @@ async function abroadCard(ctx, { key, email, doc }) {
 async function clubAbroadOtp(ctx, req, b) {
   const f = abroadForm(b), path = 'contestVoteLimits/mail-' + f.key;
   await hitIp(ctx, req, 'abroad-ip', ABROAD_IP_PER_HOUR);
-  await hit(ctx, 'abroad-phone-' + f.key, 5, 864e5, 'יותר מדי בקשות — נסו שוב מחר');   // birth date guesses for one number
-  await hit(ctx, 'abroad-mail-' + (await ctx.hmac('mail:' + f.email)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24), 5, 864e5, 'יותר מדי בקשות — נסו שוב מחר');
+  await hit(ctx, 'abroad-phone-' + f.key, 5, 864e5, 'יותר מדי בקשות — נא לנסות שוב מחר');   // birth date guesses for one number
+  await hit(ctx, 'abroad-mail-' + (await ctx.hmac('mail:' + f.email)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24), 5, 864e5, 'יותר מדי בקשות — נא לנסות שוב מחר');
   await hitDay(ctx, 'abroad-day', ABROAD_PER_DAY);
   await abroadCard(ctx, f);
   const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
@@ -418,7 +418,7 @@ async function clubAbroadOtp(ctx, req, b) {
 }
 async function clubRegisterAbroad(ctx, b) {
   const code = String(b.code || '').replace(/\D/g, '');
-  if (code.length !== 6) throw new HttpError(400, 'קוד לא תקין — רעננו את הדף ונסו שוב');
+  if (code.length !== 6) throw new HttpError(400, 'קוד לא תקין — נא לרענן את הדף ולנסות שוב');
   const f = abroadForm(b), path = 'contestVoteLimits/mail-' + f.key;
   const otp = await useCode(ctx, 'contestVoteLimits', 'mail:' + f.email, 'mail-' + f.key, code);
   await ctx.fsSet(path, { ...otp, codeHash: '', attempts: 5 });   // one use, also when the birth date is wrong
@@ -441,7 +441,7 @@ async function sendMail(ctx, to, code, unblock) {
   if (txt === 'OK') return;
   console.error('mail', txt);
   await unblock();
-  throw new HttpError(502, 'שליחת המייל נכשלה, נסו שוב בעוד רגע');
+  throw new HttpError(502, 'שליחת המייל נכשלה, נא לנסות שוב בעוד רגע');
 }
 
 // A member leaves the club: the page deletes their history, then this removes the member and frees their phone number.
@@ -614,9 +614,9 @@ async function sendSms(ctx, phone, msg, unblock) {
     + '&from=' + encodeURIComponent(ctx.env.MICROPAY_FROM || '');
   let txt;
   try { txt = await (await fetch(url, { signal: AbortSignal.timeout(12000) })).text(); }
-  catch (e) { console.error('micropay fetch', phone, e && e.name, e && e.message); await unblock(); throw new HttpError(504, 'שירות ה-SMS לא ענה, נסו שוב בעוד רגע'); }
+  catch (e) { console.error('micropay fetch', phone, e && e.name, e && e.message); await unblock(); throw new HttpError(504, 'שירות ה-SMS לא ענה, נא לנסות שוב בעוד רגע'); }
   console.log('sms', phone, txt.slice(0, 80));
-  if (!txt.startsWith('OK')) { console.error('micropay', txt); await unblock(); throw new HttpError(502, 'שליחת ה-SMS נכשלה, נסו שוב'); }
+  if (!txt.startsWith('OK')) { console.error('micropay', txt); await unblock(); throw new HttpError(502, 'שליחת ה-SMS נכשלה, נא לנסות שוב'); }
 }
 
 // The instructor's own Firebase user (created on first use) + the contestAuth mapping doc.
@@ -865,7 +865,7 @@ class Ctx {
     const w = await fetch(`${FS_BASE}/${path}?currentDocument.${doc.updateTime ? 'updateTime=' + encodeURIComponent(doc.updateTime) : 'exists=false'}`, {
       method: 'PATCH', headers, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFs(v)])) })
     });
-    if (w.status === 400 || w.status === 409) throw new HttpError(429, 'נסו שוב בעוד רגע');
+    if (w.status === 400 || w.status === 409) throw new HttpError(429, 'נא לנסות שוב בעוד רגע');
     if (!w.ok) throw new Error(`fsTake ${path}: ${w.status}`);
     return data;
   }
