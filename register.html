@@ -565,7 +565,7 @@
                     phone: israeli ? normPhone : phone,
                     mail: israeli ? '' : email,   // abroad: the code goes here
                     member: {
-                        name, phone, email, city, country: countrySel.value, birthDate, photo: _photoDataUrl || '',
+                        name, lastName: last, phone, email, city, country: countrySel.value, birthDate, photo: _photoDataUrl || '',
                         terms: true, termsVote: NEXT_VOTE,
                         marketingConsent: !!document.getElementById('reg-marketing').checked,
                         consentText: MARKETING_TEXT

@@ -364,6 +364,8 @@ function newMember(m, phone, verified) {
   const rnd = crypto.getRandomValues(new Uint8Array(9));
   const id = Date.now().toString(36) + [...rnd].map(x => x.toString(36).padStart(2, '0')).join('');
   const doc = { id, name, phone, birthDate, balance: 0, createdAt: now, registeredSelf: true, termsAt: now };
+  const lastName = cleanText(m.lastName, 60);   // which part of the full name is the family name
+  if (lastName && name.endsWith(' ' + lastName)) doc.lastName = lastName;
   if (verified) doc.phoneVerifiedAt = now;
   if (city) doc.city = city;
   if (email) doc.email = email;
@@ -495,7 +497,7 @@ async function updateDetails(ctx, id, form, verified) {
   try {
     const old = await ctx.fsGet('members/' + id);
     const f = newMember(form, '', verified), set = {};   // same checks as a new registration
-    for (const k of ['name', 'email', 'city', 'country', 'photo']) if (f[k] && f[k] !== old[k]) set[k] = f[k];
+    for (const k of ['name', 'lastName', 'email', 'city', 'country', 'photo']) if (f[k] && f[k] !== old[k]) set[k] = f[k];
     if (f.country && f.country !== 'ישראל' && !f.city && old.city) set.city = '';   // moved abroad
     if (!old.birthDate) set.birthDate = f.birthDate;
     if (f.marketingConsent && !old.marketingConsent) Object.assign(set, { marketingConsent: true, consentText: f.consentText, consentAt: f.consentAt });   // an empty box never cancels a consent

@@ -293,6 +293,19 @@ function renderMembers() {
     }).join('');
 }
 
+// First and family name. Older cards hold only the full name: there the last word is the family name.
+function nameParts(m) {
+    const full = String(m.name || '').trim().replace(/\s+/g, ' ');
+    const last = m.lastName && full.endsWith(' ' + m.lastName) ? m.lastName : full.includes(' ') ? full.slice(full.lastIndexOf(' ') + 1) : '';
+    return { first: full.slice(0, full.length - last.length).trim(), last };
+}
+// The two name fields of a member form → what is saved on the card
+function readName(prefix) {
+    const v = id => document.getElementById(prefix + id).value.trim().replace(/\s+/g, ' ');
+    const lastName = v('-last');
+    return { name: (v('-first') + ' ' + lastName).trim(), lastName };
+}
+
 // Where a member agreed to get marketing messages (they change it in their profile)
 function mailChannels(m) {
     return m.marketingConsent !== true ? '' : [m.mailWhatsapp !== false && 'וואטסאפ', m.mailSms !== false && 'SMS'].filter(Boolean).join(' + ');
@@ -436,9 +449,15 @@ function closeCameraCapture() {
 function showAddMember() {
     pendingPhotoData = null;
     openModal('הוספת משתתף', `
-        <div class="form-group">
-            <label>שם מלא</label>
-            <input type="text" id="member-name" placeholder="שם מלא">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="form-group" style="min-width:0">
+                <label for="member-first">שם פרטי</label>
+                <input type="text" id="member-first" maxlength="50">
+            </div>
+            <div class="form-group" style="min-width:0">
+                <label for="member-last">שם משפחה</label>
+                <input type="text" id="member-last" maxlength="50">
+            </div>
         </div>
         <div class="form-group">
             <label>טלפון</label>
@@ -465,11 +484,11 @@ function showAddMember() {
     `);
     cityField(document.getElementById('member-city'), document.getElementById('member-country'));
     dateField(document.getElementById('member-birthdate'));
-    setTimeout(() => document.getElementById('member-name').focus(), 300);
+    setTimeout(() => document.getElementById('member-first').focus(), 300);
 }
 
 function addMember() {
-    const name = document.getElementById('member-name').value.trim();
+    const { name, lastName } = readName('member');
     const phone = document.getElementById('member-phone').value.trim();
     const email = document.getElementById('member-email').value.trim();
     const birthDate = document.getElementById('member-birthdate').value;
@@ -484,6 +503,7 @@ function addMember() {
     const member = {
         id: generateId(),
         name,
+        lastName,
         phone,
         email,
         city: document.getElementById('member-city').value.trim(),
@@ -624,9 +644,15 @@ function showEditMember(id) {
 
     pendingPhotoData = member.photo || null;
     openModal('עריכת משתתף', `
-        <div class="form-group">
-            <label>שם מלא</label>
-            <input type="text" id="edit-name" value="${escHtml(member.name)}">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="form-group" style="min-width:0">
+                <label for="edit-first">שם פרטי</label>
+                <input type="text" id="edit-first" maxlength="50" value="${escHtml(nameParts(member).first)}">
+            </div>
+            <div class="form-group" style="min-width:0">
+                <label for="edit-last">שם משפחה</label>
+                <input type="text" id="edit-last" maxlength="50" value="${escHtml(nameParts(member).last)}">
+            </div>
         </div>
         <div class="form-group">
             <label>טלפון</label>
@@ -660,7 +686,7 @@ function updateMember(id) {
     const member = getMembers().find(m => m.id === id);
     if (!member) return;
 
-    const name = document.getElementById('edit-name').value.trim();
+    const { name, lastName } = readName('edit');
     const phone = document.getElementById('edit-phone').value.trim();
     const birthDate = document.getElementById('edit-birthdate').value;
 
@@ -674,6 +700,7 @@ function updateMember(id) {
     const updated = {
         ...member,
         name,
+        lastName,
         phone,
         email: document.getElementById('edit-email').value.trim(),
         city: document.getElementById('edit-city').value.trim(),
@@ -2323,7 +2350,8 @@ function exportExcel(share = false) {
     const regularCount = members.length - vipCount;
     const memberRows = [
         ...members.map(m => ({
-            'שם':              sheetSafe(m.name),
+            'שם פרטי':         sheetSafe(nameParts(m).first),
+            'שם משפחה':        sheetSafe(nameParts(m).last),
             'טלפון':           sheetSafe(m.phone),
             'אימייל':          sheetSafe(m.email || ''),
             'עיר':             sheetSafe(m.city || ''),
@@ -2333,8 +2361,8 @@ function exportExcel(share = false) {
             'סוג':             m.vipSlots > 0 ? `VIP (${num(m.vipSlots)})` : 'רגיל',
             'תאריך הצטרפות': formatDate(new Date(m.createdAt))
         })),
-        { 'שם': '', 'טלפון': '', 'אימייל': '', 'יתרת כניסות': '', 'סוג': '', 'תאריך הצטרפות': '' },
-        { 'שם': `סה"כ: ${members.length} חברי מועדון`, 'טלפון': `VIP: ${vipCount}`, 'אימייל': `רגילים: ${regularCount}`, 'יתרת כניסות': '', 'סוג': '', 'תאריך הצטרפות': '' }
+        { 'שם פרטי': '', 'טלפון': '', 'אימייל': '', 'יתרת כניסות': '', 'סוג': '', 'תאריך הצטרפות': '' },
+        { 'שם פרטי': `סה"כ: ${members.length} חברי מועדון`, 'טלפון': `VIP: ${vipCount}`, 'אימייל': `רגילים: ${regularCount}`, 'יתרת כניסות': '', 'סוג': '', 'תאריך הצטרפות': '' }
     ];
     XLSX.utils.book_append_sheet(wb, rtl(XLSX.utils.json_to_sheet(memberRows)), 'חברי מועדון');
 

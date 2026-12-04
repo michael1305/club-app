@@ -137,9 +137,10 @@ service cloud.firestore {
 
     // ---------------- members ----------------
     function memberCreateOk(d, memberId) {
-      return d.keys().hasOnly(['id','name','phone','email','city','country','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp','termsAt','termsVote','phoneVerifiedAt','emailVerifiedAt'])
+      return d.keys().hasOnly(['id','name','lastName','phone','email','city','country','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp','termsAt','termsVote','phoneVerifiedAt','emailVerifiedAt'])
         && d.id is string && d.id == memberId
         && d.name is string && d.name.size() > 0 && d.name.size() < 120
+        && (!('lastName' in d) || (d.lastName is string && d.lastName.size() < 120))
         && (!('phone' in d) || (d.phone is string && d.phone.size() < 40))
         && (!('email' in d) || (d.email is string && d.email.size() < 200))
         && (!('city' in d) || (d.city is string && d.city.size() < 80))
@@ -170,6 +171,7 @@ service cloud.firestore {
       let changed = newData.diff(oldData).affectedKeys();
       return (!changed.hasAny(['id']) || (newData.id is string && newData.id == memberId))
         && (!changed.hasAny(['name']) || (newData.name is string && newData.name.size() > 0 && newData.name.size() < 120))
+        && (!changed.hasAny(['lastName']) || (newData.lastName is string && newData.lastName.size() < 120))
         && (!changed.hasAny(['phone']) || (newData.phone is string && newData.phone.size() < 40))
         && (!changed.hasAny(['email']) || (newData.email is string && newData.email.size() < 200))
         && (!changed.hasAny(['city']) || (newData.city is string && newData.city.size() < 80))
@@ -218,7 +220,7 @@ service cloud.firestore {
            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp'])
         // a member who registers again (Worker, after the SMS code; abroad: email code + birth date): new details, but the first birth date stays
         || contestBot() && memberUpdateOk(request.resource.data, resource.data, memberId)
-           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','email','city','country','photo','birthDate','marketingConsent','consentText','consentAt','phoneVerifiedAt','emailVerifiedAt'])
+           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','lastName','email','city','country','photo','birthDate','marketingConsent','consentText','consentAt','phoneVerifiedAt','emailVerifiedAt'])
            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['birthDate']) || resource.data.get('birthDate', '') in ['', null])
         || guestStaff() && memberUpdateOk(request.resource.data, resource.data, memberId)
            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marathonSlots']);
