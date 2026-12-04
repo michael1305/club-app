@@ -45,7 +45,7 @@
         input.before(wrap); pick.append(input); wrap.append(text, pick);
         input.setAttribute('aria-label', 'בחירה מלוח שנה'); input.removeAttribute('aria-required');
         const today = new Date(), iso = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-        input.min = '1900-01-01'; input.max = iso(today.getFullYear(), today.getMonth() + 1, today.getDate());
+        input.min = (today.getFullYear() - 110) + '-01-01'; input.max = iso(today.getFullYear() - 3, today.getMonth() + 1, today.getDate());   // same limits as newMember() on the server
         const show = () => { text.value = input.value.split('-').reverse().join('/'); text.classList.remove('error'); };
         if (input.value) show();
         let last = text.value;

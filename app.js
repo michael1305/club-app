@@ -60,6 +60,7 @@ function _initFirebase() {
 
         _db.collection('members').onSnapshot(snap => {
             _members = _safeDocs(snap);
+            _indexDoorCodes();
             _onDataChange();
         }, () => {});
 
@@ -152,8 +153,9 @@ function _migrateFromLocalStorage() {
 
 // Sync reads (from in-memory cache kept up-to-date by onSnapshot)
 function getMembers()       { return _members; }
-function getPayments()      { return _payments; }
-function getCheckins()      { return _checkins; }
+// A cancelled sale / entry stays in the database (canceledAt) but is not counted or shown anywhere
+function getPayments()      { return _payments.filter(p => !p.canceledAt); }
+function getCheckins()      { return _checkins.filter(c => !c.canceledAt); }
 function getGuests()        { return _guests; }
 function getGuestCheckins() { return _guestCheckins; }
 function getMemberLog()     { return _memberLog; }
@@ -173,9 +175,27 @@ function _clearPhoneIndex(phone, memberId) {
     if (_db && k) _db.collection('phones').doc(k).delete().catch(() => {});
 }
 function _saveMember(member)              { if (_db) { _db.collection('members').doc(member.id).set(member); _setPhoneIndex(member.phone, member.id); } }
+// Every save goes through here: staff must know when the server refused it, not see only the "✓"
+function _saved(promise, what) {
+    if (promise && promise.catch) promise.catch(e => {
+        console.error('save failed', what, e && e.code);
+        tellUser('⚠️ השמירה לא הצליחה: ' + (what || 'הפעולה') + '.\n\nיש לבדוק את היתרה בכרטיס ולנסות שוב.');
+    });
+}
+// Balance changes are sent as "+11" / "-1", never as a final number: two phones (or one that was offline)
+// can then update the same member without erasing each other. Everything in one batch is saved together or not at all.
+function _changeBalance(member, delta, fields, what, more) {
+    if (!_db) return;
+    const b = _db.batch(), ref = _db.collection('members').doc(member.id);
+    if (delta || Object.keys(fields).length) b.update(ref, { ...fields, ...(delta ? { balance: firebase.firestore.FieldValue.increment(delta) } : {}) });
+    if (more) more(b, ref);
+    _saved(b.commit(), what);
+    const local = _members.find(m => m.id === member.id);
+    if (local) Object.assign(local, fields, { balance: num(local.balance) + delta });
+}
 function _updateMember(id, fields) {
     if (!_db) return;
-    _db.collection('members').doc(id).update(fields);
+    _saved(_db.collection('members').doc(id).update(fields), 'עדכון פרטי המשתתף');
     if ('phone' in fields) {
         const old = getMembers().find(m => m.id === id);
         if (old && old.phone !== fields.phone) _clearPhoneIndex(old.phone, id);
@@ -194,15 +214,14 @@ function _deleteMemberDoc(id) {
         .then(snap => Promise.all(snap.docs.map(d => d.ref.delete()))).catch(() => {});
     _db.collection('members').doc(id).delete();
 }
-function _savePayment(payment)            { if (_db) _db.collection('payments').doc(payment.id).set(payment); }
 function _saveCheckin(checkin) {
     if (!_db) return;
-    _db.collection('checkins').doc(checkin.id).set(checkin);
+    _saved(_db.collection('checkins').doc(checkin.id).set(checkin), 'רישום הכניסה');
     if (checkin.memberId) _db.collection('members').doc(checkin.memberId).collection('checkins').doc(checkin.id).set(checkin);
 }
 function _saveGuest(g)                    { if (_db) _db.collection('guests').doc(g.id).set(g); }
 function _deleteGuest(id)                 { if (_db) _db.collection('guests').doc(id).delete(); }
-function _saveGuestCheckin(gc)            { if (_db) _db.collection('guestcheckins').doc(gc.id).set(gc); }
+function _saveGuestCheckin(gc)            { if (_db) _saved(_db.collection('guestcheckins').doc(gc.id).set(gc), 'סימון ההגעה של ' + gc.name); }
 function _deleteGuestCheckin(id)          { if (_db) _db.collection('guestcheckins').doc(id).delete(); }
 function _logMemberAction(memberId, label) {
     if (!_db) return;
@@ -224,9 +243,26 @@ function getUserUrl(memberId) {
     return getBaseUrl() + 'user.html?id=' + memberId;
 }
 
+// The code a member shows at the door holds a fingerprint of their card number, not the number itself:
+// a photo of it cannot open their card. Here we find whose fingerprint it is. (Same formula in user.html.)
+const _doorCodes = {};   // fingerprint → member id
+async function _indexDoorCodes() {
+    const known = new Set(Object.values(_doorCodes));
+    for (const m of _members) {
+        if (known.has(m.id)) continue;
+        try { _doorCodes[await doorCode(m.id)] = m.id; } catch (e) { return; }
+    }
+}
+async function doorCode(id) {
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('door:' + id)));
+    return [...h.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
 function extractMemberIdFromText(text) {
     try {
         const url = new URL(text);
+        const door = url.searchParams.get('d');
+        if (door) return Object.prototype.hasOwnProperty.call(_doorCodes, door) ? _doorCodes[door] : null;
         const id = url.searchParams.get('id');
         if (id) return id;
     } catch {}
@@ -257,12 +293,22 @@ function showPage(page) {
 }
 
 // ===== MEMBERS =====
+// Search that ignores quote marks, hyphens and double spaces; a phone is found however it is typed
+function plainText(s) {
+    return String(s == null ? '' : s).toLowerCase().replace(/["'`´‘’“”׳״]/g, '').replace(/[-־–—\s]+/g, ' ').trim();
+}
+function memberMatches(m, search) {
+    const q = plainText(search);
+    if (!q || plainText(m.name).includes(q)) return true;
+    const digits = /^[\d\s()+.\-]+$/.test(String(search).trim()) ? normalizePhone(search) : '';
+    return digits.length > 0 && normalizePhone(m.phone).includes(digits);
+}
+function entriesText(n) { n = num(n); return n === 1 ? 'כניסה אחת' : n + ' כניסות'; }
+
 function renderMembers() {
     const members = getMembers();
-    const search = document.getElementById('search-members').value.toLowerCase();
-    const filtered = members.filter(m =>
-        m.name.toLowerCase().includes(search) || (m.phone || '').includes(search)
-    );
+    const search = document.getElementById('search-members').value;
+    const filtered = members.filter(m => memberMatches(m, search));
     const list = document.getElementById('members-list');
 
     if (filtered.length === 0) {
@@ -276,7 +322,7 @@ function renderMembers() {
         let badge;
         if (vip > 0) badge = `<span class="badge badge-warning">⭐ חופשי${vip > 1 ? ' ×2' : ''}</span>`;
         else if (balance <= 0) badge = `<span class="badge badge-danger">אין יתרה</span>`;
-        else if (balance <= 2) badge = `<span class="badge badge-warning">${balance} כניסות</span>`;
+        else if (balance <= 2) badge = `<span class="badge badge-warning">${entriesText(balance)}</span>`;
         else badge = `<span class="badge badge-success">${balance} כניסות</span>`;
         return `
         <div class="card" onclick="showMemberDetails('${m.id}')">
@@ -529,7 +575,8 @@ function showMemberDetails(id) {
     const checkins = getCheckins().filter(c => c.memberId === id);
     const vipCheckins = getGuestCheckins().filter(gc => gc.type === 'vip' && gc.refId === id);
     const allCheckins = [
-        ...checkins.map(c => ({ ts: c.timestamp, label: c.entryType === 'birthday' ? '🎂 כניסת יום הולדת (חינם)' : c.entryType === 'couple' ? 'זוגית (-2)' : 'בודדת (-1)' })),
+        // free entries are listed from the guest list below
+        ...checkins.filter(c => !/^vip/.test(c.entryType)).map(c => ({ id: c.id, ts: c.timestamp, label: c.entryType === 'birthday' ? '🎂 כניסת יום הולדת (חינם)' : c.entryType === 'couple' ? 'זוגית (-2)' : 'בודדת (-1)' })),
         ...vipCheckins.map(c => ({ ts: c.timestamp, label: `⭐ כניסה חופשית (${num(c.count)})` }))
     ].sort((a, b) => new Date(a.ts) - new Date(b.ts));
     const totalPaid = Math.round(payments.reduce((sum, p) => sum + num(p.amount), 0) * 100) / 100;
@@ -544,7 +591,7 @@ function showMemberDetails(id) {
 
     let balanceBadge;
     if (balance <= 0) balanceBadge = `<span class="badge badge-danger">אין יתרה - יש להוסיף כניסות</span>`;
-    else if (balance <= 2) balanceBadge = `<span class="badge badge-warning">${balance} כניסות נותרו</span>`;
+    else if (balance <= 2) balanceBadge = `<span class="badge badge-warning">${balance === 1 ? 'נותרה כניסה אחת' : balance + ' כניסות נותרו'}</span>`;
     else balanceBadge = `<span class="badge badge-success">${balance} כניסות נותרו</span>`;
 
     openModal(member.name, `
@@ -600,6 +647,7 @@ function showMemberDetails(id) {
                         <span>${formatDate(new Date(p.date))}</span>
                         <span>${p.quantity ? num(p.quantity) + ' כניסות' : ''}</span>
                         <span>₪${num(p.amount)}${p.wantsInvoice ? ' 🧾' : ''}</span>
+                        <button class="btn btn-secondary" style="padding:5px 10px;font-size:0.82rem" onclick="cancelPayment('${escHtml(p.id)}')">ביטול</button>
                     </div>
                 `).join('')}` : ''}
                 ${allCheckins.length > 0 ? `
@@ -608,6 +656,7 @@ function showMemberDetails(id) {
                     <div class="recent-item">
                         <span>${formatDateTime(new Date(c.ts))}</span>
                         <span>${escHtml(c.label)}</span>
+                        ${c.id ? `<button class="btn btn-secondary" style="padding:5px 10px;font-size:0.82rem" onclick="cancelCheckin('${escHtml(c.id)}')">ביטול</button>` : ''}
                     </div>
                 `).join('')}` : ''}
                 ${payments.length === 0 && allCheckins.length === 0 ? '<p style="color:#b2bec3;text-align:center;padding:20px">אין פעילות עדיין</p>' : ''}
@@ -742,9 +791,10 @@ function saveEditedBalance(id) {
     const val = parseInt(document.getElementById('edit-balance-val').value, 10);
     if (isNaN(val) || val < 0) { showToast('יתרה לא תקינה'); return; }
     const member = getMembers().find(m => m.id === id);
-    const oldVal = member?.balance || 0;
-    _updateMember(id, { balance: val });
+    if (!member) return;
+    const oldVal = num(member.balance);
     if (val !== oldVal) {
+        _changeBalance(member, val - oldVal, {}, 'עדכון היתרה של ' + member.name);
         _logMemberAction(id, `✏️ עריכת יתרה במשרד: ${oldVal} ← ${val}`);
     }
     closeModal();
@@ -783,7 +833,7 @@ function showMemberQR(id) {
 function renderPayments() {
     const payments = getPayments();
     const members = getMembers();
-    const search = document.getElementById('search-payments').value.toLowerCase();
+    const search = plainText(document.getElementById('search-payments').value);
 
     let filtered = payments.map(p => {
         const member = members.find(m => m.id === p.memberId);
@@ -791,7 +841,7 @@ function renderPayments() {
     });
 
     if (search) {
-        filtered = filtered.filter(p => p.memberName.toLowerCase().includes(search));
+        filtered = filtered.filter(p => plainText(p.memberName).includes(search));
     }
 
     filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -810,6 +860,7 @@ function renderPayments() {
             </div>
             <div class="card-actions">
                 <span style="font-weight:700;font-size:1.1rem;color:var(--success)">₪${num(p.amount)}</span>
+                <button class="btn btn-secondary" style="padding:6px 10px;font-size:0.85rem" onclick="cancelPayment('${escHtml(p.id)}')">ביטול</button>
             </div>
         </div>
     `).join('');
@@ -835,7 +886,7 @@ function showAddPayment() {
         </div>
         <div class="form-group">
             <label>כמות כניסות</label>
-            <input type="number" id="pay-quantity" value="11" min="1" oninput="updatePayCalc()">
+            <input type="number" id="pay-quantity" value="11" min="1" max="100" oninput="updatePayCalc()">
         </div>
         <div class="form-group">
             <label>אמצעי תשלום</label>
@@ -855,11 +906,11 @@ function showAddPayment() {
             </label>
         </div>
         <div id="pay-calc-display" style="background:#f0eeff;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:600;color:var(--primary)">
-            ${bookletPrice > 0 ? `סה"כ לתשלום: ₪${bookletPrice}` : 'הגדר מחיר כרטיסיה בהגדרות'}
+            ${bookletPrice > 0 ? `סה"כ לתשלום: ₪${bookletPrice}` : 'הגדר מחיר כרטיסייה בהגדרות'}
         </div>
         <div class="form-group">
             <label>הערה (אופציונלי)</label>
-            <input type="text" id="pay-note" placeholder="לדוגמה: הועבר בבנק דיסקונט">
+            <input type="text" id="pay-note" maxlength="300" placeholder="לדוגמה: הועבר בבנק דיסקונט">
         </div>
         <button class="btn btn-success btn-block" onclick="addPayment()">אישור והוספת כניסות</button>
     `);
@@ -889,11 +940,10 @@ function updatePayCalc() {
         const m = getMembers().find(x => x.id === document.getElementById('pay-member')?.value);
         display.textContent = '🎟️ העברה מכרטיסייה ישנה — ללא תשלום (הזן כמה כניסות נשארו בכרטיסייה)'
             + (m && m.punchCardMigrated != null ? ` ⚠ למשתתף זה כבר הועברה כרטיסייה (${num(m.punchCardMigrated)} כניסות)` : '');
-        m = getMembers().find(x => x.id === memberId) || m;   // the balance may have changed while the question was open
     } else if (display) {
         display.textContent = bookletPrice > 0
             ? `סה"כ לתשלום: ₪${amount}`
-            : 'הגדר מחיר כרטיסיה בהגדרות';
+            : 'הגדר מחיר כרטיסייה בהגדרות';
     }
 }
 
@@ -907,7 +957,13 @@ function showAddPaymentFor(memberId) {
 
 function showAddEntriesFor(memberId) { showAddPaymentFor(memberId); }
 
+let _paying = false;   // a second tap while a question is open must not sell twice
 async function addPayment() {
+    if (_paying) return;
+    _paying = true;
+    try { await _addPayment(); } finally { _paying = false; }
+}
+async function _addPayment() {
     const memberId = document.getElementById('pay-member').value;
     const quantity = parseInt(document.getElementById('pay-quantity').value, 10);
     const note = document.getElementById('pay-note').value.trim();
@@ -915,19 +971,14 @@ async function addPayment() {
     const wantsInvoice = !!document.getElementById('pay-invoice')?.checked;
 
     if (!memberId) { showToast('בחר משתתף'); return; }
-    if (!quantity || quantity <= 0) { showToast('הזן כמות כניסות תקינה'); return; }
+    if (!quantity || quantity < 1 || quantity > 100) { showToast('נא להזין מספר כניסות (1–100)'); return; }
 
     if (paymentMethod === 'punchcard') {
         // Transfer from an old paper punch card: no payment, same record as the scan-screen swap.
-        if (quantity > 100) { showToast('נא להזין מספר כניסות (1–100)'); return; }
         let m = getMembers().find(x => x.id === memberId);
         if (!m) return;
         if (m.punchCardMigrated != null && !(await askYes(`למשתתף זה כבר הועברה כרטיסייה (${num(m.punchCardMigrated)} כניסות). להוסיף שוב?`))) return;
-        _updateMember(memberId, {
-            balance: (m.balance || 0) + quantity,
-            punchCardMigrated: quantity,
-            punchCardMigratedAt: new Date().toISOString()
-        });
+        _changeBalance(m, quantity, { punchCardMigrated: quantity, punchCardMigratedAt: new Date().toISOString() }, 'העברת הכניסות של ' + m.name);
         _logMemberAction(memberId, `🎟️ העברה מכרטיסייה: ${quantity} כניסות`);
         // Open the member's card (NFC assign is there; X returns to the main screen).
         showToast(`הועברו ${quantity} כניסות מכרטיסייה ישנה ✓`);
@@ -937,6 +988,9 @@ async function addPayment() {
 
     const bookletPrice = parseFloat(DB.getSetting('singlePrice', '0')) || 0;
     const amount = bookletPrice; // fixed card price, whatever the number of entries
+    const member = getMembers().find(m => m.id === memberId);
+    if (!member) { showToast('משתתף לא נמצא'); return; }
+    if (!(amount > 0) && !(await askYes('לא הוגדר מחיר לכרטיסייה בהגדרות.\nלרשום את המכירה ב-0 ₪?', 'לרשום ב-0 ₪'))) return;
 
     const payment = {
         id: generateId(),
@@ -949,16 +1003,55 @@ async function addPayment() {
         date: new Date().toISOString()
     };
     if (wantsInvoice) payment.wantsInvoice = true;
-    _savePayment(payment);
-
-    const member = getMembers().find(m => m.id === memberId);
-    if (member) {
-        _updateMember(memberId, { balance: (member.balance || 0) + quantity });
-    }
+    _changeBalance(member, quantity, {}, 'המכירה של ' + member.name, b => b.set(_db.collection('payments').doc(payment.id), payment));
 
     closeModal();
     showToast(`נוספו ${quantity} כניסות ✓`);
 }
+
+// A sale or an entry recorded by mistake. The record is kept, marked canceledAt (the rules refuse a second cancel).
+async function cancelPayment(id) {
+    const p = getPayments().find(x => x.id === id);
+    const m = p && getMembers().find(x => x.id === p.memberId);
+    if (!p) return;
+    const back = m ? Math.min(num(m.balance), num(p.quantity)) : 0;
+    if (!(await askYes(`לבטל את המכירה${m ? ' של ' + m.name : ''}?\n${entriesText(p.quantity)} · ₪${num(p.amount)}\n\n`
+        + (m ? `מהיתרה יירדו ${entriesText(back)}.${back < num(p.quantity) ? ' (השאר כבר נוצלו)' : ''}` : 'המשתתף כבר נמחק.'), 'ביטול המכירה', 'חזרה'))) return;
+    const now = new Date().toISOString(), ref = _db.collection('payments').doc(id);
+    if (m) {
+        _changeBalance(m, -back, {}, 'ביטול המכירה של ' + m.name, b => b.update(ref, { canceledAt: now }));
+        _logMemberAction(m.id, `↩️ ביטול מכירה: ${entriesText(p.quantity)} · ₪${num(p.amount)}`);
+    } else _saved(ref.update({ canceledAt: now }), 'ביטול המכירה');
+    _afterCancel(m, 'המכירה בוטלה ✓');
+}
+async function cancelCheckin(id) {
+    const c = getCheckins().find(x => x.id === id);
+    const m = c && getMembers().find(x => x.id === c.memberId);
+    if (!m) return;
+    const back = c.entryType === 'couple' ? 2 : c.entryType === 'single' ? 1 : 0;
+    if (!(await askYes(`לבטל את הכניסה של ${m.name}?\n${formatDateTime(new Date(c.timestamp))}\n\n`
+        + (back ? `ליתרה יחזרו ${entriesText(back)}.` : 'כניסת יום ההולדת תחזור להיות זמינה.'), 'ביטול הכניסה', 'חזרה'))) return;
+    _changeBalance(m, back, c.entryType === 'birthday' ? { lastBirthdayCheckinWeek: '' } : {}, 'ביטול הכניסה של ' + m.name, (b, ref) => {
+        b.update(_db.collection('checkins').doc(id), { canceledAt: new Date().toISOString() });
+        b.delete(ref.collection('checkins').doc(id));
+    });
+    _logMemberAction(m.id, '↩️ ביטול כניסה' + (back ? `: הוחזרו ${entriesText(back)}` : ''));
+    _afterCancel(m, 'הכניסה בוטלה ✓');
+}
+function _afterCancel(m, msg) {
+    showToast(msg);
+    _lastCheckinMemberId = null;
+    if (document.getElementById('checkin-overlay')?.style.display === 'block') hideCheckinOverlay();
+    if (m && document.getElementById('modal-overlay').classList.contains('visible')) setTimeout(() => { showMemberDetails(m.id); switchMemberDetailsTab('history'); }, 300);
+    setTimeout(_onDataChange, 300);
+}
+// This member's latest entry tonight (the last 10 hours), or undefined
+function _tonight(memberId) {
+    const from = Date.now() - 10 * 3600e3;
+    return getCheckins().filter(c => c.memberId === memberId && new Date(c.timestamp).getTime() > from)
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0];
+}
+const _hhmm = t => new Date(t).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
 
 // ===== CHECK-IN =====
 function switchCheckinTab(tab) {
@@ -975,10 +1068,8 @@ function switchCheckinTab(tab) {
 
 function renderCheckinMembers() {
     const members = getMembers();
-    const search = (document.getElementById('manual-checkin-search')?.value || '').toLowerCase();
-    const filtered = members.filter(m =>
-        m.name.toLowerCase().includes(search) || (m.phone || '').includes(search)
-    );
+    const search = document.getElementById('manual-checkin-search')?.value || '';
+    const filtered = members.filter(m => memberMatches(m, search));
     const list = document.getElementById('checkin-members-list');
 
     list.innerHTML = filtered.map(m => `
@@ -1035,8 +1126,6 @@ function performBirthdayCheckin(memberId) {
         return;
     }
 
-    _updateMember(memberId, { lastBirthdayCheckinWeek: weekStart });
-
     const checkin = {
         id: generateId(),
         memberId,
@@ -1044,7 +1133,7 @@ function performBirthdayCheckin(memberId) {
         terminal: DB.getSetting('terminalName', 'ראשי'),
         timestamp: new Date().toISOString()
     };
-    _saveCheckin(checkin);
+    _saveEntry(member, 0, { lastBirthdayCheckinWeek: weekStart }, checkin);
     _logMemberAction(memberId, '🎂 כניסת יום הולדת חינם');
 
     showCheckinResult(`🎂 מזל טוב ${member.name}! כניסת יום הולדת חינם`, true);
@@ -1061,7 +1150,13 @@ function performBirthdayCheckin(memberId) {
 function doCheckin(memberId) {
     if (_checkinOverlayMemberId) return;
     const now = Date.now();
-    if (memberId === _lastCheckinMemberId && now - _lastCheckinMemberTs < 5000) { restartQrScannerIfActive(); return; }
+    if (memberId === _lastCheckinMemberId && now - _lastCheckinMemberTs < 5000) {
+        // The same code again right away: not counted twice, and say so instead of looking frozen
+        const just = _tonight(memberId);
+        if (just && now - (_lastNfcDupToast || 0) > 2500) { _lastNfcDupToast = now; showToast('הכניסה כבר נרשמה ב-' + _hhmm(just.timestamp)); }
+        restartQrScannerIfActive();
+        return;
+    }
     _lastCheckinMemberId = memberId;
     _lastCheckinMemberTs = now;
     const member = getMembers().find(m => m.id === memberId);
@@ -1101,12 +1196,21 @@ function doCheckin(memberId) {
 
     document.getElementById('co-balance').innerHTML = balance <= 0
         ? `<span style="color:var(--danger);font-weight:700">אין יתרת כניסות</span>`
-        : `<span style="color:var(--text-light)">יתרה: </span><strong>${balance} כניסות</strong>`;
+        : `<span style="color:var(--text-light)">יתרה: </span><strong>${entriesText(balance)}</strong>`;
+    const before = _tonight(memberId);
+    if (before) {
+        document.getElementById('co-balance').innerHTML = `<div role="alert" style="background:#c8202f;color:#fff;font-weight:700;border-radius:12px;padding:12px;margin-bottom:10px">⚠ כבר נכנס/ה בשעה ${_hhmm(before.timestamp)}${before.entryType === 'couple' ? ' (זוגית)' : ''}
+            <button class="btn btn-secondary btn-block" style="margin-top:10px;padding:10px" onclick="cancelCheckin('${escHtml(before.id)}')">ביטול הכניסה הקודמת</button></div>` + document.getElementById('co-balance').innerHTML;
+    }
+    const marathon = num(member.marathonSlots), today = new Date().toISOString().split('T')[0];
+    const ran = getGuestCheckins().find(gc => gc.refId === memberId && gc.date === today && gc.type === 'marathon');
+    if (marathon > 0) document.getElementById('co-balance').innerHTML += `<div style="color:var(--success);font-weight:700;margin-top:6px">🏃 ברשימת המרתון (עד ${marathon})${ran ? ' · כבר סומנה הגעה: ' + num(ran.count) : ''}</div>`;
     if (typeof _delRequests !== 'undefined' && _delRequests.some(r => r.memberId === memberId)) {
         document.getElementById('co-balance').innerHTML += `<div style="color:var(--danger);font-weight:700;margin-top:6px">⚠ המשתתף ביקש למחוק את הכרטיס (ממתין לטיפול בהגדרות)</div>`;
     }
 
     document.getElementById('co-actions').innerHTML = `
+        ${marathon > 0 && !ran ? [1, 2, 3].filter(n => n <= marathon).map(n => `<button class="btn btn-success btn-block" style="padding:18px;font-size:1.2rem" onclick="hideCheckinOverlay();markMarathonArrival('${memberId}',${n});restartQrScannerIfActive()">🏃 כניסת מרתון חינם (${n})</button>`).join('') : ''}
         ${!member.nfcTag ? `<button class="btn btn-warning btn-block" style="padding:18px;font-size:1.2rem" onclick="hideCheckinOverlay();showPunchCardSwap('${memberId}')">🎟️ החלפת כרטיסייה לכרטיס NFC</button>` : ''}
         ${birthdayAvailable ? `<button class="btn btn-warning btn-block" style="padding:18px;font-size:1.2rem" onclick="performBirthdayCheckin('${memberId}')">🎂 כניסת יום הולדת (חינם)</button>` : ''}
         ${balance > 0 ? `
@@ -1137,6 +1241,14 @@ function performCheckinFromOverlay(entryType) {
     performCheckin(mid, entryType);
 }
 
+// The entry and what it costs are saved together
+function _saveEntry(member, delta, fields, checkin) {
+    _changeBalance(member, delta, fields, 'הכניסה של ' + member.name, (b, ref) => {
+        b.set(_db.collection('checkins').doc(checkin.id), checkin);
+        b.set(ref.collection('checkins').doc(checkin.id), checkin);
+    });
+}
+
 function performCheckin(memberId, entryType) {
     const member = getMembers().find(m => m.id === memberId);
     if (!member) {
@@ -1156,7 +1268,6 @@ function performCheckin(memberId, entryType) {
     }
 
     const newBalance = balance - cost;
-    _updateMember(memberId, { balance: newBalance });
 
     const checkin = {
         id: generateId(),
@@ -1165,9 +1276,9 @@ function performCheckin(memberId, entryType) {
         terminal: DB.getSetting('terminalName', 'ראשי'),
         timestamp: new Date().toISOString()
     };
-    _saveCheckin(checkin);
+    _saveEntry(member, -cost, {}, checkin);
 
-    let msg = `✓ ${member.name} נכנס/ה בהצלחה! (${entryType === 'couple' ? 'זוגית' : 'בודדת'})\nנותרו ${newBalance} כניסות`;
+    let msg = `✓ ${member.name} נכנס/ה בהצלחה! (${entryType === 'couple' ? 'זוגית' : 'בודדת'})\n${newBalance === 1 ? 'נותרה כניסה אחת' : 'נותרו ' + newBalance + ' כניסות'}`;
     if (newBalance <= 0) msg += '\n⚠ זו הכניסה האחרונה - יש להוסיף כניסות';
     else if (newBalance <= 2) msg += '\n⚠ יתרה נמוכה';
 
@@ -1197,6 +1308,7 @@ function hideCheckinResult() {
 
 // ===== QR SCANNER =====
 let qrStream = null;
+let _lastBadQr = 0;
 
 function startQrScanner() {
     const video = document.getElementById('qr-video');
@@ -1237,6 +1349,7 @@ function scanQrFrame() {
                     doCheckin(memberId);
                     return;
                 }
+                if (Date.now() - _lastBadQr > 4000) { _lastBadQr = Date.now(); showCheckinResult('✕ זה לא קוד כניסה של המועדון', false); }
             }
         }
     }
@@ -1695,11 +1808,7 @@ function savePunchCardSwap(memberId) {
     if (raw === '' || isNaN(n) || n < 0 || n > 100) { showToast('נא להזין מספר כניסות (0–100)'); return; }
     const member = getMembers().find(m => m.id === memberId);
     if (!member) return;
-    _updateMember(memberId, {
-        balance: (member.balance || 0) + n,
-        punchCardMigrated: n,
-        punchCardMigratedAt: new Date().toISOString()
-    });
+    _changeBalance(member, n, { punchCardMigrated: n, punchCardMigratedAt: new Date().toISOString() }, 'העברת הכניסות של ' + member.name);
     _logMemberAction(memberId, `🎟️ העברה מכרטיסייה: ${n} כניסות`);
     showToast(`נוספו ${n} כניסות ✓ הצמד כרטיס NFC`);
     assignNfc(memberId, (url) => {
@@ -1717,7 +1826,7 @@ function removeNfc(memberId) {
     const member = getMembers().find(m => m.id === memberId);
     if (!member) return;
     openModal('ביטול שיוך כרטיס - ' + member.name, `
-        <p style="margin-bottom:14px">הכרטיס בידך? מומלץ למחוק אותו - כך הוא לא יכניס ולא יפתח את הכרטיסיה של המשתתף.</p>
+        <p style="margin-bottom:14px">הכרטיס בידך? מומלץ למחוק אותו - כך הוא לא יכניס ולא יפתח את הכרטיסייה של המשתתף.</p>
         <button class="btn btn-danger btn-block" style="padding:16px;margin-bottom:10px" onclick="assignNfc('${memberId}', null, true)">📱 מחיקת הכרטיס (הצמד לטלפון)</button>
         <button class="btn btn-secondary btn-block" onclick="_unlinkNfcOnly('${memberId}')">הכרטיס לא אצלי - בטל שיוך בלבד</button>`);
 }
@@ -1894,13 +2003,13 @@ function renderGuestList() {
     const today = new Date().toISOString().split('T')[0];
     const todayCheckins = getGuestCheckins().filter(gc => gc.date === today);
     const now = new Date();
-    const search = document.getElementById('search-guests').value.toLowerCase();
+    const search = plainText(document.getElementById('search-guests').value);
 
     updateGuestTabVisibility();
 
-    const vipMembers = getMembers().filter(m => (m.vipSlots || 0) > 0 && _validToday(m) && m.name.toLowerCase().includes(search)).sort((a, b) => a.name.localeCompare(b.name, 'he'));
-    const activeGuests = getGuests().filter(g => new Date(g.expiresAt) > now && _validToday(g) && g.name.toLowerCase().includes(search)).sort((a, b) => a.name.localeCompare(b.name, 'he'));
-    const marathonMembers = getMembers().filter(m => (m.marathonSlots || 0) > 0 && m.name.toLowerCase().includes(search)).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+    const vipMembers = getMembers().filter(m => (m.vipSlots || 0) > 0 && _validToday(m) && plainText(m.name).includes(search)).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+    const activeGuests = getGuests().filter(g => new Date(g.expiresAt) > now && _validToday(g) && plainText(g.name).includes(search)).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+    const marathonMembers = getMembers().filter(m => (m.marathonSlots || 0) > 0 && plainText(m.name).includes(search)).sort((a, b) => a.name.localeCompare(b.name, 'he'));
 
     const vipHtml = vipMembers.length === 0
         ? '<p style="color:#b2bec3;text-align:center;padding:12px">אין חברים עם כניסה חופשית קבועה</p>'
@@ -2420,6 +2529,7 @@ function shareReport() {
 
 // ===== SETTINGS =====
 function loadSettings() {
+    document.querySelectorAll('.owner-only').forEach(el => { el.hidden = !staffOwner; });   // the rules enforce it
     document.getElementById('setting-event-name').value = DB.getSetting('eventName', '');
     document.getElementById('setting-terminal').value = DB.getSetting('terminalName', '');
     document.getElementById('setting-price').value = DB.getSetting('singlePrice', '');
@@ -2488,6 +2598,7 @@ function saveDays() {
 }
 
 async function resetAllData() {
+    if (!staffOwner) { tellUser('רק הבעלים יכולים למחוק נתונים.'); return; }
     if (!(await askYes('מחיקת כל הכניסות, הרכישות ואיפוס יתרות חברי המועדון?\nהפעולה בלתי הפיכה!', 'מחיקה'))) return;
     if (!(await askYes('אישור סופי — להמשיך?'))) return;
 
@@ -2533,8 +2644,8 @@ async function resetAllData() {
 function exportData() {
     const data = {
         members: getMembers(),
-        payments: getPayments(),
-        checkins: getCheckins(),
+        payments: _payments,   // with the cancelled ones
+        checkins: _checkins,
         settings: {
             eventName: DB.getSetting('eventName'),
             singlePrice: DB.getSetting('singlePrice'),
@@ -2554,22 +2665,36 @@ function exportData() {
     showToast('נתונים יוצאו בהצלחה');
 }
 
-function importData(event) {
+async function importData(event) {
     const file = event.target.files[0];
+    event.target.value = '';
     if (!file) return;
+    if (!staffOwner) { tellUser('רק הבעלים יכולים לשחזר נתונים.'); return; }
+    if (!(await askYes('לשחזר מהקובץ?\nהפרטים והיתרות של החברים שבקובץ יחזרו למצב שהיה ביום הגיבוי.', 'שחזור'))) return;
 
     const reader = new FileReader();
-    reader.onload = e => {
+    reader.onload = async e => {
         try {
             const data = JSON.parse(e.target.result);
             if (_db) {
-                const batch = _db.batch();
+                // Parts of up to 300 records / about 4MB: one request may hold only 10MB (the photos)
+                const parts = [];
+                let size = Infinity, n = 0;
+                const batch = { set(ref, doc) {
+                    const len = JSON.stringify(doc).length;
+                    if (n >= 300 || size + len > 4e6) { parts.push(_db.batch()); size = n = 0; }
+                    parts[parts.length - 1].set(ref, doc); size += len; n++;
+                } };
+                // Sales and entries that are still here stay as they are (one may have been cancelled since)
+                const here = new Set([..._payments, ..._checkins].map(x => x.id));
+                data.payments = (data.payments || []).filter(x => !here.has(x.id));
+                data.checkins = (data.checkins || []).filter(x => !here.has(x.id));
                 (data.members  || []).forEach(m => batch.set(_db.collection('members').doc(m.id),  m));
                 (data.payments || []).forEach(p => batch.set(_db.collection('payments').doc(p.id), p));
                 (data.checkins || []).forEach(c => batch.set(_db.collection('checkins').doc(c.id), c));
                 (data.checkins || []).forEach(c => { if (c.memberId) batch.set(_db.collection('members').doc(c.memberId).collection('checkins').doc(c.id), c); });
                 (data.members  || []).forEach(m => { const k = _phoneKey(m.phone); if (k) batch.set(_db.collection('phones').doc(k), { createdAt: new Date().toISOString() }); });
-                batch.commit().then(() => showToast('נתונים יובאו בהצלחה!')).catch(() => showToast('שגיאה בייבוא'));
+                for (const p of parts) await p.commit();
             }
             if (data.settings) {
                 Object.entries(data.settings).forEach(([k, v]) => {
@@ -2577,12 +2702,13 @@ function importData(event) {
                 });
             }
             loadSettings();
-        } catch {
-            showToast('שגיאה בקריאת הקובץ');
+            showToast('הנתונים שוחזרו ✓');
+        } catch (err) {
+            console.error('import', err);
+            tellUser(err instanceof SyntaxError ? 'זה לא קובץ גיבוי תקין.' : 'השחזור נעצר באמצע. אפשר להפעיל אותו שוב מאותו קובץ.');
         }
     };
     reader.readAsText(file);
-    event.target.value = '';
 }
 
 // ===== QR CODE GENERATOR =====
@@ -2745,6 +2871,16 @@ document.addEventListener('DOMContentLoaded', () => {
         document.addEventListener('click', autoStart);
     }
 });
+
+// No internet: entries are kept on this phone and sent later, so the balance here may be out of date
+(function () {
+    const bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.textContent = 'אין אינטרנט. הכניסות נשמרות במכשיר ויישלחו כשהחיבור יחזור.';
+    bar.style.cssText = 'position:fixed;top:0;inset-inline:0;z-index:99998;background:#c8202f;color:#fff;text-align:center;font-weight:700;padding:8px 12px;font-size:14px';
+    const show = () => { bar.hidden = navigator.onLine; if (!bar.isConnected && document.body) document.body.append(bar); };
+    addEventListener('online', show); addEventListener('offline', show); show();
+})();
 
 // PWA Service Worker
 if ('serviceWorker' in navigator) {

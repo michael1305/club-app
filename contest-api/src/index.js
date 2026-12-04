@@ -358,7 +358,10 @@ function newMember(m, phone, verified) {
   const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(String(m.birthDate || '')) ? m.birthDate : '';
   if (name.length < 2) throw new HttpError(400, 'נא להזין שם מלא');
   if (city.length < 2 && (!country || country === 'ישראל')) throw new HttpError(400, 'נא להזין יישוב מגורים');
-  if (!birthDate) throw new HttpError(400, 'נא להזין תאריך לידה');
+  const year = new Date().getFullYear(), born = new Date(birthDate + 'T00:00:00Z');
+  if (!birthDate || isNaN(born) || born.toISOString().slice(0, 10) !== birthDate || birthDate < (year - 110) + '-01-01' || born > Date.now() - 2.99 * 365.25 * 864e5) throw new HttpError(400, 'נא להזין תאריך לידה');
+  if (email && !MAIL_RE.test(email)) throw new HttpError(400, 'נא להזין כתובת אימייל');
+  if (/\d/.test(city)) throw new HttpError(400, 'נא להזין יישוב מגורים');
   if (!m.terms) throw new HttpError(400, 'יש לסמן את אישור מדיניות הפרטיות');
   const now = new Date().toISOString();
   const rnd = crypto.getRandomValues(new Uint8Array(9));

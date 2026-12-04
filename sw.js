@@ -1,6 +1,6 @@
-const CACHE_NAME = 'club-v246';
+const CACHE_NAME = 'club-v247';
 const NEVER_CACHE = ['app.js', 'index.html', 'admin.html', 'home.js'];
-const ASSETS = ['./style.css', './user.html', './register.html', './guest.html', './admin-auth.js', './keyboard.js', './ask.js', './admin-promos.js', './admin-requests.js', './LOGO.jpg', './jsQR.js', './qrcode.min.js', './manifest.json'];
+const ASSETS = ['./', './admin.html', './office.html', './app.js', './home.js', './i18n.js', './cities.js', './push-client.js', './admin-mobile.css', './style.css', './user.html', './register.html', './guest.html', './admin-auth.js', './keyboard.js', './ask.js', './admin-promos.js', './admin-requests.js', './LOGO.jpg', './jsQR.js', './qrcode.min.js', './manifest.json'];
 
 self.addEventListener('install', e => {
     e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));
@@ -15,24 +15,31 @@ self.addEventListener('activate', e => {
     );
 });
 
+// Kept for the next time there is no internet. A failed answer is never kept.
+function keep(req, r) {
+    if ((r.ok && !r.redirected) || r.type === 'opaque') { const copy = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {}); }
+    return r;
+}
+// The exact copy, or the same file from another version (app.js?v=1 / app.js)
+async function saved(req) {
+    const r = await caches.match(req) || (new URL(req.url).origin === location.origin && await caches.match(req, { ignoreSearch: true }));
+    return r || Response.error();
+}
+
 self.addEventListener('fetch', e => {
     const url = new URL(e.request.url);
     // Only the app's own files and scripts, fonts and pictures are kept on the device - never data from the database
     if (e.request.method !== 'GET' || (url.origin !== location.origin && !['script', 'style', 'font', 'image'].includes(e.request.destination))) return;
     const noCache = url.pathname.endsWith('/') || NEVER_CACHE.some(f => url.pathname.endsWith(f)); // '/' = app home (index.html)
     if (noCache) {
-        e.respondWith(fetch(e.request, { cache: 'no-store' }));
+        e.respondWith(fetch(e.request, { cache: 'no-store' }).then(r => keep(e.request, r)).catch(() => saved(e.request)));
         return;
     }
     // Pages: always ask the server if there is a newer copy (the browser alone keeps an old one for 10 minutes)
     e.respondWith(
         (url.origin === location.origin && url.pathname.endsWith('.html') ? fetch(e.request, { cache: 'no-cache' }) : fetch(e.request))
-            .then(response => {
-                const copy = response.clone();
-                caches.open(CACHE_NAME).then(c => c.put(e.request, copy));
-                return response;
-            })
-            .catch(() => caches.match(e.request))
+            .then(r => keep(e.request, r))
+            .catch(() => saved(e.request))
     );
 });
 

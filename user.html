@@ -7,10 +7,10 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="הכרטיסיה שלי">
+    <meta name="apple-mobile-web-app-title" content="הכרטיסייה שלי">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <title>הכרטיסיה שלי</title>
-    <script src="i18n.js?v=39"></script>
+    <title>הכרטיסייה שלי</title>
+    <script src="i18n.js?v=41"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=14">
     <!-- open the connections to Google now, in parallel with the scripts - the card opens faster after an NFC tap -->
@@ -28,6 +28,8 @@
             padding: 20px;
             min-height: 100vh;
         }
+        .u-hist { margin: 16px 12px 0; background: #fff; border-radius: 18px; padding: 4px 16px; }
+        .u-hist summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
         .u-ask { border: 0; border-radius: 20px; padding: 22px 18px; width: min(360px, calc(100vw - 32px)); box-sizing: border-box; margin: auto; text-align: center; background: #fff; color: #1d1b19; font-family: inherit; }
         .u-ask::backdrop { background: rgba(0,0,0,.55); }
         .u-ask h2 { font-size: 1.2rem; margin: 0 0 10px; line-height: 1.4; } .u-ask p { margin: 0 0 18px; line-height: 1.6; }
@@ -314,8 +316,11 @@
             const isProfile = params.get('profile') === '1'; // opened from "פרופיל" in the app, not by scanning the card
             const content = document.getElementById('content');
 
+            const NOT_FOUND = '<div class="not-found"><h2>הכרטיס לא נמצא</h2><p>אפשר להתחבר עם מספר הטלפון, או להירשם למועדון.</p>' +
+                '<p style="margin-top:18px"><a href="index.html?member=1#menu" style="display:inline-block;background:#c8202f;color:#fff;border-radius:14px;padding:14px 26px;font-weight:700;text-decoration:none">לדף הבית</a></p>' +
+                '<p style="margin-top:14px"><a href="register.html" style="color:#c8202f;font-weight:700">הרשמה למועדון</a></p></div>';
             if (!id) {
-                content.innerHTML = '<div class="not-found"><h2>משתתף לא נמצא</h2><p>ודא שסרקת את ה-QR האישי שלך</p></div>';
+                content.innerHTML = NOT_FOUND;
                 return;
             }
 
@@ -331,8 +336,8 @@
             (function injectManifest() {
                 const iconBase = new URL('.', location.href).href;
                 const manifest = {
-                    name: 'הכרטיסיה שלי',
-                    short_name: 'הכרטיסיה שלי',
+                    name: 'הכרטיסייה שלי',
+                    short_name: 'הכרטיסייה שלי',
                     start_url: location.pathname + location.search,
                     scope: location.pathname + location.search,
                     display: 'standalone',
@@ -420,15 +425,22 @@
             let _deletionPending = false;
             let _memberLoaded = false; // false until the member document has answered once
             let _checkins = [];
-            let _authReady = false;
+            let _histOpen = false;   // the page is drawn again on every update
 
-            function uShowQr() {
+            // The code on screen holds a fingerprint of the card number, not the card's link: a photo of it
+            // cannot open this page. Staff's phones know whose fingerprint it is (doorCode in app.js, same formula).
+            async function uDoorCode() {
+                const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('door:' + id)));
+                return [...h.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join('');
+            }
+            async function uShowQr() {
+                const door = await uDoorCode();
                 document.getElementById('u-qr-overlay').classList.add('visible');
                 const box = document.getElementById('u-qr-canvas');
                 box.innerHTML = '';
                 if (typeof QRCode === 'undefined') return;
                 new QRCode(box, {
-                    text: location.origin + location.pathname + '?id=' + id,
+                    text: new URL('./?d=' + door, location.href).href,
                     width: 220,
                     height: 220,
                     colorDark: '#000000',
@@ -523,7 +535,7 @@
             function render() {
                 if (!_memberLoaded) return; // keep the "loading" text; avoids a flash of "not found"
                 if (!_member) {
-                    content.innerHTML = '<div class="not-found"><h2>משתתף לא נמצא</h2><p>ודא שסרקת את ה-QR האישי שלך</p></div>';
+                    content.innerHTML = NOT_FOUND;
                     return;
                 }
                 // Deletion requested (card still had a balance): hidden from the member right
@@ -566,7 +578,7 @@
                     : balance <= 0 ? '<div class="balance-card"><div class="balance-label" style="font-size:1.3rem;font-weight:700">אין כרטיסייה</div></div>'
                     : `<div class="balance-card ${balanceClass}">
                             <div class="balance-number">${balance}</div>
-                            <div class="balance-label">כניסות נותרו</div>
+                            <div class="balance-label">${balance === 1 ? 'כניסה נותרה' : 'כניסות נותרו'}</div>
                         </div>`;
                 const sorted = _checkins.slice().sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
                 const historyHtml = sorted.slice(0, 15).map(c => `
@@ -598,6 +610,7 @@
                             ${dots}
                             <button id="btn-qr" class="u-qr-btn"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>הצגת קוד לכניסה</button>
                         </section>
+                        ${sorted.length ? `<details class="u-hist"${_histOpen ? ' open' : ''}><summary>הכניסות שלי</summary>${historyHtml}</details>` : ''}
                         <div style="margin-top:28px;text-align:center">
                             ${isProfile ? `<button id="btn-delete-account" class="u-delete">יציאה מהמועדון ומחיקת הכרטיס</button>
                             <details class="u-mail">
@@ -610,6 +623,7 @@
                         </div>
                     </div>
                 `;
+                document.querySelector('.u-hist')?.addEventListener('toggle', e => { _histOpen = e.target.open; });
                 document.getElementById('btn-camera')?.addEventListener('click', uOpenCamera);
                 document.getElementById('btn-gallery')?.addEventListener('click', () => document.getElementById('u-photo-file').click());
                 document.getElementById('btn-qr')?.addEventListener('click', uShowQr);

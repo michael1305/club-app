@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=39"></script>
+    <script src="i18n.js?v=41"></script>
     <script src="keyboard.js?v=3"></script>
-    <script src="cities.js?v=4"></script>
+    <script src="cities.js?v=5"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=21">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -416,6 +416,19 @@
                 return !isAbroad() && /^5\d{8}$/.test(d) ? '0' + d : d;   // 50-1234567, lives in Israel
             }
 
+            // Marks the number right away (when leaving the field), with what is wrong with it
+            function checkPhone() {
+                const v = phoneIn.value.trim();
+                const ok = validatePhone(v) && (isAbroad() || /^05\d{8}$/.test(normalizePhone(v)));
+                document.getElementById('err-phone').textContent = !v || isAbroad() ? 'נא להזין מספר נייד תקין'
+                    : 'מספר נייד ישראלי מתחיל ב-05 ויש בו 10 ספרות. מספר מחו"ל? יש לבחור למעלה את המדינה';
+                document.getElementById('err-phone').classList.toggle('show', !ok);
+                phoneIn.classList.toggle('error', !ok);
+                return ok;
+            }
+            phoneIn.addEventListener('blur', () => { if (phoneIn.value.trim()) checkPhone(); });
+            phoneIn.addEventListener('input', () => { if (phoneIn.classList.contains('error')) checkPhone(); });
+
             function resizeImage(src, cb) {
                 const img = new Image();
                 img.onload = () => {
@@ -505,25 +518,21 @@
                 const city = abroad ? '' : document.getElementById('reg-city').value.trim().slice(0, 60);
                 let valid = true;
 
-                document.getElementById('err-phone').textContent = 'נא להזין מספר נייד תקין';
                 [['first', first], ['last', last]].forEach(([k, v]) => {
                     document.getElementById('err-' + k).classList.toggle('show', !v);
                     document.getElementById('reg-' + k).classList.toggle('error', !v);
                     if (!v) valid = false;
                 });
 
-                const phoneOk = validatePhone(phone);
-                document.getElementById('err-phone').classList.toggle('show', !phoneOk);
-                document.getElementById('reg-phone').classList.toggle('error', !phoneOk);
-                if (!phoneOk) valid = false;
+                if (!checkPhone()) valid = false;
 
-                const cityOk = abroad || city.length >= 2;
+                const cityOk = abroad || (city.length >= 2 && !/\d/.test(city));   // a name, not a number
                 document.getElementById('err-city').classList.toggle('show', !cityOk);
                 document.getElementById('reg-city').classList.toggle('error', !cityOk);
                 if (!cityOk) valid = false;
 
                 const israeli = /^05\d{8}$/.test(normalizePhone(phone));
-                const emailOk = !abroad || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+                const emailOk = (!abroad && !email) || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
                 document.getElementById('err-email').classList.toggle('show', !emailOk);
                 document.getElementById('reg-email').classList.toggle('error', !emailOk);
                 if (!emailOk) valid = false;
@@ -552,14 +561,6 @@
 
                 const btn = document.getElementById('reg-btn');
                 const normPhone = normalizePhone(phone);
-                if (!israeli && !abroad) {
-                    document.getElementById('err-phone').textContent = 'נא להזין מספר נייד ישראלי (מתחיל ב-05). מספר מחו"ל? יש לבחור למעלה את המדינה';
-                    document.getElementById('err-phone').classList.add('show');
-                    document.getElementById('reg-phone').classList.add('error');
-                    document.getElementById('reg-btn-err').textContent = 'חסרים פרטים — מסומן באדום למעלה';
-                    document.getElementById('reg-phone').scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    return;
-                }
                 // Everything the server needs once the code checks out
                 _pending = {
                     phone: israeli ? normPhone : phone,

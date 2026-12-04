@@ -222,7 +222,7 @@
                 <button class="btn" style="margin-bottom:14px" onclick="location.href='index.html?member=1'">👤 מעבר לצד הלקוח</button>
                 <div class="setting-group" id="deletion-requests-section" style="display:none">
                     <h3>🗑 בקשות מחיקה ממתינות</h3>
-                    <p style="font-size:0.85rem;color:var(--text-light);margin-bottom:8px">חברים עם יתרה שביקשו למחוק את הכרטיסיה. הסדר איתם את היתרה, ואז אשר.</p>
+                    <p style="font-size:0.85rem;color:var(--text-light);margin-bottom:8px">חברים עם יתרה שביקשו למחוק את הכרטיסייה. הסדר איתם את היתרה, ואז אשר.</p>
                     <div id="deletion-requests-list"></div>
                 </div>
                 <div class="setting-group">
@@ -238,7 +238,7 @@
                     <div id="terminals-list"></div>
                 </div>
                 <div class="setting-group">
-                    <label>מחיר כרטיסיה (₪)</label>
+                    <label>מחיר כרטיסייה (₪)</label>
                     <input type="number" id="setting-price" placeholder="0" onchange="saveSetting('singlePrice', this.value)">
                 </div>
                 <div class="setting-group">
@@ -285,10 +285,10 @@
                 <div class="setting-group">
                     <h3>גיבוי ושחזור</h3>
                     <button class="btn btn-primary" onclick="exportData()">📥 ייצוא נתונים</button>
-                    <button class="btn btn-secondary" onclick="document.getElementById('import-file').click()">📤 ייבוא נתונים</button>
+                    <button class="btn btn-secondary owner-only" hidden onclick="document.getElementById('import-file').click()">📤 ייבוא נתונים</button>
                     <input type="file" id="import-file" accept=".json" hidden onchange="importData(event)">
                 </div>
-                <div class="setting-group">
+                <div class="setting-group owner-only" hidden>
                     <h3>איפוס נתונים</h3>
                     <p style="font-size:0.85rem;color:var(--text-light);margin-bottom:10px">מוחק כניסות, רכישות ומאפס יתרות. חברי מועדון ואורחים נשמרים.</p>
                     <button class="btn btn-danger" onclick="resetAllData()">🗑 מחק כניסות ורכישות</button>
@@ -353,9 +353,9 @@
     <script src="qrcode.min.js"></script>
     <script src="ask.js?v=1"></script>
     <script src="keyboard.js?v=2"></script>
-<script src="admin-auth.js?v=15"></script>
-    <script src="cities.js?v=2"></script>
-    <script src="app.js?v=168"></script>
+<script src="admin-auth.js?v=16"></script>
+    <script src="cities.js?v=5"></script>
+    <script src="app.js?v=169"></script>
     <script src="admin-promos.js?v=2"></script>
     <script src="admin-requests.js?v=3"></script>
     <script src="admin-push.js?v=4"></script>

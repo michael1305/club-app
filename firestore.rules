@@ -130,7 +130,9 @@ service cloud.firestore {
 
     // ---------------- members ----------------
     function memberCreateOk(d, memberId) {
-      return d.keys().hasOnly(['id','name','lastName','phone','email','city','country','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp','termsAt','termsVote','phoneVerifiedAt','emailVerifiedAt'])
+      return d.keys().hasOnly(['id','name','lastName','phone','email','city','country','birthDate','photo','balance','vipSlots','marathonSlots','days','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp','termsAt','termsVote','phoneVerifiedAt','emailVerifiedAt','punchCardMigrated','punchCardMigratedAt'])
+        && (!('punchCardMigrated' in d) || (d.punchCardMigrated is number && d.punchCardMigrated >= 0 && d.punchCardMigrated <= 1000))
+        && (!('punchCardMigratedAt' in d) || isDateishBounded(d.punchCardMigratedAt, 40))
         && d.id is string && d.id == memberId
         && d.name is string && d.name.size() > 0 && d.name.size() < 120
         && (!('lastName' in d) || (d.lastName is string && d.lastName.size() < 120))
@@ -255,7 +257,8 @@ service cloud.firestore {
 
     // ---------------- payments ----------------
     function paymentCreateOk(d, paymentId) {
-      return d.keys().hasOnly(['id','memberId','quantity','amount','paymentMethod','note','terminal','date','wantsInvoice'])
+      return d.keys().hasOnly(['id','memberId','quantity','amount','paymentMethod','note','terminal','date','wantsInvoice','canceledAt'])
+        && (!('canceledAt' in d) || isDateishBounded(d.canceledAt, 40))
         && d.id is string && d.id == paymentId
         && d.memberId is string
         && d.quantity is number && d.quantity > 0 && d.quantity <= 1000
@@ -269,7 +272,9 @@ service cloud.firestore {
 
     function paymentUpdateOk(newData, oldData, paymentId) {
       let changed = newData.diff(oldData).affectedKeys();
-      return (!changed.hasAny(['id']) || (newData.id is string && newData.id == paymentId))
+      // a cancelled sale stays cancelled: a second cancel would take the entries off the card twice
+      return (!changed.hasAny(['canceledAt']) || (!('canceledAt' in oldData) && isDateishBounded(newData.canceledAt, 40)))
+        && (!changed.hasAny(['id']) || (newData.id is string && newData.id == paymentId))
         && (!changed.hasAny(['memberId']) || newData.memberId is string)
         && (!changed.hasAny(['quantity']) || (newData.quantity is number && newData.quantity > 0 && newData.quantity <= 1000))
         && (!changed.hasAny(['amount']) || (newData.amount is number && newData.amount >= 0 && newData.amount <= 100000))
@@ -279,14 +284,16 @@ service cloud.firestore {
     }
 
     match /payments/{paymentId} {
-      allow read, delete: if clubStaff();
+      allow read: if clubStaff();
+      allow delete: if staffOwner();   // staff cancel a sale (canceledAt); only the owners erase
       allow create: if clubStaff() && paymentCreateOk(request.resource.data, paymentId);
       allow update: if clubStaff() && paymentUpdateOk(request.resource.data, resource.data, paymentId);
     }
 
     // ---------------- checkins ----------------
     function checkinCreateOk(d, checkinId) {
-      return d.keys().hasOnly(['id','memberId','entryType','terminal','timestamp'])
+      return d.keys().hasOnly(['id','memberId','entryType','terminal','timestamp','canceledAt'])
+        && (!('canceledAt' in d) || isDateishBounded(d.canceledAt, 40))
         && d.id is string && d.id == checkinId
         && d.memberId is string
         && d.entryType in ['single','couple','birthday','vip-single','vip-couple','vip-triple']
@@ -296,14 +303,16 @@ service cloud.firestore {
 
     function checkinUpdateOk(newData, oldData, checkinId) {
       let changed = newData.diff(oldData).affectedKeys();
-      return (!changed.hasAny(['id']) || (newData.id is string && newData.id == checkinId))
+      return (!changed.hasAny(['canceledAt']) || (!('canceledAt' in oldData) && isDateishBounded(newData.canceledAt, 40)))
+        && (!changed.hasAny(['id']) || (newData.id is string && newData.id == checkinId))
         && (!changed.hasAny(['memberId']) || newData.memberId is string)
         && (!changed.hasAny(['entryType']) || newData.entryType in ['single','couple','birthday','vip-single','vip-couple','vip-triple'])
         && (!changed.hasAny(['terminal']) || (newData.terminal is string && newData.terminal.size() < 100));
     }
 
     match /checkins/{checkinId} {
-      allow read, delete: if clubStaff();
+      allow read: if clubStaff();
+      allow delete: if staffOwner();
       allow create: if clubStaff() && checkinCreateOk(request.resource.data, checkinId);
       allow update: if clubStaff() && checkinUpdateOk(request.resource.data, resource.data, checkinId);
     }
@@ -339,7 +348,7 @@ service cloud.firestore {
         && d.id is string && d.id == gcId
         && d.refId is string
         && d.name is string && d.name.size() < 120
-        && d.type in ['vip','temp']
+        && d.type in ['vip','temp','marathon']
         && isDateish(d.date)
         && d.count is number && d.count in [1,2,3]
         && (!('terminal' in d) || (d.terminal is string && d.terminal.size() < 100))
@@ -350,7 +359,7 @@ service cloud.firestore {
       let changed = newData.diff(oldData).affectedKeys();
       return (!changed.hasAny(['id']) || (newData.id is string && newData.id == gcId))
         && (!changed.hasAny(['count']) || (newData.count is number && newData.count in [1,2,3]))
-        && (!changed.hasAny(['type']) || newData.type in ['vip','temp']);
+        && (!changed.hasAny(['type']) || newData.type in ['vip','temp','marathon']);
     }
 
     match /guestcheckins/{gcId} {
@@ -369,15 +378,10 @@ service cloud.firestore {
         && isDateish(d.timestamp);
     }
 
-    function memberLogUpdateOk(newData, oldData, logId) {
-      let changed = newData.diff(oldData).affectedKeys();
-      return !changed.hasAny(['id']) || (newData.id is string && newData.id == logId);
-    }
-
     match /memberLog/{logId} {
-      allow read, delete: if clubStaff();
+      allow read: if clubStaff();
       allow create: if clubStaff() && memberLogCreateOk(request.resource.data, logId);
-      allow update: if clubStaff() && memberLogUpdateOk(request.resource.data, resource.data, logId);
+      allow update, delete: if false;   // a record of who did what is never rewritten
     }
 
     // ---------------- promotions (shown on the public home page; edited by admin only) ----------------

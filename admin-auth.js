@@ -33,6 +33,7 @@ function adminLoginEmail(input) {
 const _PASSWORD_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1', 'F7VHcyKWTIZ4snKIOVuWhA4002C2'];
 
 // What an SMS staff member may open (firestore.rules enforces the data itself)
+let staffOwner = false;  // may delete sales and entries for good (staffOwner() in firestore.rules)
 let staffTeam = false;   // may see the staff list (staffViewer() in firestore.rules)
 const _TEAM_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];
 let staffRole = 'admin', staffLanding = 'home';   // landing: the page office.html opens on
@@ -159,7 +160,7 @@ function requireAdmin(onReady) {
     let started = false;
     auth.onAuthStateChanged(async user => {
         if (user && !user.isAnonymous) {
-            staffTeam = _TEAM_UIDS.includes(user.uid);
+            staffTeam = staffOwner = _TEAM_UIDS.includes(user.uid);
             // SMS staff: their entry on the staff list decides what they may open
             if (/@club-staff\.local$/i.test(user.email || '')) {
                 let st = null;
@@ -168,13 +169,14 @@ function requireAdmin(onReady) {
                     const r = await fetch('https://firestore.googleapis.com/v1/projects/' + _ADMIN_FIREBASE_CONFIG.projectId + '/databases/(default)/documents/staff/' + adminWho(user),
                         { headers: { Authorization: 'Bearer ' + await user.getIdToken() } });
                     const f = r.ok ? (await r.json()).fields || {} : {};
-                    if (r.ok || r.status === 403 || r.status === 404) st = { name: (f.name || {}).stringValue, role: (f.role || {}).stringValue, landing: (f.landing || {}).stringValue,
+                    if (r.ok || r.status === 403 || r.status === 404) st = { name: (f.name || {}).stringValue, role: (f.role || {}).stringValue, landing: (f.landing || {}).stringValue, owner: !!(f.owner || {}).booleanValue,
                         team: !!((f.team || {}).booleanValue || (f.owner || {}).booleanValue) };
                 } catch (e) { /* offline: the rules still protect the data */ }
                 if (auth.currentUser !== user) return;
                 if (st && !st.name) { _setAdminDevice(false); await auth.signOut(); errEl.textContent = 'המספר הזה כבר לא ברשימת הצוות'; return; }
                 staffRole = (st && st.role) || 'admin';
                 staffTeam = !!(st && st.team) && staffRole === 'admin';
+                staffOwner = !!(st && st.owner) && staffRole === 'admin';
                 staffLanding = (st && st.landing) || 'home';
                 const pages = _ROLE_PAGES[staffRole];
                 if (pages && !pages.test(location.pathname)) { location.replace(staffRole === 'guests' ? 'guest.html' : 'office.html'); return; }

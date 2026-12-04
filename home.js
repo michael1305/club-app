@@ -339,7 +339,7 @@
         const list = upcoming();
         $('btn-dances').innerHTML = list.map(s =>
             '<button class="day' + (s.inDays === 0 ? ' today' : '') + (openDay === s.dow ? ' open' : '') + '" data-dow="' + s.dow + '" aria-expanded="' + (openDay === s.dow) + '" aria-label="' + esc('יום ' + s.day + ' ' + s.date.getDate() + '.' + (s.date.getMonth() + 1) + ', ' + s.time + ', ' + s.short + (specialOn(s.date, s.dow) ? ', ' + specialOn(s.date, s.dow).title : '')) + '">' +
-            (specialOn(s.date, s.dow) ? '<span class="d-badge special">' + specialOn(s.date, s.dow).ico + (s.inDays === 0 ? ' הערב' : ' חנוכה') + '</span>' : s.inDays === 0 ? '<span class="d-badge">הערב</span>' : s.inDays === 1 ? '<span class="d-badge">מחר</span>' : '') +
+            (specialOn(s.date, s.dow) ? '<span class="d-badge special">' + specialOn(s.date, s.dow).ico + (s.inDays === 0 ? ' הערב' : /חנוכה/.test(specialOn(s.date, s.dow).title) ? ' חנוכה' : ' מיוחד') + '</span>' : s.inDays === 0 ? '<span class="d-badge">הערב</span>' : s.inDays === 1 ? '<span class="d-badge">מחר</span>' : '') +
             '<div class="d-name">' + s.day + '</div><div class="d-num">' + s.date.getDate() + '.' + (s.date.getMonth() + 1) + '</div>' +
             '<div class="d-time">' + s.time + '</div><div class="d-place">' + esc(s.short) + '</div><span class="d-chev">⌄</span></button>').join('');
         const box = $('day-detail');
@@ -382,6 +382,13 @@
         if (openDay === null || !e.target.isConnected || e.target.closest('#btn-dances, #day-detail, #ev-strip')) return;
         openDay = null;
         renderDays();
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || openDay === null || document.querySelector('.sheet-bg.open, #ev-pic.open')) return;
+        const dow = openDay;
+        openDay = null;
+        renderDays();
+        $('btn-dances').querySelector('[data-dow="' + dow + '"]').focus({ preventScroll: true });
     });
     renderDays();
 
@@ -539,11 +546,13 @@
     const ytId = v => (/^[A-Za-z0-9_-]{6,20}$/.test(String(v || '')) ? String(v) : '');
     function renderDances() {
         if (!_dances) return;
-        const q = $('dn-q').value.trim().toLowerCase();
+        // quote marks and hyphens do not matter: ג'ירפה = ג׳ירפה
+        const plain = v => String(v || '').toLowerCase().replace(/["'`´‘’“”׳״]/g, '').replace(/[-־–—\s]+/g, ' ').trim();
+        const q = plain($('dn-q').value);
         const list = _dances.filter(d => (!dnForm || String(d.form || '').includes(dnForm)) &&
-            (!q || [d.nameHe, d.nameEn, d.performer, d.performerEn, d.year, d.lyricist, d.composer].some(v => String(v || '').toLowerCase().includes(q))));
+            (!q || [d.nameHe, d.nameEn, d.performer, d.performerEn, d.year, d.lyricist, d.composer].some(v => plain(v).includes(q))));
         const meta = (label, v) => v ? '<div><span>' + label + '</span><b>' + esc(v) + '</b></div>' : '';
-        $('dn-list').innerHTML = (list.length ? '<p class="days-hint" style="text-align:right;margin:0 4px 4px">' + list.length + ' ריקודים</p>' : '') + list.map(d => {
+        $('dn-list').innerHTML = (list.length ? '<p class="days-hint" style="text-align:right;margin:0 4px 4px">' + (list.length === 1 ? 'ריקוד אחד' : list.length + ' ריקודים') + '</p>' : '') + list.map(d => {
             const id = String(d.id || '');
             // a photo uploaded in the back office (data URL) wins over the site's image file
             const photo = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/]+=*$/.test(String(d.photoData || '')) ? d.photoData
@@ -590,10 +599,13 @@
     // Holidays by Hebrew date (Intl's Hebrew calendar). yt = a festival day (dance night may change).
     const HOLIDAYS = [
         ['Tishri', 1, 'ראש השנה', 1], ['Tishri', 2, 'ראש השנה (יום ב׳)', 1], ['Tishri', 10, 'יום כיפור', 1],
-        ['Tishri', 15, 'סוכות', 1], ['Tishri', 22, 'שמחת תורה', 1], ['Kislev', 25, 'חנוכה (נר ראשון)', 0],
+        ['Tishri', 15, 'סוכות', 1], ['Tishri', 22, 'שמחת תורה', 1], ['Kislev', 24, 'חנוכה — נר ראשון בערב', 0],
         ['Shevat', 15, 'ט״ו בשבט', 0], ['Adar', 14, 'פורים', 0], ['Adar II', 14, 'פורים', 0],
         ['Nisan', 15, 'פסח', 1], ['Nisan', 21, 'שביעי של פסח', 1], ['Iyar', 18, 'ל״ג בעומר', 0], ['Sivan', 6, 'שבועות', 1],
-        ['Av', 15, 'ט״ו באב — חג האהבה', 0]
+        ['Av', 15, 'ט״ו באב — חג האהבה', 0],
+        // holiday eves (2): shown only when they fall on a dance night
+        ['Elul', 29, 'ערב ראש השנה', 2], ['Tishri', 9, 'ערב יום כיפור', 2], ['Tishri', 14, 'ערב סוכות', 2], ['Tishri', 21, 'ערב שמחת תורה', 2],
+        ['Nisan', 14, 'ערב פסח', 2], ['Nisan', 20, 'ערב שביעי של פסח', 2], ['Sivan', 5, 'ערב שבועות', 2]
     ];
     const hebFmt = (() => { try { return new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long' }); } catch (e) { return null; } })();
     function hebDate(d) {
@@ -642,7 +654,7 @@
             const mo = months.find(x => x.yy === d.getFullYear() && x.m === d.getMonth());
             const h = hebDate(d);
             HOLIDAYS.forEach(([hm, hd, name, yt]) => {
-                if (h && h.m === hm && h.d === hd) mo.items.push({ k: 'hol', day: new Date(d), title: name, warn: yt && danceDays.includes(d.getDay()) });
+                if (h && h.m === hm && h.d === hd && (yt !== 2 || danceDays.includes(d.getDay()))) mo.items.push({ k: 'hol', day: new Date(d), title: name, warn: yt && danceDays.includes(d.getDay()) });
             });
             if (atzmautShift(d, h)) mo.items.push({ k: 'hol', day: new Date(d), title: 'יום העצמאות', warn: false });
             CAL_EVENTS.forEach(ev => { if (ev.from === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: ev.title, note: ev.note + ' · ' + Number(ev.from.slice(8)) + '-' + Number(ev.to.slice(8)) + '.' + Number(ev.to.slice(5, 7)) + '.' + ev.to.slice(0, 4), screen: ev.screen,
@@ -1007,7 +1019,7 @@
                     await stopNativeNfc();
                 }
                 if (id) acceptId(id);
-                else status('הכרטיס לא משויך לכרטיסיה. אפשר לפנות אלינו לשיוך.', true);
+                else status('הכרטיס לא משויך לכרטיסייה. אפשר לפנות אלינו לשיוך.', true);
             });
             status('יש להצמיד את הכרטיס לחלק העליון של גב הטלפון...');
         } catch (e) {
@@ -1024,7 +1036,7 @@
             // iOS never exposes NFC to web pages. iPhone XS and later still read a card natively:
             // tap it to the top back of the phone (screen on, outside this screen) and the card page opens.
             if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-                status('באייפון מצמידים את הכרטיס לחלק העליון של גב הטלפון (בזמן שהמסך דלוק, מחוץ למסך הזה) והכרטיסיה נפתחת.', false);
+                status('באייפון מצמידים את הכרטיס לחלק העליון של גב הטלפון (בזמן שהמסך דלוק, מחוץ למסך הזה) והכרטיסייה נפתחת.', false);
             } else {
                 status('NFC לא נתמך במכשיר זה. אפשר להתחבר עם מספר הטלפון.', true);
             }
@@ -1045,7 +1057,7 @@
                     }
                 }
                 if (id) acceptId(id);
-                else status('הכרטיס לא משויך לכרטיסיה. אפשר לפנות אלינו לשיוך.', true);
+                else status('הכרטיס לא משויך לכרטיסייה. אפשר לפנות אלינו לשיוך.', true);
             };
             ndef.onreadingerror = () => status('שגיאה בקריאת הכרטיס — נא לנסות שוב.', true);
         } catch (e) {

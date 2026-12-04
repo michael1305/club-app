@@ -73,7 +73,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         // home hero / card
         'בא לך לרקוד?': 'Ready to dance?', 'הצטרפות למועדון': 'Join the club', 'חבר/ת מועדון': 'Club member', 'מבצעים ועדכונים': 'Notifications',
         'בוקר טוב,': 'Good morning,', 'צהריים טובים,': 'Good afternoon,', 'ערב טוב,': 'Good evening,', 'לילה טוב,': 'Good night,', 'שלום,': 'Hello,',
-        'הכרטיסייה שלי': 'My punch card', 'הכרטיסיה שלי': 'My punch card', 'התחברות למועדון': 'Sign in to the club', 'כבר במועדון?': 'Already a member?', 'כניסה להרקדה': 'Dance entry', 'כניסה להרקדה עם QR אישי': 'Dance entry with personal QR',
+        'הכרטיסייה שלי': 'My punch card', 'התחברות למועדון': 'Sign in to the club', 'כבר במועדון?': 'Already a member?', 'כניסה להרקדה': 'Dance entry', 'כניסה להרקדה עם QR אישי': 'Dance entry with personal QR',
         'אין כרטיסייה': 'No punch card', 'נשארה כניסה אחת': 'One entry left', '⭐ כניסה חופשית': '⭐ Free entry', 'כניסה חופשית': 'Free entry',
         'מצעד הריקודים פתוח להצבעה': 'The dance contest is open for voting', 'בחרו את הריקודים האהובים עליכם': 'Choose your favorite dances', 'לבחירת הריקודים האהובים עליך': 'Choose your favorite dances',
         // dances this week
@@ -112,6 +112,11 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         // calendar
         'לוח שנתי': 'Yearly calendar', 'הרקדות, אירועים וחגים': 'Dance nights, events and holidays', 'הרקדות': 'Dance nights', 'אירועים': 'Events', 'חגים': 'Holidays', 'כל שבוע': 'Every week', 'הרקדות קבועות': 'Regular dance nights',
         'ייתכן שינוי בהרקדה — נעדכן': 'The dance night may change — we will update', 'חנוכה (נר ראשון)': 'Hanukkah (first candle)', 'ט״ו בשבט': "Tu BiShvat", 'פורים': 'Purim', 'פסח': 'Passover', 'שביעי של פסח': 'Last day of Passover',
+        'חנוכה — נר ראשון בערב': 'Hanukkah — first candle in the evening', 'ערב ראש השנה': 'Rosh Hashanah eve', 'ערב יום כיפור': 'Yom Kippur eve', 'ערב סוכות': 'Sukkot eve',
+        'ערב שמחת תורה': 'Simchat Torah eve', 'ערב פסח': 'Passover eve', 'ערב שביעי של פסח': 'Eve of the 7th day of Passover', 'ערב שבועות': 'Shavuot eve', 'ריקוד אחד': '1 dance', 'מיוחד': 'Special',
+        'הכרטיס לא נמצא': 'Card not found', 'אפשר להתחבר עם מספר הטלפון, או להירשם למועדון.': 'You can sign in with your phone number, or join the club.', 'לדף הבית': 'Home page',
+        'הכניסות שלי': 'My entries', 'כניסה נותרה': 'entry left',
+        'מספר נייד ישראלי מתחיל ב-05 ויש בו 10 ספרות. מספר מחו"ל? יש לבחור למעלה את המדינה': 'An Israeli mobile number starts with 05 and has 10 digits. Live abroad? Choose your country above',
         'יום העצמאות': 'Independence Day', 'ל״ג בעומר': "Lag BaOmer", 'שבועות': 'Shavuot', 'ט״ו באב — חג האהבה': "Tu B'Av — Love Day", 'ראש השנה': 'Rosh Hashanah', 'ראש השנה (יום ב׳)': 'Rosh Hashanah (day 2)', 'יום כיפור': 'Yom Kippur', 'סוכות': 'Sukkot', 'שמחת תורה': 'Simchat Torah',
         'ינואר': 'January', 'פברואר': 'February', 'מרץ': 'March', 'אפריל': 'April', 'מאי': 'May', 'יוני': 'June', 'יולי': 'July', 'אוגוסט': 'August', 'ספטמבר': 'September', 'אוקטובר': 'October', 'נובמבר': 'November',
         // promos / notifications
@@ -127,11 +132,11 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'פעם אחת, והטלפון זוכר אותך. נשלח לך קוד ב-SMS.': 'Just once, and your phone remembers you. We will text you a code.', 'שלחנו לך קוד ב-SMS': 'We texted you a code', 'שליחת קוד': 'Send code', '6 ספרות': '6 digits', '💳 יש לי כרטיס מועדון – הצמדה לטלפון': '💳 I have a club card – tap it on the phone',
         'המספר הזה לא רשום במועדון': 'This number is not registered in the club',
         'עוד לא נרשמת? להרשמה': 'Not registered yet? Sign up', 'הכרטיס לא זוהה. יש לוודא שזה הכרטיס האישי שלך.': "Card not recognized. Make sure it's your personal card.", 'שגיאת חיבור — נא לנסות שוב.': 'Connection error — please try again.',
-        'הכרטיס לא משויך לכרטיסיה. אפשר לפנות אלינו לשיוך.': 'This card is not linked to a punch card. Contact us to link it.', 
+        'הכרטיס לא משויך לכרטיסייה. אפשר לפנות אלינו לשיוך.': 'This card is not linked to a punch card. Contact us to link it.', 
         'יש להצמיד את הכרטיס לגב הטלפון...': 'Hold the card to the back of the phone...', 'יש להצמיד את הכרטיס לחלק העליון של גב הטלפון...': 'Hold the card to the top of the back of the phone...', 'יש להצמיד את הכרטיס לחלק העליון של גב הטלפון': 'Hold the card to the top of the back of the phone',
         'שגיאה בקריאת הכרטיס — נא לנסות שוב.': 'Error reading the card — please try again.', 'NFC לא נתמך במכשיר זה. אפשר להתחבר עם מספר הטלפון.': 'NFC is not supported on this device. You can use your phone number.',
         'לא ניתן להפעיל NFC כרגע. אפשר להתחבר עם מספר הטלפון.': "NFC can't be started right now. You can use your phone number.", 'לא ניתן להפעיל NFC. יש לוודא שהוא פעיל בהגדרות הטלפון ושנתת הרשאה.': "NFC can't be started. Make sure it is on in the phone settings and permission was given.",
-        'באייפון מצמידים את הכרטיס לחלק העליון של גב הטלפון (בזמן שהמסך דלוק, מחוץ למסך הזה) והכרטיסיה נפתחת.': 'On iPhone, hold the card to the top of the back of the phone (screen on, outside this screen) and your card opens.',
+        'באייפון מצמידים את הכרטיס לחלק העליון של גב הטלפון (בזמן שהמסך דלוק, מחוץ למסך הזה) והכרטיסייה נפתחת.': 'On iPhone, hold the card to the top of the back of the phone (screen on, outside this screen) and your card opens.',
         // registration
         'הרשמה למועדון': 'Club registration', 'מילוי פרטים פעם אחת — והכרטיס שלך מוכן': 'Fill in your details once — and join the club', 'שם מלא': 'Full name', 'טלפון': 'Phone', 'אימייל': 'Email', '(אופציונלי)': '(optional)',
         'תאריך לידה': 'Date of birth', 'תמונה': 'Photo', '📷 צילום': '📷 Take photo', '🖼️ גלריה': '🖼️ Gallery', 'הרשמה': 'Sign up', 'ישראל ישראלי': 'Israel Israeli', 'נא להזין שם מלא': 'Please enter your full name',
@@ -140,7 +145,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'שגיאה בשליחה, נא לנסות שוב': 'Sending failed, please try again', '📸 צילום': '📸 Capture', '🔄 החלפה': '🔄 Switch', 'לא ניתן לגשת למצלמה': "Can't access the camera", 'נא למלא את הפרטים, ונוסיף אותך בהקדם': "Fill in your details and we'll add you soon",
         // card page
         '📷 צילום': '📷 Camera', '🖼️ מהגלריה': '🖼️ From gallery', 'כניסות נותרו': 'entries left', 'הצגת קוד לכניסה': 'Show entry code', 'יציאה מהמועדון ומחיקת הכרטיס': 'Leave the club and delete my card', 'הקוד שלי לכניסה': 'My entry code', 'יש להציג את הקוד למסך הכניסה': 'Show this code at the entrance',
-        'אין יתרת כניסות. כדי לקבל כרטיסיה, פנו לצוות בהרקדה.': 'No entries left. To get a punch card, talk to the team at the dance night.', 'משתתף לא נמצא': 'Member not found', 'ודא שסרקת את ה-QR האישי שלך': 'Make sure you scanned your personal QR',
+        'אין יתרת כניסות. כדי לקבל כרטיסייה, פנו לצוות בהרקדה.': 'No entries left. To get a punch card, talk to the team at the dance night.', 'משתתף לא נמצא': 'Member not found', 'ודא שסרקת את ה-QR האישי שלך': 'Make sure you scanned your personal QR',
         'שגיאת חיבור': 'Connection error', 'נא לנסות שוב מאוחר יותר': 'Please try again later', 'הכרטיס נמחק': 'The card was deleted', 'המחיקה הסופית של הפרטים תתבצע לאחר טיפול הצוות.': 'The details will be fully deleted after the team handles it.',
         'תמונה עודכנה ✓': 'Photo updated ✓', 'שגיאה בשמירה': 'Saving failed', 'המחיקה בוטלה.': 'Deletion cancelled.', 'הכרטיס נמחק.': 'The card was deleted.', 'הכרטיס נמחק. הצוות ייצור איתך קשר לגבי היתרה.': 'The card was deleted. The team will contact you about the remaining balance.',
         'לא הצלחנו למחוק כרגע. נא לנסות שוב מאוחר יותר או לפנות אלינו.': "We couldn't delete it right now. Please try again later or contact us.", 'לא הצלחנו לשלוח את הבקשה כרגע. נא לנסות שוב מאוחר יותר או לפנות לצוות בהרקדה.': "We couldn't send the request right now. Please try again later or talk to the team at the dance night.",
@@ -164,7 +169,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'האפליקציה מציגה גם תוכן של צד שלישי: סרטוני יוטיוב (במצב פרטיות מוגבר, youtube-nocookie) וגופנים של Google Fonts. שירותים אלה עשויים לקבל את כתובת ה-IP של המכשיר בזמן הצפייה. לא נעביר מידע לגורם אחר, אלא אם נידרש לכך על פי דין.': 'The app also shows third-party content: YouTube videos (privacy-enhanced mode, youtube-nocookie) and Google Fonts. These services may receive the device IP address while viewing. We will not pass information to anyone else unless required by law.',
         'שמירה ומחיקה': 'Retention and deletion', 'המידע נשמר כל עוד החבר פעיל במועדון. ניתן לבקש עיון, תיקון או מחיקה של המידע האישי בכל עת, בפנייה לפרטי הקשר שלהלן.': 'Information is kept while the member is active in the club. You may request access, correction or deletion of your personal information at any time, using the contact details below.',
         'בקשה למחיקת חשבון ונתונים': 'Requesting deletion of account and data',
-        'ניתן למחוק את הכרטיסיה בעצמך, בתוך האפליקציה: "פרופיל" ← "יציאה מהמועדון ומחיקת הכרטיס". המחיקה מסירה מיד את השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות. כרטיס שנותרה בו יתרת כניסות שנרכשה בתשלום מוסר ממך מיד, אך הפרטים נשמרים אצל הצוות עד להסדרת היתרה, ואז נמחקים סופית. רישומי תשלום וכניסה כלליים, שאינם כוללים פרטים מזהים, עשויים להישמר לצורכי הנהלת חשבונות.': 'You can delete your card yourself in the app: "Profile" → "Leave the club and delete my card". This immediately removes your name, phone, email, date of birth, photo and entry history. A card that still has paid entries is removed from you immediately, but the details are kept by the team until the balance is settled, and then permanently deleted. General payment and entry records without identifying details may be kept for bookkeeping.',
+        'ניתן למחוק את הכרטיסייה בעצמך, בתוך האפליקציה: "פרופיל" ← "יציאה מהמועדון ומחיקת הכרטיס". המחיקה מסירה מיד את השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות. כרטיס שנותרה בו יתרת כניסות שנרכשה בתשלום מוסר ממך מיד, אך הפרטים נשמרים אצל הצוות עד להסדרת היתרה, ואז נמחקים סופית. רישומי תשלום וכניסה כלליים, שאינם כוללים פרטים מזהים, עשויים להישמר לצורכי הנהלת חשבונות.': 'You can delete your card yourself in the app: "Profile" → "Leave the club and delete my card". This immediately removes your name, phone, email, date of birth, photo and entry history. A card that still has paid entries is removed from you immediately, but the details are kept by the team until the balance is settled, and then permanently deleted. General payment and entry records without identifying details may be kept for bookkeeping.',
         'אפשר גם לשלוח בקשה למייל info@gadibitton.co.il מהמספר או המייל שנרשמת איתם, או לפנות לצוות בהרקדה. הבקשה תטופל ללא עיכוב בלתי סביר.': 'You can also email a request to info@gadibitton.co.il from the phone number or email you registered with, or talk to the team at a dance night. Requests are handled without undue delay.',
         'ילדים': 'Children', 'האפליקציה מיועדת למארגן המועדון ולחבריו. אם חבר הוא קטין, ההרשמה נעשית באחריות הורהו או אפוטרופוסו.': "The app is intended for the club organizer and its members. If a member is a minor, registration is the responsibility of their parent or guardian.",
         'שינויים במדיניות': 'Changes to this policy', 'ייתכנו עדכונים במסמך זה. הגרסה העדכנית תפורסם בכתובת זו.': 'This document may be updated. The current version will be published at this address.', 'יצירת קשר': 'Contact', 'לשאלות ולבקשות בנושא פרטיות: info@gadibitton.co.il': 'Privacy questions and requests: info@gadibitton.co.il',
@@ -198,6 +203,10 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         ['ריקודים', 'dances'], ['נשארו', 'You have'], ['כניסות', 'entries left'], ['הערב', 'Tonight'], ['עד', 'until'],
         ['א׳', 'Sun'], ['ב׳', 'Mon'], ['ג׳', 'Tue'], ['ד׳', 'Wed'], ['ה׳', 'Thu'], ['ו׳', 'Fri'], ['ש׳', 'Sat'],
         ['מעגלים', 'Circles'], ['זוגות', 'Couples'], ['שורות', 'Lines'], ['חנוכה', 'Hanukkah'],
+        ['מרקידים:', 'Dance leaders:'], ['גדי ביטון', 'Gadi Bitton'], ['ורדית חדד', 'Vardit Hadad'], ['הילה בר', 'Hila Bar'], ['גלית שם טוב', 'Galit Shem Tov'],
+        ['יעל פרקש', 'Yael Farkash'], ['עופרה יחזקאל', 'Ofra Yehezkel'], ['אלמוג בן עמי', 'Almog Ben Ami'], ['אלמוג בין עמי', 'Almog Ben Ami'],
+        ['רוקדים עם כוכבים', 'Dancing with the Stars'], ['נשף ריקודים עם זמרים', '- dance ball with live singers'], ['לב הפארק', 'Lev HaPark,'], ['לב הפארק רעננה', "Lev HaPark, Ra'anana"],
+        ['מצעד הריקודים השנתי', 'The Annual Dance Contest'], ['בחרו את הריקודים האהובים עליכם השנה!', 'Choose your favorite dances of the year!'],
         ['החוג כבר פעיל — מצטרפים בכל שבוע', 'The class is already running — join any week'], ['מצעד הריקודים', 'The Dance Contest'], ['מרקידים אורחים', 'Guest dance leaders'],
         ['ינואר', 'January'], ['פברואר', 'February'], ['מרץ', 'March'], ['אפריל', 'April'], ['מאי', 'May'], ['יוני', 'June'], ['יולי', 'July'], ['אוגוסט', 'August'], ['ספטמבר', 'September'], ['אוקטובר', 'October'], ['נובמבר', 'November'], ['דצמבר', 'December']
     ].concat(Object.entries(DAYS));
@@ -221,7 +230,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         for (const [re, rep] of RULES) if (re.test(n)) return n.replace(re, rep);
         let out = n;
         for (const [re, en] of phraseRe) out = out.replace(re, (m, pre) => pre + en);
-        out = out.replace(/\s+/g, ' ').replace(/\s+([,.:·])/g, '$1').trim();
+        out = out.replace(/\s+/g, ' ').replace(/\s+([,.:])/g, '$1').trim();
         if (!HEB.test(out)) return out;
         if (window.LANDING_EN && window.LANDING_EN.tr) { const t = window.LANDING_EN.tr(n, true); if (t && !HEB.test(t)) return t; }
         return null;

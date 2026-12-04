@@ -92,6 +92,20 @@ for (const f of ['app.js', 'guest.html']) {
   check(f + ': escJsAttr cannot be broken out of', same && box.hit === false);
 }
 
+// --- 2026-12-04: the entry QR held the member's card link, so a photo of it opened the card (phone, email, birth date) ---
+const userHtml = read('user.html');
+const doorFormula = s => { const i = s.indexOf("subtle.digest('SHA-256'"); return i < 0 ? '' : s.slice(i, s.indexOf("join('')", i)).replace(/\s+/g, ' '); };
+check('user.html: the entry QR never holds the card number', userHtml.includes("text: new URL('./?d=' + door") && !/text:[^\n]*\?id=/.test(userHtml));
+check('the entry code is made the same way in user.html and app.js', !!doorFormula(userHtml) && doorFormula(userHtml) === doorFormula(appJs));
+// --- 2026-12-04: any staff member could erase all sales and entries ---
+const ruleBlock = name => { const i = rulesCode.indexOf('match /' + name + '/{'); return rulesCode.slice(i, rulesCode.indexOf('\n    }', i)); };
+check('rules: only the owners erase sales and entries', ['payments/{paymentId}', 'checkins/{checkinId}'].every(c => {
+  const i = rulesCode.indexOf('\n    match /' + c), r = rulesCode.slice(i, rulesCode.indexOf('\n    }', i));
+  return i > 0 && r.includes('allow delete: if staffOwner();') && !r.includes('read, delete');
+}));
+check('rules: the staff action log is never rewritten', ruleBlock('memberLog').includes('allow update, delete: if false;'));
+check('rules: a cancelled sale or entry cannot be cancelled twice', rulesCode.split("!('canceledAt' in oldData)").length === 3);
+
 // unit test of _safeDocs from app.js
 const start = appJs.indexOf('const SAFE_ID_RE');
 const end = appJs.indexOf('\n}\n', appJs.indexOf('function _safeDocs')) + 3;
