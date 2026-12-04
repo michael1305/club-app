@@ -32,7 +32,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
     const EXACT = {
         // brand / common
         'מועדון חברים': 'Members club', 'חוגי מתחילים': 'Beginners classes', 'השנתי': 'of the year', 'ההצבעה למצעד הריקודים השנתי נפתחה!': 'Voting for the annual dance contest is open!', 'לבחירת הריקודים האהובים עליך, ואולי גם לזכות בפרס! 🎁': 'Choose your favorite dances, and maybe win a prize! 🎁', 'על האפליקציה': 'About the app', 'פסטיבלים': 'Festivals', 'לוח שנה': 'Calendar',
-        'הצטרפו לקהילת הרוקדים ב-WhatsApp לכל העדכונים': 'Join our dancers community on WhatsApp for all the updates', 'קהילת ההרקדה': 'Dance community', 'מציאת בן/בת זוג להרקדה': 'Find a dance partner',
+        'הצטרפו לקהילת הרוקדים ב-WhatsApp': 'Join our dancers community on WhatsApp', 'לכל העדכונים': 'for all the updates', 'קהילת ההרקדה': 'Dance community', 'מציאת בן/בת זוג להרקדה': 'Find a dance partner',
         'מועדון החברים של מחול ישראלי - להיות מעודכנים לפני כולם וליהנות ממגוון הטבות': 'The Israeli Dance members club - be the first to know and enjoy a range of benefits',
         'שם פרטי': 'First name', 'שם משפחה': 'Last name', 'נא להזין שם פרטי': 'Please enter your first name', 'נא להזין שם משפחה': 'Please enter your last name', 'ישראל': 'Israel', 'ישראלי': 'Israeli', 'נייד': 'Mobile',
         '🖼️ לבחירה מהגלריה': '🖼️ Choose from gallery', 'למה להצטרף למועדון?': 'Why join the club?', 'מגוון הטבות ומבצעים בלעדיים': 'Exclusive benefits and offers', 'עדכונים על הרקדות ואירועים לפני כולם': 'Dance and event updates before everyone else',
