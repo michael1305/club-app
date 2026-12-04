@@ -28,19 +28,15 @@ function adminLoginEmail(input) {
     return d ? d + '@club-admin.local' : '';
 }
 
-// Admins whose login should land on a specific page instead of the main back office.
-// (Only applied when they sign in on admin.html; guest.html itself is unaffected.)
-const _ADMIN_LANDING = {
-    'gTOX6beyRGQr0n7TS41YqpU8CZw2': 'guest.html'   // guest entry
-};
+// The only password logins still allowed (same UIDs as isAdmin() in firestore.rules): the owner's, for an
+// emergency, and the store reviewers' until they are done. Everyone else signs in with an SMS code.
+const _PASSWORD_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1', 'F7VHcyKWTIZ4snKIOVuWhA4002C2'];
 
 // What an SMS staff member may open (firestore.rules enforces the data itself)
 let staffTeam = false;   // may see the staff list (staffViewer() in firestore.rules)
-const _TEAM_UIDS = ['3RdIeBqefGeVKvkE1H7JoG31hK12', 'EhAQXpFKXgaf9HDeKlyy5BbPgym1', 'gTOX6beyRGQr0n7TS41YqpU8CZw2'];
+const _TEAM_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];
 let staffRole = 'admin', staffLanding = 'home';   // landing: the page office.html opens on
 const _ROLE_PAGES = { guests: /guest\.html$/, club: /\/(office|admin|guest)\.html$/, content: /\/(office|contest-admin)\.html$/ };
-// Password users who may edit everything except the club (same UIDs as contentStaff() in firestore.rules)
-const _CONTENT_ONLY = ['llzwbBrU7zO8FhyWmKbiDN7nCuS2'];
 
 // Who is signed in, for display: the phone (SMS users are s<phone>-xxxx@club-staff.local) or the email
 function adminWho(user) {
@@ -184,14 +180,11 @@ function requireAdmin(onReady) {
                 if (pages && !pages.test(location.pathname)) { location.replace(staffRole === 'guests' ? 'guest.html' : 'office.html'); return; }
                 document.documentElement.classList.toggle('guests-only', staffRole === 'guests');
             }
-            if (_CONTENT_ONLY.includes(user.uid)) {
-                staffRole = 'content'; staffLanding = 'home';
-                if (!_ROLE_PAGES.content.test(location.pathname)) { location.replace('office.html'); return; }
+            else if (!_PASSWORD_UIDS.includes(user.uid)) {   // an old password login, possibly still open on this device
+                _setAdminDevice(false); await auth.signOut();
+                errEl.textContent = 'הכניסה עם סיסמה בוטלה. היכנסו עם קוד SMS.'; return;
             }
             _setAdminDevice(true);
-            const landing = _ADMIN_LANDING[user.uid];
-            const skipLanding = /[?&]full=1(&|$)/.test(location.search);
-            if (landing && !skipLanding && /admin\.html$/.test(location.pathname)) { location.replace(landing); return; }
             overlay.hidden = true;
             overlay.style.display = 'none';
             if (!started) { started = true; onReady(app.firestore()); }

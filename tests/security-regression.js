@@ -30,6 +30,9 @@ check('rules: isAdmin/siteEditor/contestBot/contentStaff all use hasUid()',
     return i >= 0 && rulesCode.slice(i, rulesCode.indexOf('\n    }', i)).includes('hasUid(');
   }));
 
+// --- 2026-12-04: staff sign in by SMS code only; their old passwords gave full access whatever their role ---
+check('rules: the old staff password logins stay removed', !/3RdIeBqefGeV|HO0dyP1wtaP2|EMVUf7TXgMga|gTOX6beyRGQr|llzwbBrU7zO8/.test(rulesCode + appJs + read('admin-auth.js') + read('office.html')));
+
 // --- 2026-11-23: temporary store-reviewer admin (kept only for the Google Play production review) ---
 // Allowed until REVIEWER_DEADLINE with a warning; after that its presence fails the run.
 const REVIEWER_DEADLINE = new Date('2026-12-10');

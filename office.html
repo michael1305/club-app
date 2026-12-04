@@ -247,7 +247,7 @@
 
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=1"></script>
-<script src="admin-auth.js?v=14"></script>
+<script src="admin-auth.js?v=15"></script>
 <script>
 (function () {
     const $ = id => document.getElementById(id);
@@ -621,7 +621,7 @@
 
     // ---------- staff list: staff/{phone} (firestore.rules staffOwner() decides who may edit) ----------
     const normPhone = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return /^05\d{8}$/.test(d) ? d : ''; };
-    const OWNER_UIDS = ['3RdIeBqefGeVKvkE1H7JoG31hK12', 'EhAQXpFKXgaf9HDeKlyy5BbPgym1'];   // same as staffOwner() in firestore.rules
+    const OWNER_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];   // same as staffOwner() in firestore.rules
     const ROLES = [['admin', 'גישה מלאה'], ['team', 'גישה מלאה + רואה את הצוות'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד']];
     // "team" is saved as role admin + team:true
     const roleOf = r => r.team && (r.role || 'admin') === 'admin' ? 'team' : r.role || 'admin';

@@ -47,14 +47,11 @@ service cloud.firestore {
         && request.auth.uid in uids;
     }
 
-    // Club admins (admin.html). Phone-number admins log in as <phone>@club-admin.local.
+    // Club admins (admin.html). Staff sign in with an SMS code (isStaff). The only password left is the
+    // owner's, for an emergency when SMS is down (and for scripts/backup-firestore.js).
     function isAdmin() {
       return hasUid([
-        '3RdIeBqefGeVKvkE1H7JoG31hK12',
-        'HO0dyP1wtaP2FH4ymmH77idoHCy2',
         'EhAQXpFKXgaf9HDeKlyy5BbPgym1',
-        'EMVUf7TXgMga31DjgRu5zECpXS92',
-        'gTOX6beyRGQr0n7TS41YqpU8CZw2',
         'F7VHcyKWTIZ4snKIOVuWhA4002C2'    // TEMPORARY google-review (store reviewers) - REMOVE right after Google Play production approval (~2026-11-26), then delete that Auth user
       ]) || isStaff();
     }
@@ -77,19 +74,15 @@ service cloud.firestore {
     function isStaff() { return staffIs('admin'); }
     function guestStaff() { return staffIs('guests'); }
     function clubStaff() { return isAdmin() || staffIs('club'); }
-    // Everything except the club (members, payments, check-ins). The UID is Gil's password login.
-    function contentStaff() { return isAdmin() || hasUid(['llzwbBrU7zO8FhyWmKbiDN7nCuS2']) || staffIs('content'); }
+    // Everything except the club (members, payments, check-ins)
+    function contentStaff() { return isAdmin() || staffIs('content'); }
     // Who may edit the staff list
     function staffOwner() {
-      return hasUid([
-        '3RdIeBqefGeVKvkE1H7JoG31hK12',
-        'EhAQXpFKXgaf9HDeKlyy5BbPgym1'
-      ]) || (isStaff() && get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('owner', false) == true);
+      return hasUid(['EhAQXpFKXgaf9HDeKlyy5BbPgym1']) || (isStaff() && get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('owner', false) == true);
     }
-    // Who may see the staff list: the owners, Gadi's password login, and staff marked team:true (view only)
+    // Who may see the staff list: the owners, and staff marked team:true (view only)
     function staffViewer() {
-      return staffOwner() || hasUid(['gTOX6beyRGQr0n7TS41YqpU8CZw2'])
-        || (isStaff() && get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('team', false) == true);
+      return staffOwner() || (isStaff() && get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('team', false) == true);
     }
     match /staff/{phone} {
       allow read: if contestBot() || staffViewer();
