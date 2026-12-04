@@ -20,3 +20,14 @@ async function staffSignIn(c) {
         await Promise.race([app.auth().signInWithEmailAndPassword(c.email, c.password), new Promise(r => setTimeout(r, 6000))]);
     } catch (e) { /* the back office asks for a code */ }
 }
+
+// Android app (1.3.0 and later): the SMS code fills itself, like in Chrome. The app has no OTPCredential of its own,
+// so the app's reader (OtpReader: Google's "allow reading this message" window) answers in its place.
+(function () {
+    const C = window.Capacitor;
+    if (!C || !C.isNativePlatform || !C.isNativePlatform() || C.getPlatform() !== 'android' || !C.isPluginAvailable('OtpReader')) return;
+    const reader = C.Plugins.OtpReader, box = navigator.credentials, old = box && box.get && box.get.bind(box);
+    const get = o => o && o.otp ? reader.start() : old ? old(o) : Promise.reject(new Error('not supported'));
+    if (box) box.get = get; else Object.defineProperty(navigator, 'credentials', { value: { get }, configurable: true });
+    if (!('OTPCredential' in window)) window.OTPCredential = function () {};
+})();
