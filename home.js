@@ -91,9 +91,9 @@
     // Each step points a bubble at one menu button (target: null = centered welcome card)
     const ONB = [
         { target: null, ico: '💃', title: 'כיף שבאת!', text: 'סיור קצר של חצי דקה באפליקציה של מועדון מחול ישראלי.' },
-        { target: '#btn-card', ico: '🎫', title: 'הכרטיסייה שלי', text: 'כמה כניסות נשארו, וכפתור כניסה להרקדה עם QR אישי. הזדהות אחת, והטלפון זוכר אותך.' },
+        { target: '#btn-card', ico: '🎫', title: 'הכרטיסייה שלי', text: 'כמה כניסות נשארו, וכפתור כניסה להרקדה עם QR אישי. התחברות אחת, והטלפון זוכר אותך.' },
         { target: '#btn-dances', ico: '🗓️', title: 'ההרקדות השבוע', text: 'לחיצה על יום פותחת מקום, ניווט ולוח הזמנים של הערב.' },
-        { target: '.acts', ico: '💃', title: 'כל הפעילויות', text: 'המועדון, חוג מתחילים, הריקודים שלי, מצעד הריקודים ועוד.' },
+        { target: '.acts', ico: '💃', title: 'כל הפעילויות', text: 'מועדון חברים, חוגי מתחילים, הריקודים שלי, מצעד הריקודים השנתי ועוד.' },
         { target: '.tab-join', ico: '👑', title: 'הצטרפות למועדון', text: 'עוד לא במועדון? ההרשמה כאן.' }
     ];
     let onbStep = 0;
@@ -274,14 +274,15 @@
     const DANCE_WA = 'https://chat.whatsapp.com/BCYU5z8vwCcL4H38ai8HNM';
     const PARTNER = 'https://www.facebook.com/groups/315210246628021';
     const SESSIONS = [
-        { dow: 0, day: 'ראשון', time: '19:15', durationMin: 225, short: 'רעננה', place: 'אולם לב הפארק, יאיר שטרן 3, רעננה', parking: 'חניה בשפע', price: '40 ₪', waze: 'https://waze.com/ul?ll=32.19350049,34.84822512&navigate=yes', whatsapp: DANCE_WA, partner: PARTNER, team: 'גדי ביטון · ורדית חדד · הילה בר · גלית שם טוב', halls: [] },
-        { dow: 2, day: 'שלישי', time: '19:30', durationMin: 225, short: 'כפר המכביה', place: 'מרכז הספורט, כפר המכביה', parking: 'חניה חינם במלון הכפר ובחניון מרכז הספורט · יש להביא את פתק החניה לקופה', price: '40 ₪', waze: 'https://waze.com/ul/hsv8y2e8ku', whatsapp: DANCE_WA, partner: PARTNER, team: '', halls: [] },
-        { dow: 4, day: 'חמישי', time: '20:00', durationMin: 315, short: 'אונ׳ ת״א', place: 'מרכז הספורט, אוניברסיטת תל אביב', parking: 'חניה חינם · חניון חיצוני שער 9 | חניון פנימי דרך שער 4', price: '40 ₪', waze: 'https://ul.waze.com/ul?ll=32.11526595%2C34.80205446&navigate=yes&zoom=17', whatsapp: DANCE_WA, partner: PARTNER, team: '', halls: [] }
+        { dow: 0, day: 'ראשון', time: '19:15', durationMin: 225, short: 'רעננה', photo: 'dance-raanana.jpg', place: 'אולם לב הפארק, יאיר שטרן 3, רעננה', parking: 'חניה בשפע', price: '40 ₪', waze: 'https://waze.com/ul?ll=32.19350049,34.84822512&navigate=yes', whatsapp: DANCE_WA, partner: PARTNER, team: 'גדי ביטון · ורדית חדד · הילה בר · גלית שם טוב', halls: [] },
+        { dow: 2, day: 'שלישי', time: '19:30', durationMin: 225, short: 'כפר המכביה', photo: 'dance-maccabiah.jpg', place: 'מרכז הספורט, כפר המכביה', parking: 'חניה חינם במלון הכפר ובחניון מרכז הספורט · יש להביא את פתק החניה לקופה', price: '40 ₪', waze: 'https://waze.com/ul/hsv8y2e8ku', whatsapp: DANCE_WA, partner: PARTNER, team: '', halls: [] },
+        { dow: 4, day: 'חמישי', time: '20:00', durationMin: 315, short: 'אונ׳ ת״א', photo: 'dance-tau.jpg', place: 'מרכז הספורט, אוניברסיטת תל אביב', parking: 'חניה חינם · חניון חיצוני שער 9 | חניון פנימי דרך שער 4', price: '40 ₪', waze: 'https://ul.waze.com/ul?ll=32.11526595%2C34.80205446&navigate=yes&zoom=17', whatsapp: DANCE_WA, partner: PARTNER, team: '', halls: [] }
     ];
     let PERKS = [{ icon: '📝', text: 'אין צורך ברישום מוקדם' }, { icon: '☕', text: 'פינת קפה איכותית' }, { icon: '👟', text: 'מומלץ להגיע בנעלי ספורט נוחות' }, { icon: '🎶', text: 'מוזיקה ישראלית משובחת כל הערב' }];
     const DAY_DOW = { 'ראשון': 0, 'שני': 1, 'שלישי': 2, 'רביעי': 3, 'חמישי': 4, 'שישי': 5, 'שבת': 6 };
     const minutesOf = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
     const ICO = {
+        wa: '<svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z"/></svg>',
         clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
         pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
         car: '<svg viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M3 16h18v3H3zM7 19v2M17 19v2"/></svg>',
@@ -346,19 +347,20 @@
         if (!s) { box.hidden = true; box.innerHTML = ''; return; }
         box.hidden = false;
         box.innerHTML =
-            '<div class="dd-head"><h3>' + (specialOn(s.date, s.dow) ? esc(specialOn(s.date, s.dow).title) + ' · ' + s.day : 'הרקדת ' + s.day) + '</h3><button class="dd-close" aria-label="סגירה">×</button></div>' +
-            '<div class="dd-row">' + ICO.clock + '<span>' + s.date.getDate() + '.' + (s.date.getMonth() + 1) + ' · החל מ-' + s.time + ' · כל שבוע</span></div>' +
+            '<div class="dd-head"><h3>' + (specialOn(s.date, s.dow) ? s.day + ' - ' + esc(specialOn(s.date, s.dow).title) : 'הרקדת ' + s.day) + '</h3><button class="dd-close" aria-label="סגירה">×</button></div>' +
+            '<img class="dd-photo" src="' + s.photo + '" alt="ההרקדה ב' + esc(s.short) + '">' +
+            '<div class="dd-row">' + ICO.clock + '<span>' + s.date.getDate() + '.' + (s.date.getMonth() + 1) + ' · החל מ-' + s.time + '</span></div>' +
             '<div class="dd-row">' + ICO.pin + '<span>' + esc(s.place) + '</span></div>' +
             (s.parking ? '<div class="dd-row">' + ICO.car + '<span>' + esc(s.parking) + '</span></div>' : '') +
-            (s.team ? '<div class="dd-row">' + ICO.team + '<span>מרקידים: ' + esc(s.team) + '</span></div>' : '') +
+            (SESSIONS.every(x => x.team) ? '<div class="dd-row">' + ICO.team + '<span>מרקידים: ' + esc(s.team) + '</span></div>' : '') +
             '<div class="dd-row">' + ICO.ticket + '<span>' + esc(s.price || '40 ₪') + ' · כרטיסיות מכובדות</span></div>' +
             '<div class="dd-btns">' + (scheduleHtml(s.halls) ? '<button class="primary" id="dd-sched-btn" aria-expanded="false">' + ICO.list + 'לוח זמנים</button>' : '') +
-            '<a href="' + esc(s.waze) + '" target="_blank" rel="noopener">' + ICO.nav + 'ניווט</a>' +
+            '<a href="' + esc(s.waze) + '" target="_blank" rel="noopener">' + ICO.nav + 'Waze</a>' +
             '<a href="' + esc(calLink('הרקדה עם גדי ביטון — יום ' + s.day, s, s.date)) + '" target="_blank" rel="noopener">' + ICO.cal + 'ליומן</a></div>' +
             scheduleHtml(s.halls) +
             '<div class="dd-more">' +
-            (s.whatsapp ? '<a class="wa" href="' + esc(s.whatsapp) + '" target="_blank" rel="noopener">קהילת ההרקדה בוואטסאפ</a>' : '') +
-            (s.partner ? '<a href="' + esc(s.partner) + '" target="_blank" rel="noopener">מציאת בן / בת זוג להרקדה</a>' : '') +
+            (s.whatsapp ? '<a class="wa" href="' + esc(s.whatsapp) + '" target="_blank" rel="noopener">' + ICO.wa + 'קהילת ההרקדה</a>' : '') +
+            (s.partner ? '<a href="' + esc(s.partner) + '" target="_blank" rel="noopener"><span aria-hidden="true">👫</span><span>מציאת בן/בת זוג להרקדה</span></a>' : '') +
             '</div>';
         box.querySelector('.dd-close').addEventListener('click', () => { openDay = null; renderDays(); });
         const sb = box.querySelector('#dd-sched-btn');
@@ -773,7 +775,7 @@
         try {
             const db = await getDb();
             const doc = await db.collection('members').doc(id).get();
-            if (!doc.exists) { $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'הזדהות למועדון'; $('club-chip').style.display = ''; return; }
+            if (!doc.exists) { $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
             const m = doc.data();
             const first = String(m.name || '').trim().split(/\s+/)[0];
             if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
@@ -1010,7 +1012,7 @@
             status('יש להצמיד את הכרטיס לחלק העליון של גב הטלפון...');
         } catch (e) {
             nativeNfcOn = false;
-            status('לא ניתן להפעיל NFC כרגע. אפשר להזדהות עם מספר הטלפון.', true);
+            status('לא ניתן להפעיל NFC כרגע. אפשר להתחבר עם מספר הטלפון.', true);
         }
     }
 
@@ -1024,7 +1026,7 @@
             if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
                 status('באייפון מצמידים את הכרטיס לחלק העליון של גב הטלפון (בזמן שהמסך דלוק, מחוץ למסך הזה) והכרטיסיה נפתחת.', false);
             } else {
-                status('NFC לא נתמך במכשיר זה. אפשר להזדהות עם מספר הטלפון.', true);
+                status('NFC לא נתמך במכשיר זה. אפשר להתחבר עם מספר הטלפון.', true);
             }
             return;
         }

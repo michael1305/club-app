@@ -383,7 +383,7 @@ function abroadForm(b) {
   const raw = String(b.phone || '').trim();
   const key = raw.replace(/\D/g, '').replace(/^00/, ''), intl = /^(\+|00)/.test(raw);
   const m = { ...(b.member || {}) }, country = cleanText(m.country, 60), email = m.email = cleanText(m.email, 120).toLowerCase();
-  if (!country || country === 'ישראל') throw new HttpError(400, 'נא לבחור ארץ');
+  if (!country || country === 'ישראל') throw new HttpError(400, 'נא לבחור מדינה');
   if (key.startsWith('972') || normalizePhone(key)) throw new HttpError(400, 'למספר נייד ישראלי נשלח קוד ב-SMS');
   if (!intl && /^5\d{8}$/.test(key)) throw new HttpError(400, 'מספר ישראלי? יש להקליד אותו עם 05 בהתחלה. מספר מחו"ל? עם + וקידומת המדינה');   // 50-1234567 could be either
   if (key.length < 7 || key.length > 15) throw new HttpError(400, 'נא להזין מספר טלפון תקין');

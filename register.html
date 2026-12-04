@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=38"></script>
+    <script src="i18n.js?v=39"></script>
     <script src="keyboard.js?v=2"></script>
     <script src="cities.js?v=4"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
@@ -175,10 +175,13 @@
         .reg-brand span { color: var(--gold); font-weight: 600; }
         .reg-back { width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1.3rem; text-shadow: none; }
         .reg-hero h1 { margin: 30px 0 4px; font-size: 2rem; font-weight: 800; text-shadow: 0 2px 10px rgba(0,0,0,.85); }
+        .reg-hero p.vote-first { color: #fff; font-size: 1.15rem; font-weight: 700; }
         .reg-hero p { margin: 0; color: var(--gold-soft); text-shadow: 0 2px 8px rgba(0,0,0,.85); }
         .reg-card { position: relative; margin: -60px 12px 0; border-radius: 22px; padding: 22px 18px; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
         .reg-card h2, .reg-card p.subtitle { display: none; }
         .code-title { font-size: 1.35rem; font-weight: 800; margin: 0 0 6px; } .code-sub { margin: 0 0 14px; color: var(--muted); line-height: 1.55; } .code-sub[hidden] { display: none; }
+        .reg-names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .reg-names .reg-field { min-width: 0; }
         .reg-field label { color: var(--ink); }
         .reg-field input[type="text"], .reg-field input[type="tel"], .reg-field input[type="email"], .reg-field input[type="date"], .reg-field select {
             width: 100%; padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: #fbf9f5; font-size: 1rem; font-family: inherit; box-sizing: border-box; color: var(--ink); }
@@ -212,29 +215,36 @@
                 <a class="reg-back" href="index.html#menu" aria-label="חזרה">→</a>
             </div>
             <h1>הצטרפות למועדון</h1>
-            <p>מילוי פרטים פעם אחת — והכרטיס שלך מוכן</p>
+            <p>מועדון החברים של מחול ישראלי - להיות מעודכנים לפני כולם וליהנות ממגוון הטבות</p>
         </header>
         <div class="reg-card">
             <div id="reg-form-section">
                 <h2>הרשמה למועדון</h2>
                 <p class="subtitle">נא למלא את הפרטים, ונוסיף אותך בהקדם</p>
 
-                <div class="reg-field">
-                    <label for="reg-name">שם מלא</label>
-                    <input type="text" id="reg-name" aria-required="true" aria-describedby="err-name" placeholder="ישראל ישראלי" autocomplete="name">
-                    <div class="reg-error" id="err-name" role="alert">נא להזין שם מלא</div>
+                <div class="reg-names">
+                    <div class="reg-field">
+                        <label for="reg-first">שם פרטי</label>
+                        <input type="text" id="reg-first" aria-required="true" aria-describedby="err-first" maxlength="50" placeholder="ישראל" autocomplete="given-name">
+                        <div class="reg-error" id="err-first" role="alert">נא להזין שם פרטי</div>
+                    </div>
+                    <div class="reg-field">
+                        <label for="reg-last">שם משפחה</label>
+                        <input type="text" id="reg-last" aria-required="true" aria-describedby="err-last" maxlength="50" placeholder="ישראלי" autocomplete="family-name">
+                        <div class="reg-error" id="err-last" role="alert">נא להזין שם משפחה</div>
+                    </div>
                 </div>
 
                 <div class="reg-field">
-                    <label for="reg-country">ארץ</label>
+                    <label for="reg-country">מדינה</label>
                     <select id="reg-country"></select>
                 </div>
 
                 <div class="reg-field">
-                    <label for="reg-phone">טלפון</label>
+                    <label for="reg-phone">נייד</label>
                     <input type="tel" id="reg-phone" aria-required="true" aria-describedby="err-phone" placeholder="050-0000000" autocomplete="tel">
                     <p class="reg-note" id="phone-il" hidden>יש לך מספר נייד ישראלי? אפשר להזין אותו, והקוד יגיע ב-SMS.</p>
-                    <div class="reg-error" id="err-phone" role="alert">נא להזין מספר טלפון תקין</div>
+                    <div class="reg-error" id="err-phone" role="alert">נא להזין מספר נייד תקין</div>
                 </div>
 
                 <div class="reg-field">
@@ -250,7 +260,7 @@
                 </div>
 
                 <div class="reg-field">
-                    <label for="reg-birthdate">תאריך לידה <span style="font-weight:400;color:var(--text-light)">(יום / חודש / שנה)</span></label>
+                    <label for="reg-birthdate">תאריך לידה</label>
                     <input type="date" id="reg-birthdate" aria-required="true" aria-describedby="err-birthdate">
                     <div class="reg-error" id="err-birthdate" role="alert">נא להזין תאריך לידה</div>
                 </div>
@@ -262,7 +272,7 @@
                         <img id="reg-photo-preview" class="photo-preview" alt="תמונה">
                         <div class="photo-btns">
                             <button type="button" class="photo-btn" id="btn-reg-camera">📷 צילום</button>
-                            <button type="button" class="photo-btn" id="btn-reg-gallery">🖼️ גלריה</button>
+                            <button type="button" class="photo-btn" id="btn-reg-gallery">🖼️ לבחירה מהגלריה</button>
                         </div>
                     </div>
                     <p class="reg-note">התמונה משמשת רק לזיהוי בכניסה ולא תפורסם.</p>
@@ -301,9 +311,10 @@
             </div>
         </div>
         <div class="reg-perks" id="reg-perks">
-            <b>מה מחכה לך?</b>
-            <div><span>⚡</span><span>כניסה מהירה להרקדה עם QR אישי</span></div>
-            <div><span>🔔</span><span>עדכונים על הרקדות, מבצעים ואירועים</span></div>
+            <b>למה להצטרף למועדון?</b>
+            <div><span>⚡️</span><span>כניסה מהירה להרקדה עם QR אישי</span></div>
+            <div><span>🎁</span><span>מגוון הטבות ומבצעים בלעדיים</span></div>
+            <div><span>🔔</span><span>עדכונים על הרקדות ואירועים לפני כולם</span></div>
         </div>
         <p class="reg-foot"><a href="privacy.html">מדיניות פרטיות</a> · <a href="accessibility.html">הצהרת נגישות</a></p>
     </div>
@@ -357,7 +368,10 @@
             // Back to the vote page as a known member, with the details filled in
             const VOTE_URL = d => 'vote.html?member=1' + (_qs.has('test') ? '&test=1' : '') +
                 ['name', 'phone', 'email'].map(k => d[k] ? '&' + k + '=' + encodeURIComponent(d[k]) : '').join('');
-            [['name', 'reg-name'], ['phone', 'reg-phone'], ['email', 'reg-email']].forEach(([k, id]) => {
+            const _name = (_qs.get('name') || '').slice(0, 100).trim().split(/\s+/);
+            document.getElementById('reg-first').value = _name.shift();
+            document.getElementById('reg-last').value = _name.join(' ');
+            [['phone', 'reg-phone'], ['email', 'reg-email']].forEach(([k, id]) => {
                 const v = (_qs.get(k) || '').slice(0, 120);
                 if (v && document.getElementById(id)) document.getElementById(id).value = v;
             });
@@ -368,7 +382,7 @@
                 if (p) {
                     document.getElementById('reg-phone').value = p.slice(0, 20);
                     if (/^\s*(\+|00)(?!972)/.test(p)) {   // a number from abroad: they choose their country
-                        countrySel.add(new Option('בחירת ארץ', ''), 0); countrySel.value = '';
+                        countrySel.add(new Option('בחירת מדינה', ''), 0); countrySel.value = '';
                         countryChanged();
                         document.querySelector('.reg-hero h1').textContent = 'כניסה מחו"ל';
                     } else document.querySelector('.reg-hero h1').textContent = 'המספר הזה לא רשום במועדון';
@@ -376,7 +390,7 @@
             } catch (e) { /* private mode */ }
             if (NEXT_VOTE) {
                 const sub = document.querySelector('.reg-hero p');
-                if (sub) sub.textContent = 'ההצבעה למצעד לחברי מועדון בלבד — הרשמה קצרה, ואז חזרה להצבעה';
+                if (sub) { sub.textContent = 'כדי להצביע למצעד הריקודים יש להירשם תחילה למועדון'; sub.className = 'vote-first'; }
                 document.getElementById('reg-terms-vote').hidden = false;
             }
             // Stored with the member as proof of consent — keep identical to #reg-marketing-text (the Hebrew original,
@@ -483,17 +497,20 @@
 
             // Submit
             document.getElementById('reg-btn').addEventListener('click', () => {
-                const name = document.getElementById('reg-name').value.trim();
+                const first = document.getElementById('reg-first').value.trim(), last = document.getElementById('reg-last').value.trim();
+                const name = first + ' ' + last;   // the card keeps one full name
                 const phone = document.getElementById('reg-phone').value.trim();
                 const email = document.getElementById('reg-email').value.trim();
                 const birthDate = document.getElementById('reg-birthdate').value, abroad = isAbroad();
                 const city = abroad ? '' : document.getElementById('reg-city').value.trim().slice(0, 60);
                 let valid = true;
 
-                document.getElementById('err-phone').textContent = 'נא להזין מספר טלפון תקין';
-                document.getElementById('err-name').classList.toggle('show', !name);
-                document.getElementById('reg-name').classList.toggle('error', !name);
-                if (!name) valid = false;
+                document.getElementById('err-phone').textContent = 'נא להזין מספר נייד תקין';
+                [['first', first], ['last', last]].forEach(([k, v]) => {
+                    document.getElementById('err-' + k).classList.toggle('show', !v);
+                    document.getElementById('reg-' + k).classList.toggle('error', !v);
+                    if (!v) valid = false;
+                });
 
                 const phoneOk = validatePhone(phone);
                 document.getElementById('err-phone').classList.toggle('show', !phoneOk);
@@ -536,7 +553,7 @@
                 const btn = document.getElementById('reg-btn');
                 const normPhone = normalizePhone(phone);
                 if (!israeli && !abroad) {
-                    document.getElementById('err-phone').textContent = 'נא להזין מספר נייד ישראלי (מתחיל ב-05). מספר מחו"ל? יש לבחור למעלה את הארץ';
+                    document.getElementById('err-phone').textContent = 'נא להזין מספר נייד ישראלי (מתחיל ב-05). מספר מחו"ל? יש לבחור למעלה את המדינה';
                     document.getElementById('err-phone').classList.add('show');
                     document.getElementById('reg-phone').classList.add('error');
                     document.getElementById('reg-btn-err').textContent = 'חסרים פרטים — מסומן באדום למעלה';
