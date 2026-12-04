@@ -59,6 +59,8 @@ check('rules: strangers cannot read or delete the phones index', !/match \/phone
 check('worker: a member keeps exactly the phone that was verified', !/cleanText\(m\.phone, 30\) \|\| phone/.test(worker));
 check('worker: every code check goes through useCode()', (worker.match(/safeEqual\(otp\.codeHash/g) || []).length === 1);
 check('worker: push goes only to real push services', /push\\\.apple\\\.com/.test(worker));
+check('worker: iPhone pushes go only to a device address at Apple', worker.includes(String.raw`if (!/^https:\/\/api\.push\.apple\.com\/3\/device\/[0-9a-f]{64,200}$/.test(endpoint)) return 410;`));
+check('no private key in the repo', !/BEGIN (EC |RSA )?PRIVATE KEY/.test(worker + read('push-client.js')));
 check('no staff phone numbers in public code', ['firestore.rules', 'admin-auth.js', 'site-admin.html', 'office.html'].every(f => !/\b05\d{8}\b/.test(read(f))));
 check('every page that loads outside scripts has a CSP', fs.readdirSync(root).filter(f => /\.html$/.test(f) && /<script[^>]+https:/.test(read(f))).every(f => /Content-Security-Policy/.test(read(f))));
 check('service worker never stores database answers', /never data from the database/.test(read('sw.js')));

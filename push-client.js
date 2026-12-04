@@ -4,8 +4,31 @@ window.ClubPush = (function () {
     const VAPID_PUBLIC = 'BMIVLhTu55hmYIont52kqBHtkqYQDZi3l_5z2FkL-O72Azqb8BpXnSeg2318CTlzr1dXtZKD0ha6laqZOs2w2aY';
     // Android app (1.3.0 and later): the app itself subscribes and shows the notifications (ClubPush, PushReceiver)
     const C = window.Capacitor;
-    const app = C && C.isNativePlatform && C.isNativePlatform() && C.isPluginAvailable('ClubPush') ? C.Plugins.ClubPush : null;
+    const has = name => !!(C && C.isNativePlatform && C.isNativePlatform() && C.isPluginAvailable(name));
+    const app = has('ClubPush') ? C.Plugins.ClubPush : has('PushNotifications') && C.getPlatform() === 'ios' ? iphoneApp(C.Plugins.PushNotifications) : null;
     const supported = !!app || 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    // iPhone app (1.3 and later): Apple gives the phone an address; the Worker sends the text itself
+    function iphoneApp(P) {
+        P.addListener('pushNotificationActionPerformed', e => {   // a tap on a notification
+            const url = String((e.notification && e.notification.data && e.notification.data.url) || '');
+            if (/^https:\/\//.test(url)) location.href = url;
+        });
+        return {
+            async status() {
+                const endpoint = localStorage.getItem('club_push_app');
+                return { endpoint, on: !!endpoint && (await P.checkPermissions()).receive === 'granted' };
+            },
+            async enable() {
+                if ((await P.requestPermissions()).receive !== 'granted') return { on: false };
+                const token = await new Promise((done, fail) => {
+                    setTimeout(() => fail(new Error('timeout')), 15000);
+                    Promise.all([P.addListener('registration', t => done(t.value)), P.addListener('registrationError', e => fail(new Error(e.error)))]).then(() => P.register()).catch(fail);
+                });
+                return { on: true, endpoint: 'https://api.push.apple.com/3/device/' + String(token).toLowerCase() };
+            },
+            disable: () => P.unregister()
+        };
+    }
     function b64ToBytes(s) {
         const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
         return Uint8Array.from(b, c => c.charCodeAt(0));

@@ -703,13 +703,13 @@ async function pushSend(ctx, b) {
   if (page !== String(msg.cursor || '')) throw new HttpError(409, 'שליחה כפולה נחסמה');
 
   const list = await ctx.fsList('pushSubs', PUSH_PAGE, page);
-  const jwtCache = {};
+  const jwtCache = {}, apns = await apnsToken(ctx);
   let sent = 0, failed = 0;
   const gone = [];
   await Promise.all(list.docs.map(async d => {
     const sub = docData(d);
     try {
-      const st = await webPush(ctx, sub.endpoint, jwtCache);
+      const st = /^https:\/\/api\.push\.apple\.com\//.test(sub.endpoint) ? await iphonePush(apns, sub.endpoint, msg) : await webPush(ctx, sub.endpoint, jwtCache);
       if (st >= 200 && st < 300) sent++;
       else { failed++; if (st === 404 || st === 410) gone.push(d.name); }
     } catch (e) { failed++; }
@@ -721,6 +721,38 @@ async function pushSend(ctx, b) {
     ? { ...total, cursor: '', status: 'sent', sentAt: new Date().toISOString() }
     : { ...total, cursor: list.next, status: 'sending' });
   return { done, next: list.next || '', ...total };
+}
+
+// The iPhone app: Apple's own service (APNs), and the text goes with the push. Secret APNS_KEY = the .p8 key file.
+const APNS_KEY_ID = 'S58XYGJFC2', APNS_TEAM = 'VA2RQCYV47', APNS_APP = 'il.co.gadibitton.club';
+let apnsLast = {};   // Apple wants the same token reused for at least 20 minutes
+async function apnsToken(ctx) {
+  if (!ctx.env.APNS_KEY) return '';
+  const iat = Math.floor(Date.now() / 2400e3) * 2400;
+  if (apnsLast.iat !== iat) {
+    try {
+      const der = Uint8Array.from(atob(ctx.env.APNS_KEY.replace(/-----[^-]+-----/g, '').replace(/[^A-Za-z0-9+/=]/g, '')), c => c.charCodeAt(0));
+      const key = await crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+      const text = b64urlText(JSON.stringify({ alg: 'ES256', kid: APNS_KEY_ID })) + '.' + b64urlText(JSON.stringify({ iss: APNS_TEAM, iat }));
+      apnsLast = { iat, token: text + '.' + b64url(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(text))) };
+    } catch (e) { console.error('APNS_KEY is not a valid key'); return ''; }   // the other phones still get theirs
+  }
+  return apnsLast.token;
+}
+// Returns 410 for an address that is no longer in use (the caller deletes it)
+async function iphonePush(token, endpoint, msg) {
+  if (!/^https:\/\/api\.push\.apple\.com\/3\/device\/[0-9a-f]{64,200}$/.test(endpoint)) return 410;
+  if (!token) return 500;
+  const r = await fetch(endpoint, {
+    method: 'POST', redirect: 'manual',
+    headers: { authorization: 'bearer ' + token, 'apns-topic': APNS_APP, 'apns-push-type': 'alert', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 86400) },
+    body: JSON.stringify({ aps: { alert: { title: msg.title, body: msg.body || '' }, sound: 'default' }, url: msg.url || '' })
+  });
+  if (r.status === 200) return 200;
+  const reason = ((await r.json().catch(() => ({}))) || {}).reason;
+  if (reason === 'BadDeviceToken' || reason === 'Unregistered') return 410;
+  console.error('apns', r.status, reason);
+  return 500;
 }
 
 async function vapidKey(ctx) {
