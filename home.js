@@ -543,6 +543,18 @@
             $('dn-list').innerHTML = '<div class="empty">לא ניתן לטעון את הריקודים כרגע.<br><a href="' + DANCE_SITE + 'dances.html" target="_blank" rel="noopener">לקטלוג באתר</a></div>';
         }
     }
+    // A video that was deleted, made private or blocked from other sites only shows an error box: leave it out.
+    // YouTube's oEmbed answers 200 only for a video that plays here; no answer at all (offline) keeps the video.
+    const _ytOk = {};
+    const ytPlays = id => _ytOk[id] || (_ytOk[id] = fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id))
+        .then(r => r.ok || r.status >= 500).catch(() => true));
+    function hideDeadVideos(el) {
+        el.querySelectorAll('.dn-vid[data-yt]').forEach(v => ytPlays(v.dataset.yt).then(ok => {
+            if (ok) return;
+            const box = v.parentNode; v.remove();
+            if (box && !box.children.length) box.remove();
+        }));
+    }
     const ytId = v => (/^[A-Za-z0-9_-]{6,20}$/.test(String(v || '')) ? String(v) : '');
     function renderDances() {
         if (!_dances) return;
@@ -560,7 +572,7 @@
             const open = dnOpen === id;
             const v = ytId(d.videoYoutube), c = ytId(d.clipYoutube);
             const pic = c ? 'https://i.ytimg.com/vi/' + c + '/mqdefault.jpg' : photo;   // the clip's picture; the dance photo when there is no clip
-            const yt = (vid, label) => '<div class="dn-vid"><iframe src="https://www.youtube-nocookie.com/embed/' + vid + '" title="' + label + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe><small>' + label + '</small></div>';
+            const yt = (vid, label) => '<div class="dn-vid" data-yt="' + vid + '"><iframe src="https://www.youtube-nocookie.com/embed/' + vid + '" title="' + label + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe><small>' + label + '</small></div>';
             return '<div class="dn' + (open ? ' open' : '') + '"><button class="dn-row" data-id="' + esc(id) + '" aria-expanded="' + open + '">' +
                 (pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy">' : '<span class="dn-ph">🎵</span>') +
                 '<span><b>' + esc(dnName(d)) + '</b><small>' + esc([d.form, d.year, dnF(d, 'performer')].filter(Boolean).join(' · ')) + '</small></span><i class="dn-chev">⌄</i></button>' +
@@ -573,7 +585,7 @@
                     '</div>' : '') +
                 '</div>';
         }).join('') + (list.length ? '' : '<div class="empty">לא נמצאו ריקודים</div>');
-        if (dnOpen) { const el = $('dn-list').querySelector('.dn.open'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+        if (dnOpen) { const el = $('dn-list').querySelector('.dn.open'); if (el) { el.scrollIntoView({ block: 'nearest' }); hideDeadVideos(el); } }
     }
     $('dn-q').addEventListener('input', renderDances);
     $('dn-forms').addEventListener('click', e => {
@@ -582,6 +594,11 @@
         $('dn-forms').querySelectorAll('.bg-tab').forEach(x => x.classList.toggle('on', x === b));
         renderDances();
     });
+    // A deleted video's picture is YouTube's small grey stand-in (120 wide) or does not load: show the note instead
+    const deadPic = e => { const i = e.target; if (i.tagName !== 'IMG' || !i.closest('.dn-row') || (e.type === 'load' && !(/ytimg/.test(i.src) && i.naturalWidth <= 120))) return;
+        const s = document.createElement('span'); s.className = 'dn-ph'; s.textContent = '🎵'; i.replaceWith(s); };
+    $('dn-list').addEventListener('error', deadPic, true);
+    $('dn-list').addEventListener('load', deadPic, true);
     $('dn-list').addEventListener('click', e => {
         const more = e.target.closest('.dn-more-lyrics');
         if (more) { more.previousElementSibling.classList.remove('clip'); more.remove(); return; }
