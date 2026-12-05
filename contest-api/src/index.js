@@ -357,6 +357,7 @@ function newMember(m, phone, verified) {
   const name = cleanText(m.name, 110), city = cleanText(m.city, 60), country = cleanText(m.country, 60), email = cleanText(m.email, 190);
   const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(String(m.birthDate || '')) ? m.birthDate : '';
   if (name.length < 2) throw new HttpError(400, 'נא להזין שם מלא');
+  if (/[0-9]/.test(name)) throw new HttpError(400, 'השם לא יכול להכיל מספרים');   // e.g. the phone's autofill put a number there
   if (city.length < 2 && (!country || country === 'ישראל')) throw new HttpError(400, 'נא להזין יישוב מגורים');
   const year = new Date().getFullYear(), born = new Date(birthDate + 'T00:00:00Z');
   if (!birthDate || isNaN(born) || born.toISOString().slice(0, 10) !== birthDate || birthDate < (year - 110) + '-01-01' || born > Date.now() - 2.99 * 365.25 * 864e5) throw new HttpError(400, 'נא להזין תאריך לידה');

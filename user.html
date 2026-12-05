@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="הכרטיסייה שלי">
     <link rel="apple-touch-icon" href="icon-192.png">
     <title>הכרטיסייה שלי</title>
-    <script src="i18n.js?v=42"></script>
+    <script src="i18n.js?v=44"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=14">
     <!-- open the connections to Google now, in parallel with the scripts - the card opens faster after an NFC tap -->
@@ -189,7 +189,7 @@
         :root { --ink: #141414; --cream: #f5f1ea; --red: #c8202f; --gold: #c9a24a; --gold-soft: #e8d9b0; --line: #ebe4d8; --muted: #6b655c; --primary: #c8202f; }
         html, body { background: var(--cream); color: var(--ink); font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; }
         .user-page { padding: 0 0 40px; }
-        .u-hero { color: #fff; padding: 18px 18px 80px; padding-top: max(18px, env(safe-area-inset-top));
+        .u-hero { color: #fff; padding: 18px 18px 80px; padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
             background: linear-gradient(180deg, rgba(0,0,0,.7), rgba(0,0,0,.25) 40%, rgba(0,0,0,.85)), url("hero-hall.jpg") center 40%/cover; }
         .u-hero, .u-hero h1 { text-shadow: 0 2px 10px rgba(0,0,0,.85); }
         .u-logo { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; margin-right: 50px; box-shadow: 0 0 0 3px var(--gold), 0 4px 14px rgba(0,0,0,.5); display: block; }
@@ -224,7 +224,7 @@
         .u-mail p { margin: 0 16px 6px; color: var(--muted); font-size: .88rem; line-height: 1.5; }
         .u-mail p .u-delete { padding: 6px; font-size: inherit; }
         .u-delete { background: none; border: none; color: var(--muted); font: inherit; font-size: .88rem; text-decoration: underline; cursor: pointer; padding: 10px; }
-        .back-fab { background: rgba(0,0,0,.45); top: max(14px, env(safe-area-inset-top)); }
+        .back-fab { background: rgba(0,0,0,.45); top: calc(env(safe-area-inset-top, 0px) + 10px); }   /* below the phone's clock and battery */
         .not-found { padding-top: 90px; }
         #u-qr-box, #u-install-box, #u-camera-box { border-radius: 24px; }
         #u-qr-box h2, #u-install-box h2 { color: var(--ink); }
@@ -588,6 +588,8 @@
                     </div>
                 `).join('') || '<p style="color:#b2bec3;text-align:center;padding:20px">אין כניסות עדיין</p>';
 
+                // The entry code is shown only to someone who can enter with it (staff can still find anyone by name)
+                const canEnter = balance > 0 || vip > 0 || num(_member.marathonSlots) > 0 || birthdayEntryLeft(_member);
                 const dots = vip > 0 || balance <= 0 ? '' : '<div class="u-dots">' + Array.from({ length: Math.max(10, Math.min(balance, 20)) }, (_, i) => '<i class="' + (i < balance ? 'on' : '') + '"></i>').join('') + '</div>';
                 content.innerHTML = `
                     <div class="user-page">
@@ -608,7 +610,7 @@
                         <section class="u-card">
                             ${balanceHtml}
                             ${dots}
-                            <button id="btn-qr" class="u-qr-btn"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>הצגת קוד לכניסה</button>
+                            ${canEnter ? `<button id="btn-qr" class="u-qr-btn"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>הצגת קוד לכניסה</button>` : '<p class="balance-label" style="margin-top:10px">לרכישת כרטיסייה אפשר לפנות לצוות בהרקדה</p>'}
                         </section>
                         ${sorted.length ? `<details class="u-hist"${_histOpen ? ' open' : ''}><summary>הכניסות שלי</summary>${historyHtml}</details>` : ''}
                         <div style="margin-top:28px;text-align:center">
@@ -632,11 +634,25 @@
                 document.getElementById('u-sms')?.addEventListener('click', () => uSetMail({ mailSms: !mailOn('mailSms') }));
                 // Just registered (punch-card swap at the door): open the entry QR right away
                 // so staff can scan it. Only once — render runs again on every data update.
-                if (params.get('qr') === '1' && !window._uAutoQrShown) {
+                if (canEnter && params.get('qr') === '1' && !window._uAutoQrShown) {
                     window._uAutoQrShown = true;
                     history.replaceState(null, '', 'user.html?id=' + encodeURIComponent(id));
                     uShowQr();
                 }
+            }
+
+            // The free birthday entry, not used yet this birthday week (same rule as getBirthdayWeekStart in app.js)
+            function birthdayEntryLeft(m) {
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(String(m.birthDate || ''))) return false;
+                const [, bm, bd] = m.birthDate.split('-').map(Number);
+                const today = new Date(); today.setHours(0, 0, 0, 0);
+                for (const y of [-1, 0, 1]) {
+                    const start = new Date(today.getFullYear() + y, bm - 1, bd);
+                    start.setDate(start.getDate() - ((start.getDay() + 1) % 7)); start.setHours(0, 0, 0, 0);
+                    const end = new Date(start); end.setDate(start.getDate() + 6); end.setHours(23, 59, 59, 999);
+                    if (today >= start && today <= end) return m.lastBirthdayCheckinWeek !== start.toISOString().split('T')[0];
+                }
+                return false;
             }
 
             // ---------- mailing lists ----------
@@ -712,13 +728,8 @@
             window.uCloseCamera = uCloseCamera;
             window.uCloseQr = uCloseQr;
 
-            function uGoBack() {
-                if (document.referrer && document.referrer.indexOf(location.origin) === 0 && history.length > 1) {
-                    history.back();
-                } else {
-                    location.href = 'index.html#menu';
-                }
-            }
+            // Always the home page: going back in the history could land on a sign-in step or another card
+            function uGoBack() { location.href = 'index.html'; }
             window.uGoBack = uGoBack;
 
             // Sign in anonymously, then start Firestore listeners

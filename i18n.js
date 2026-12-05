@@ -58,7 +58,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'יימחקו השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות, ויתרת הכניסות תאבד. הפעולה אינה הפיכה.': 'Your name, phone, email, date of birth, photo and entry history will be deleted, and any remaining entries will be lost. This cannot be undone.',
         'המספר הזה כבר רשום במועדון. יש להקליד את הקוד, והכרטיס שלך ייפתח עם הפרטים שמילאת. תאריך הלידה נשאר כפי שנרשם בפעם הראשונה.': 'This number is already a member. Enter the code and your card will open with the details you entered. The birth date stays as first registered.',
         'מספר טלפון זה כבר רשום במועדון': 'This phone number is already registered',
-        'אני רוקד/ת בימים': 'I dance on', "א'": 'Sun', "ג'": 'Tue', "ה'": 'Thu',
+        'אני רוקד/ת בימים': 'I dance on', 'השם לא יכול להכיל מספרים': 'The name cannot contain numbers', 'לרכישת כרטיסייה אפשר לפנות לצוות בהרקדה': 'To buy a punch card, talk to the team at the dance night', "א'": 'Sun', "ג'": 'Tue', "ה'": 'Thu',
         'יישוב מגורים': 'City of residence', 'מדינה': 'Country', 'נא לבחור מדינה': 'Please choose a country', 'להקליד 2 אותיות ולבחור': 'Type 2 letters and choose', 'נא להזין יישוב מגורים': 'Please enter your city', 'עוד פרט אחד': 'One more detail', 'תל אביב': 'Tel Aviv',
         'כבר במועדון?': 'Already a club member?', 'להצבעה ←': 'To the vote ←', 'כדי להצביע למצעד הריקודים יש להירשם תחילה למועדון': 'To vote in the dance contest, please join the club first',
         'מועדון מחול ישראלי': 'Israeli Dance Club', 'מחול ישראלי - גדי ביטון': 'Israeli Dance - Gadi Bitton', 'גדי ביטון · מחול ישראלי': 'Gadi Bitton · Israeli Dance', 'גדי ביטון': 'Gadi Bitton', 'מחול ישראלי': 'Israeli Dance', 'גדי ביטון ·': 'Gadi Bitton ·',

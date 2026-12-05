@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=42"></script>
+    <script src="i18n.js?v=44"></script>
     <script src="keyboard.js?v=3"></script>
     <script src="cities.js?v=5"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
@@ -532,10 +532,12 @@
                 const city = abroad ? '' : document.getElementById('reg-city').value.trim().slice(0, 60);
                 let valid = true;
 
-                [['first', first], ['last', last]].forEach(([k, v]) => {
-                    document.getElementById('err-' + k).classList.toggle('show', !v);
-                    document.getElementById('reg-' + k).classList.toggle('error', !v);
-                    if (!v) valid = false;
+                [['first', first, 'נא להזין שם פרטי'], ['last', last, 'נא להזין שם משפחה']].forEach(([k, v, empty]) => {
+                    const ok = !!v && !/[0-9]/.test(v);   // the phone's autofill sometimes puts a number here
+                    document.getElementById('err-' + k).textContent = v ? 'השם לא יכול להכיל מספרים' : empty;
+                    document.getElementById('err-' + k).classList.toggle('show', !ok);
+                    document.getElementById('reg-' + k).classList.toggle('error', !ok);
+                    if (!ok) valid = false;
                 });
 
                 if (!checkPhone()) valid = false;
