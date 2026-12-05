@@ -325,7 +325,7 @@
         .ev-head-sm .ev-date { display: none; } /* one line only — the subtitle was the extra black */
         .ev-head:not(.ev-head-sm) { padding-top: max(46px, calc(env(safe-area-inset-top) + 36px)); padding-bottom: 20px; }
         .dn-q { width: 100%; box-sizing: border-box; margin-top: 10px; padding: 13px 16px; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; font: inherit; font-size: 1rem; }
-        .dn-forms { margin: 10px 0 12px; }
+        .dn-forms { margin: 10px 0 12px; grid-template-columns: repeat(4, 1fr); }
         .dn-list { display: flex; flex-direction: column; gap: 8px; }
         .dn { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
         .dn-row { display: flex; align-items: center; gap: 12px; padding: 8px; width: 100%; background: none; border: none; font: inherit; color: var(--ink); text-align: right; cursor: pointer; }
@@ -555,6 +555,7 @@
                 <button class="bg-tab on" data-form=""><b>הכל</b></button>
                 <button class="bg-tab" data-form="מעגלים"><b>מעגלים</b></button>
                 <button class="bg-tab" data-form="זוגות"><b>זוגות</b></button>
+                <button class="bg-tab" data-form="שורות"><b>שורות</b></button>
             </div>
             <div id="dn-list" class="dn-list"><div class="empty">טוען...</div></div>
         </div>
