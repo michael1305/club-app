@@ -559,9 +559,10 @@
                 : /^images\/dances\/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/.test(String(d.photo || '')) ? DANCE_SITE + d.photo : '';
             const open = dnOpen === id;
             const v = ytId(d.videoYoutube), c = ytId(d.clipYoutube);
+            const pic = c ? 'https://i.ytimg.com/vi/' + c + '/mqdefault.jpg' : photo;   // the clip's picture; the dance photo when there is no clip
             const yt = (vid, label) => '<div class="dn-vid"><iframe src="https://www.youtube-nocookie.com/embed/' + vid + '" title="' + label + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe><small>' + label + '</small></div>';
             return '<div class="dn' + (open ? ' open' : '') + '"><button class="dn-row" data-id="' + esc(id) + '" aria-expanded="' + open + '">' +
-                (photo ? '<img src="' + esc(photo) + '" alt="" loading="lazy">' : '<span class="dn-ph">🎵</span>') +
+                (pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy">' : '<span class="dn-ph">🎵</span>') +
                 '<span><b>' + esc(dnName(d)) + '</b><small>' + esc([d.form, d.year, dnF(d, 'performer')].filter(Boolean).join(' · ')) + '</small></span><i class="dn-chev">⌄</i></button>' +
                 (open ? '<div class="dn-more">' +
                     (DN_EN ? '<div class="dn-en" dir="rtl" lang="he" data-no-i18n>' + esc(d.nameHe) + '</div>' : d.nameEn ? '<div class="dn-en" dir="ltr" lang="en">' + esc(d.nameEn) + '</div>' : '') +
