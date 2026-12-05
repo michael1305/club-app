@@ -778,8 +778,11 @@
         if (bn && typeof bn === 'object') {
             const el = $('btn-contest');
             el.hidden = bn.show === false;
-            if (str(bn.title)) el.querySelector('.cb-text b').textContent = str(bn.title);
-            el.querySelector('.cb-text small').textContent = str(bn.sub);
+            // English view: the English lines from the back office; empty = the Hebrew line (translated if known)
+            const en = !!(window.I18N && window.I18N.en);
+            const title = (en && str(bn.titleEn)) || str(bn.title), sub = (en && str(bn.subEn)) || str(bn.sub);
+            if (title) el.querySelector('.cb-text b').textContent = title;
+            el.querySelector('.cb-text small').textContent = sub;
             if (/^(https:\/\/|[a-z0-9-]+\.html)/i.test(str(bn.url))) el.setAttribute('href', str(bn.url));
         }
         if (Array.isArray(c.specials)) {

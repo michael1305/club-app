@@ -159,6 +159,9 @@
                 <label class="switch"><input type="checkbox" id="bn-show"> להציג את הבאנר</label>
                 <div class="field"><span>כותרת</span><input type="text" id="bn-title" maxlength="60"></div>
                 <div class="field"><span>שורה שנייה</span><input type="text" id="bn-sub" maxlength="80"></div>
+                <div class="field"><span>כותרת באנגלית</span><input type="text" id="bn-title-en" maxlength="60" dir="ltr" placeholder="Voting for the annual dance contest is open!"></div>
+                <div class="field"><span>שורה שנייה באנגלית</span><input type="text" id="bn-sub-en" maxlength="80" dir="ltr"></div>
+                <p class="hint">מה שרואים מי שבחרו באפליקציה באנגלית. ריק = תרגום אוטומטי, אם יש.</p>
                 <div class="field"><span>קישור</span><input type="text" id="bn-url" maxlength="300" dir="ltr" placeholder="vote.html"></div>
             </div>
 
@@ -385,6 +388,8 @@
         $('bn-show').checked = bn.show !== false;
         $('bn-title').value = bn.title || 'מצעד הריקודים פתוח להצבעה';
         $('bn-sub').value = bn.sub || 'בחרו את הריקודים האהובים עליכם';
+        $('bn-title-en').value = bn.titleEn || '';
+        $('bn-sub-en').value = bn.subEn || '';
         $('bn-url').value = bn.url || 'vote.html';
         specials = Array.isArray(c.specials) ? c.specials.map(s => Object.assign({ date: s.date || '', title: s.title || '', place: s.place || '', kind: s.kind || 'dance', url: s.url || '' }, /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+\/]+=*$/.test(s.image || '') ? { image: s.image } : {}, picOf(s))) : [];
         savedPics = specials.map(s => s.pic).filter(Boolean);
@@ -395,7 +400,7 @@
         const bad = specials.find(s => !/^\d{4}-\d{2}-\d{2}$/.test(s.date) || !s.title.trim());
         if (bad) { $('ct-msg').textContent = 'לכל אירוע צריך תאריך ושם'; $('ct-msg').className = ''; return; }
         const data = {
-            banner: { show: $('bn-show').checked, title: $('bn-title').value.trim().slice(0, 60), sub: $('bn-sub').value.trim().slice(0, 80), url: safeUrl($('bn-url').value) },
+            banner: { show: $('bn-show').checked, title: $('bn-title').value.trim().slice(0, 60), sub: $('bn-sub').value.trim().slice(0, 80), titleEn: $('bn-title-en').value.trim().slice(0, 60), subEn: $('bn-sub-en').value.trim().slice(0, 80), url: safeUrl($('bn-url').value) },
             specials: specials.map(s => Object.assign({ date: s.date, title: s.title.trim().slice(0, 60), place: s.place.trim().slice(0, 80), kind: s.kind, url: safeUrl(s.url) }, /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+\/]+=*$/.test(s.image || '') ? { image: s.image } : {}, picOf(s))),
             updatedAt: new Date().toISOString()   // public document: never who saved it
         };
