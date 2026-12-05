@@ -84,6 +84,7 @@
     -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
   .btn { display: block; width: 100%; font: inherit; font-weight: 800; font-size: 19px; padding: 15px 18px; border: 0; border-radius: 14px; cursor: pointer;
     background: var(--gold-grad); color: var(--dark-ink); box-shadow: 0 6px 18px rgba(217,164,58,.35), inset 0 1px 0 rgba(255,255,255,.6); margin-top: 16px; }
+  a.btn { box-sizing: border-box; text-align: center; text-decoration: none; }
   .btn:disabled { opacity: .55; cursor: default; }
   .btn.ghost { background: transparent; color: var(--gold-l); border: 1px solid var(--card-b); box-shadow: none; font-weight: 600; font-size: 17px; }
   .link { background: none; border: 0; color: var(--gold); font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; padding: 8px; display: block; margin: 8px auto 0; }
@@ -127,16 +128,21 @@
   #s-summary .btn { margin-top: 10px; padding: 12px 18px; }
   #s-summary .btn.ghost { margin-top: 8px; padding: 9px 18px; font-size: 15px; }
   /* done screen: compact so it fits one phone screen */
-  #s-done .logo { width: 104px; margin-bottom: 2px; }
-  #s-done h1 { font-size: clamp(32px, 10vw, 46px); }
-  #s-done .lead { margin-top: 4px; font-size: 18px; }
-  #s-done .ribbon { margin: 12px auto; padding: 7px 32px; }
+  /* thank-you screen: compact so everything, with the back-to-app button, fits one phone screen */
+  #s-done .logo { width: 64px; margin: 0 auto; }
+  #s-done h1 { font-size: clamp(28px, 8.5vw, 38px); }
+  #s-done .lead { margin-top: 0; font-size: 17px; }
+  #s-done .prize { margin-top: 6px; padding: 6px 10px; font-size: 14px; }
+  #s-done .ribbon { margin: 8px auto 6px; padding: 5px 30px; }
   #s-done .when { font-size: clamp(20px, 6vw, 28px); }
   #s-done .where { font-size: 16px; margin-top: 2px; }
-  #s-done .cal { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
-  #s-done .cal .btn { font-size: 15px; padding: 12px 6px; line-height: 1.25; }
-  #s-done .card { padding: 12px 14px; margin-top: 14px; }
-  #s-done .sum-g { margin-top: 8px; font-size: 16px; line-height: 1.45; }
+  #s-done .cal { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  #s-done .cal .btn { font-size: 14px; padding: 9px 6px; line-height: 1.25; margin-top: 0; }
+  #s-done .card { padding: 8px 12px; margin-top: 10px; }
+  #s-done .sum-g { margin-top: 4px; font-size: 15px; line-height: 1.4; }
+  #s-done #home-btn { margin-top: 12px; }
+  main:has(#s-done:not([hidden])) { padding-bottom: 16px; }
+  main:has(#s-done:not([hidden])) footer { margin-top: 12px; }
   #s-done .sum-g h3 { display: inline-flex; font-size: 16px; margin: 0 0 0 6px; }
   #s-done .sum-g ul, #s-done .sum-g li, #s-done .sum-g .none { display: inline; padding: 0; margin: 0; background: none; }
   #s-done .sum-g li + li::before { content: '· '; color: var(--gold); }
@@ -229,6 +235,7 @@
     </div>
     <p class="testing-note prize" hidden>🧪 שלב בדיקות: ההצבעות עכשיו הן לניסיון בלבד</p>
     <button id="go-howto" class="btn">להצבעה ←</button>
+    <a class="link" href="index.html">חזרה לאפליקציה</a>
   </section>
 
   <!-- 2. instructions -->
@@ -348,6 +355,7 @@
       <a id="cal-ics" class="btn ghost" download="מצעד-ריקודי-העם-2026.ics">📅 אייפון / אאוטלוק</a>
     </div>
     <div class="card" id="done-sum-card" hidden><div id="done-sum"></div></div>
+    <a id="home-btn" class="btn" href="index.html">חזרה לאפליקציה</a>
     <button id="again" class="btn ghost" type="button" hidden>🧪 הצבעה נוספת (בדיקה)</button>
   </section>
 
