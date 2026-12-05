@@ -58,6 +58,23 @@
         show((e.state && e.state.screen) || screenFromHash(), true);
     });
     show((history.state && history.state.screen) || screenFromHash(), true);
+    // Android app: the phone's Back button works like in any other app. It closes an open window first,
+    // from any other screen it goes to the home screen, and on the home screen it puts the app away (not closed).
+    (function () {
+        const c = window.Capacitor, app = c && c.Plugins && c.Plugins.App;
+        if (!app || typeof app.addListener !== 'function' || !c.getPlatform || c.getPlatform() !== 'android') return;
+        try {
+            app.addListener('backButton', () => {
+                if ($('ev-pic').classList.contains('open')) { history.back(); return; }   // popstate closes the picture
+                if ($('identify').classList.contains('open')) { closeIdentify(); return; }
+                if ($('onboarding').classList.contains('open')) { closeOnb(); return; }
+                const sheet = ['contact', 'notif'].map($).find(el => el && el.classList.contains('open'));
+                if (sheet) { sheet.classList.remove('open'); return; }
+                if ($('screen-menu').classList.contains('active')) { if (app.minimizeApp) app.minimizeApp(); return; }
+                show('menu');
+            });
+        } catch (e) { /* older app: the default Back stays */ }
+    })();
     // A device where an admin already signed in goes straight to the back office
     // (admin.html shows the login again if the session expired). "?member=1" skips this
     // so an admin can still view the member side on the same device.
