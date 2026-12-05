@@ -313,6 +313,8 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
     // ---------------- עב / EN button ----------------
     function addToggle() {
         const label = EN ? 'עב' : 'EN', aria = EN ? 'עברית' : 'English';
+        // more buttons (e.g. in the bar that shows on scrolling)
+        document.querySelectorAll('[data-lang-toggle]').forEach(x => { x.textContent = label; x.setAttribute('aria-label', aria); x.setAttribute('lang', EN ? 'he' : 'en'); x.addEventListener('click', () => setLang(EN ? 'he' : 'en')); });
         const own = document.getElementById('btn-lang');
         if (own) { own.textContent = label; own.setAttribute('aria-label', aria); own.setAttribute('lang', EN ? 'he' : 'en'); own.addEventListener('click', () => setLang(EN ? 'he' : 'en')); return; }
         const b = document.createElement('button');
