@@ -1,0 +1,73 @@
+English store listing (December 2026)
+(Copy each part into the matching field. The screenshots stay the Hebrew ones.)
+
+############################################################
+#  GOOGLE PLAY  –  English (United States) – en-US
+############################################################
+
+=== App name (up to 30 characters) ===
+Israeli Dance – Gadi Bitton
+
+=== Short description (up to 80 characters) ===
+Gadi Bitton's dance nights, punch card and Israeli folk dances in one app
+
+=== Full description ===
+Israeli Dance – Gadi Bitton: the official app for Israeli folk dancers.
+
+Everything you need to dance with us is in one place: this week's dance nights, your personal punch card, the beginners' class, Gadi's dance catalog and the yearly events calendar.
+
+💃 Dance nights
+• All the club's dance nights: days, times, place and price
+• Beginners plus, nostalgia, women's nights and more
+• One-tap navigation with Waze or Apple Maps
+
+🌱 Beginners together
+• A beginners' class in Israeli folk dance, with everything you need to join
+
+🎵 My dances
+• The catalog of folk dances choreographed by Gadi Bitton
+• Search by name, singer or year, with a link to the video
+
+📅 Yearly calendar and events
+• All the special events of the year in one place: holidays, the dance contest, Karmiel and more
+
+🎫 My punch card
+• See how many entries you have left at any moment
+• Full attendance history
+• A personal QR code for quick entry
+• Quick club registration right from the app
+
+📱 NFC card
+• Hold your club card to the back of the phone and your punch card opens at once
+• At the door the staff scan the same card: no queues and no paper punch cards
+
+🔔 Notifications
+• Hear first about special dance nights, changes and offers
+
+🌍 Hebrew and English
+• Switch to English with one tap
+
+Who is the app for?
+Israeli folk dancers, beginners and experienced, who come to Gadi Bitton's dance nights.
+
+Questions or ideas? Reach us through "Contact" in the app.
+
+
+############################################################
+#  APPLE – APP STORE CONNECT  (needs a new version from the Mac)
+############################################################
+
+=== Name (up to 30) ===
+Israeli Dance – Gadi Bitton
+
+=== Subtitle (up to 30) ===
+Folk dance nights & punch card
+
+=== Promotional Text (up to 170) ===
+Dance nights of the week, a beginners' class, Gadi's dance catalog and the yearly events calendar, all in one place.
+
+=== Description ===
+(Same text as the Google "Full description" above, without the emoji: Apple rejects emoji in the description.)
+
+=== Keywords (up to 100, comma separated) ===
+israeli dance,folk dance,rikudei am,gadi bitton,dance night,beginners,punch card,karmiel,club
