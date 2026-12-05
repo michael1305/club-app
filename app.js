@@ -1929,7 +1929,7 @@ function setMemberVip(id, slots) {
 
 function doVipCheckin(member) {
     const today = new Date().toISOString().split('T')[0];
-    const existing = getGuestCheckins().find(gc => gc.refId === member.id && gc.date === today);
+    const existing = getGuestCheckins().find(gc => gc.refId === member.id && gc.date === today && gc.type === 'vip');
     const okToday = _validToday(member);
     const labels = { 1: 'כניסה בודדת (1)', 2: 'כניסה זוגית (2)', 3: 'שלושה אנשים (3)' };
     let buttons = '';
@@ -1940,7 +1940,7 @@ function doVipCheckin(member) {
     const statusHtml = `
         <div style="color:var(--success);font-weight:700">⭐ כניסה חופשית (עד ${num(member.vipSlots)} ${member.vipSlots>1?'אנשים':'אדם'})${_daysLabel(member)}</div>
         ${okToday ? '' : '<div style="color:var(--danger);font-weight:700;margin-top:6px">⚠️ הכניסה החופשית אינה בתוקף ביום זה</div>'}
-        ${existing ? `<div style="color:var(--warning);font-size:0.9rem;margin-top:6px">כבר בוצעה כניסה היום (${num(existing.count)} ${existing.count>1?'אנשים':'אדם'})</div>` : ''}`;
+        ${existing ? `<div style="color:var(--warning);font-size:0.9rem;margin-top:6px">כבר בוצעה כניסה היום (${num(existing.count)} ${existing.count>1?'אנשים':'אדם'}) — בחרו כמה הגיעו בסך הכול</div>` : ''}`;
 
     const overlay = document.getElementById('checkin-overlay');
     if (!overlay) {
@@ -1962,7 +1962,7 @@ function performVipCheckin(memberId, count) {
     const member = getMembers().find(m => m.id === memberId);
     if (!member) return;
     const today = new Date().toISOString().split('T')[0];
-    const existing = getGuestCheckins().find(gc => gc.refId === memberId && gc.date === today);
+    const existing = getGuestCheckins().find(gc => gc.refId === memberId && gc.date === today && gc.type === 'vip');
     _saveGuestCheckin({
         id: existing?.id || generateId(),
         refId: memberId,
@@ -1973,12 +1973,15 @@ function performVipCheckin(memberId, count) {
         terminal: DB.getSetting('terminalName', 'ראשי'),
         timestamp: new Date().toISOString()
     });
+    // Scanned again tonight: the count is the total that came, so tonight's entry is changed, not added
+    const from = Date.now() - 10 * 3600e3;
+    const prevEntry = getCheckins().find(c => c.memberId === memberId && /^vip/.test(c.entryType) && new Date(c.timestamp).getTime() > from);
     _saveCheckin({
-        id: generateId(),
+        id: prevEntry?.id || generateId(),
         memberId,
         entryType: count === 3 ? 'vip-triple' : count === 2 ? 'vip-couple' : 'vip-single',
         terminal: DB.getSetting('terminalName', 'ראשי'),
-        timestamp: new Date().toISOString()
+        timestamp: prevEntry?.timestamp || new Date().toISOString()
     });
     closeModal();
     if (document.getElementById('checkin-overlay')) hideCheckinOverlay();
