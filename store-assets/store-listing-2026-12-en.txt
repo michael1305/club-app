@@ -6,13 +6,13 @@ English store listing (December 2026)
 ############################################################
 
 === App name (up to 30 characters) ===
-Israeli Dance – Gadi Bitton
+Machol Israeli Gadi Bitton
 
 === Short description (up to 80 characters) ===
 Gadi Bitton's dance nights, punch card and Israeli folk dances in one app
 
 === Full description ===
-Israeli Dance – Gadi Bitton: the official app for Israeli folk dancers.
+Machol Israeli Gadi Bitton: the official app for Israeli folk dancers.
 
 Everything you need to dance with us is in one place: this week's dance nights, your personal punch card, the beginners' class, Gadi's dance catalog and the yearly events calendar.
 
@@ -58,7 +58,7 @@ Questions or ideas? Reach us through "Contact" in the app.
 ############################################################
 
 === Name (up to 30) ===
-Israeli Dance – Gadi Bitton
+Machol Israeli Gadi Bitton
 
 === Subtitle (up to 30) ===
 Folk dance nights & punch card
