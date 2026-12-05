@@ -799,7 +799,7 @@
         try {
             const db = await getDb();
             const doc = await db.collection('members').doc(id).get();
-            if (!doc.exists) { $('btn-card').hidden = false; $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
+            if (!doc.exists) { $('btn-card').hidden = false; document.querySelector('.h-bar-enter').hidden = false; $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
             const m = doc.data();
             const first = String(m.name || '').trim().split(/\s+/)[0];
             if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
@@ -809,6 +809,7 @@
             // 'Entry' only for someone who can get in with it (same rule as the card page, user.html)
             const canEnter = bal > 0 || vip > 0 || Number(m.marathonSlots) > 0;
             $('btn-card').hidden = !canEnter;   // no punch card: only the greeting with their name
+            document.querySelector('.h-bar-enter').hidden = !canEnter;   // and no 'entry' in the bar that shows on scrolling
             if (vip > 0) { $('cw-main').textContent = '⭐ כניסה חופשית'; return; }
             $('cw-main').textContent = bal <= 0 ? 'אין כרטיסייה' : bal === 1 ? 'נשארה כניסה אחת' : 'נשארו ' + bal + ' כניסות';
             const n = Math.max(10, Math.min(bal, 20));
