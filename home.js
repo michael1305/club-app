@@ -725,6 +725,18 @@
     }
     // App content edited in the back office (office.html → appConfig/home): contest banner + events.
     const KIND_LOOK = { dance: ['hanuka', '🕎'], artists: ['artists', '🎤'], contest: ['contest', '🏆'], event: ['guests', '⭐'] };
+    // The contest banner title stays on one line: the letters get smaller until it fits (also in English)
+    (function fitBannerTitle() {
+        const b = document.querySelector('#btn-contest .cb-text b');
+        if (!b) return;
+        const fit = () => {
+            b.style.fontSize = '';
+            for (let px = parseFloat(getComputedStyle(b).fontSize); b.scrollWidth > b.clientWidth && px > 12; px -= 0.5) b.style.fontSize = px + 'px';
+        };
+        new MutationObserver(fit).observe(b, { childList: true, characterData: true, subtree: true });
+        addEventListener('resize', fit);
+        fit();
+    })();
     function applyAppConfig(c) {
         if (!c) return;
         const bn = c.banner;
@@ -787,13 +799,16 @@
         try {
             const db = await getDb();
             const doc = await db.collection('members').doc(id).get();
-            if (!doc.exists) { $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
+            if (!doc.exists) { $('btn-card').hidden = false; $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
             const m = doc.data();
             const first = String(m.name || '').trim().split(/\s+/)[0];
             if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
             // member photo (only a real image data URL, like user.html checks)
             if (typeof m.photo === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(m.photo)) { $('greet-photo').src = m.photo; $('greet-photo').hidden = false; }
             const vip = Number(m.vipSlots) || 0, bal = Number(m.balance) || 0;
+            // 'Entry' only for someone who can get in with it (same rule as the card page, user.html)
+            const canEnter = bal > 0 || vip > 0 || Number(m.marathonSlots) > 0;
+            $('btn-card').hidden = !canEnter;   // no punch card: only the greeting with their name
             if (vip > 0) { $('cw-main').textContent = '⭐ כניסה חופשית'; return; }
             $('cw-main').textContent = bal <= 0 ? 'אין כרטיסייה' : bal === 1 ? 'נשארה כניסה אחת' : 'נשארו ' + bal + ' כניסות';
             const n = Math.max(10, Math.min(bal, 20));

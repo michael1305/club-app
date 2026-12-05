@@ -84,7 +84,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'קהילת ההרקדה בוואטסאפ': 'Dance WhatsApp community', 'מציאת בן / בת זוג להרקדה': 'Find a dance partner', 'מרקידים:': 'Dance leaders:',
         'הרקדת חנוכה': 'Hanukkah dance night', 'הרקדת אומנים — חנוכה': 'Artists dance night — Hanukkah', 'מצעד הריקודים': 'The Dance Contest', 'מרקידים אורחים': 'Guest dance leaders',
         // activities
-        'כל הפעילויות': 'All activities', 'מועדון': 'Club', 'המועדון שלי': 'My club', 'חוג מתחילים': 'Beginners class', 'בית הספר': 'Dance school', 'למקצועות המחול': 'of dance professions',
+        'כל הפעילויות': 'All activities', 'מועדון': 'Club', 'חוג מתחילים': 'Beginners class', 'בית הספר': 'Dance school', 'למקצועות המחול': 'of dance professions',
         'בית הספר למקצועות המחול (נפתח באתר חיצוני)': 'School of dance professions (opens an external site)', 'הריקודים שלי': 'My dances', 'איך משתמשים': 'How to use',
         'אירועים קרובים': 'Upcoming events', 'פרטים בקרוב': 'Details soon', 'דצמבר': 'December', 'פתוח להצבעה': 'Open for voting',
         'עדכונים על הרקדות ואירועים ישר לוואטסאפ': 'Updates on dance nights and events straight to WhatsApp', 'הצטרפות': 'Join', 'המועדון': 'Club',

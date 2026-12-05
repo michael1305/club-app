@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="הכרטיסייה שלי">
     <link rel="apple-touch-icon" href="icon-192.png">
     <title>הכרטיסייה שלי</title>
-    <script src="i18n.js?v=44"></script>
+    <script src="i18n.js?v=45"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=14">
     <!-- open the connections to Google now, in parallel with the scripts - the card opens faster after an NFC tap -->
@@ -589,7 +589,7 @@
                 `).join('') || '<p style="color:#b2bec3;text-align:center;padding:20px">אין כניסות עדיין</p>';
 
                 // The entry code is shown only to someone who can enter with it (staff can still find anyone by name)
-                const canEnter = balance > 0 || vip > 0 || num(_member.marathonSlots) > 0 || birthdayEntryLeft(_member);
+                const canEnter = balance > 0 || vip > 0 || num(_member.marathonSlots) > 0;
                 const dots = vip > 0 || balance <= 0 ? '' : '<div class="u-dots">' + Array.from({ length: Math.max(10, Math.min(balance, 20)) }, (_, i) => '<i class="' + (i < balance ? 'on' : '') + '"></i>').join('') + '</div>';
                 content.innerHTML = `
                     <div class="user-page">
@@ -639,20 +639,6 @@
                     history.replaceState(null, '', 'user.html?id=' + encodeURIComponent(id));
                     uShowQr();
                 }
-            }
-
-            // The free birthday entry, not used yet this birthday week (same rule as getBirthdayWeekStart in app.js)
-            function birthdayEntryLeft(m) {
-                if (!/^\d{4}-\d{2}-\d{2}$/.test(String(m.birthDate || ''))) return false;
-                const [, bm, bd] = m.birthDate.split('-').map(Number);
-                const today = new Date(); today.setHours(0, 0, 0, 0);
-                for (const y of [-1, 0, 1]) {
-                    const start = new Date(today.getFullYear() + y, bm - 1, bd);
-                    start.setDate(start.getDate() - ((start.getDay() + 1) % 7)); start.setHours(0, 0, 0, 0);
-                    const end = new Date(start); end.setDate(start.getDate() + 6); end.setHours(23, 59, 59, 999);
-                    if (today >= start && today <= end) return m.lastBirthdayCheckinWeek !== start.toISOString().split('T')[0];
-                }
-                return false;
             }
 
             // ---------- mailing lists ----------

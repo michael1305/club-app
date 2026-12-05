@@ -1095,8 +1095,11 @@ let _checkinOverlayMemberId = null;
 let _lastCheckinMemberId = null;
 let _lastCheckinMemberTs = 0;
 
+// The free birthday entry is turned off for now (owner, 2026-12-05). true turns it back on.
+const BIRTHDAY_ENTRY = false;
+
 function getBirthdayWeekStart(member) {
-    if (!member.birthDate) return null;
+    if (!BIRTHDAY_ENTRY || !member.birthDate) return null;
     const [, bm, bd] = member.birthDate.split('-').map(Number);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
