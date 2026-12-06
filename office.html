@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#141414">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://dance.gadibitton.co.il; connect-src 'self' https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://dance.gadibitton.co.il; connect-src 'self' https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
     <title>משרד אחורי · מחול ישראלי</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -88,6 +88,7 @@
         .dn-hide input { width: 22px; height: 22px; flex: none; accent-color: #b3261e; }
         .dn-hide small { display: block; font-weight: 400; color: var(--muted, #7a6f5f); }
         .dn-item img, .dn-item .ph { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: #f1ece3; flex: none; display: flex; align-items: center; justify-content: center; }
+        .dn-item .ph { background: #f1ece3 url(dance-placeholder.png) center / 86% no-repeat; }
         .dn-item b { display: block; }
         .dn-item small { color: var(--muted); }
         .dn-item .flags { margin-inline-start: auto; color: var(--muted); font-size: .8rem; white-space: nowrap; }
@@ -485,8 +486,8 @@
             .sort(byAdded);
         $('dn-count').textContent = dances.length ? list.length + ' מתוך ' + dances.length + ' ריקודים' : '';
         $('dn-list').innerHTML = list.map(d => {
-            const p = photoSrc(d);
-            return '<button class="dn-item' + (d.hidden ? ' off' : '') + '" data-id="' + esc(d.id) + '">' + (p ? '<img src="' + esc(p) + '" alt="" loading="lazy">' : '<span class="ph">🎵</span>') +
+            const p = /^[A-Za-z0-9_-]{6,20}$/.test(d.clipYoutube || '') ? 'https://i.ytimg.com/vi/' + d.clipYoutube + '/mqdefault.jpg' : photoSrc(d);
+            return '<button class="dn-item' + (d.hidden ? ' off' : '') + '" data-id="' + esc(d.id) + '">' + (p ? '<img src="' + esc(p) + '" alt="" loading="lazy">' : '<span class="ph"></span>') +
                 '<span><b>' + esc(d.nameHe) + '</b><small>' + esc([d.form, d.year, d.performer].filter(Boolean).join(' · ')) + '</small></span>' +
                 '<span class="flags">' + (d.hidden ? '<span class="off-tag">🚫 מוסתר</span> ' : '') + (d.videoYoutube ? '▶ ' : '') + (d.lyrics ? '📝' : '') + '</span></button>';
         }).join('');
