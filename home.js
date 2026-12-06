@@ -596,7 +596,7 @@
             const pic = c ? 'https://i.ytimg.com/vi/' + c + '/mqdefault.jpg' : photo;   // the clip's picture; the dance photo when there is no clip
             const yt = (vid, label) => '<div class="dn-vid" data-yt="' + vid + '"><iframe src="https://www.youtube-nocookie.com/embed/' + vid + '" title="' + label + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe><small>' + label + '</small></div>';
             return '<div class="dn' + (open ? ' open' : '') + '"><button class="dn-row" data-id="' + esc(id) + '" aria-expanded="' + open + '">' +
-                (pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy">' : '<span class="dn-ph">🎵</span>') +
+                (pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy">' : '<span class="dn-ph"></span>') +
                 '<span><b>' + esc(dnName(d)) + '</b><small>' + esc([d.form, d.year, dnF(d, 'performer')].filter(Boolean).join(' · ')) + '</small></span><i class="dn-chev">⌄</i></button>' +
                 (open ? '<div class="dn-more">' +
                     (DN_EN ? '<div class="dn-en" dir="rtl" lang="he" data-no-i18n>' + esc(d.nameHe) + '</div>' : d.nameEn ? '<div class="dn-en" dir="ltr" lang="en">' + esc(d.nameEn) + '</div>' : '') +
@@ -618,7 +618,7 @@
     });
     // A deleted video's picture is YouTube's small grey stand-in (120 wide) or does not load: show the note instead
     const deadPic = e => { const i = e.target; if (i.tagName !== 'IMG' || !i.closest('.dn-row') || (e.type === 'load' && !(/ytimg/.test(i.src) && i.naturalWidth <= 120))) return;
-        const s = document.createElement('span'); s.className = 'dn-ph'; s.textContent = '🎵'; i.replaceWith(s); };
+        const s = document.createElement('span'); s.className = 'dn-ph'; i.replaceWith(s); };
     $('dn-list').addEventListener('error', deadPic, true);
     $('dn-list').addEventListener('load', deadPic, true);
     $('dn-list').addEventListener('click', e => {
