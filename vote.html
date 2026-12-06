@@ -144,6 +144,10 @@
   main:has(#s-done:not([hidden])) { padding-bottom: 16px; }
   main:has(#s-done:not([hidden])) footer { margin-top: 12px; }
   #s-done .sum-g h3 { display: inline-flex; font-size: 16px; margin: 0 0 0 6px; }
+/* Opening screen: fits one phone screen (logo, title and card a little smaller, less space between) */  #s-welcome .logo { width: min(108px, 28vw); margin-top: 0; }  #s-welcome .ribbon { margin: 8px auto; padding: 5px 28px !important; }  #s-welcome h1 { font-size: clamp(28px, 8vw, 44px); }  #s-welcome .rule { margin: 6px 0; font-size: clamp(18px, 5vw, 24px); }  #s-welcome .card { padding: 12px 14px; margin-top: 8px; }  #s-welcome .card .muted { font-size: 15px; line-height: 1.45; }  #s-welcome .prize { margin-top: 8px; padding: 8px 12px; }  #s-welcome #go-howto { margin-top: 12px; }  #s-welcome .link { margin-top: 2px; padding: 6px; width: fit-content; }  main:has(#s-welcome:not([hidden])), main:has(#s-howto:not([hidden])) { padding-top: 10px; padding-bottom: 12px; }
+  #s-howto .card { margin-top: 10px; padding: 12px 16px; }
+  #s-howto ol.steps li { padding-top: 8px; padding-bottom: 8px; }
+  #s-howto #go-details { margin-top: 14px; }  main:has(#s-welcome:not([hidden])) footer, main:has(#s-howto:not([hidden])) footer { margin-top: 6px; }
   #s-done .sum-g ul, #s-done .sum-g li, #s-done .sum-g .none { display: inline; padding: 0; margin: 0; background: none; }
   #s-done .sum-g li + li::before { content: '· '; color: var(--gold); }
   #s-done .sum-g li small { display: none; }
