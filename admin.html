@@ -119,6 +119,18 @@
         <!-- Reports Page -->
         <main id="page-reports" class="page">
             <div class="reports-container">
+                <div class="report-card" id="signup-dash">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                        <h3 style="margin:0">📊 הרשמות לאפליקציה</h3>
+                        <span style="font-size:0.75rem;color:var(--text-light)">מתעדכן לבד</span>
+                    </div>
+                    <div class="period-selector" id="sd-period" style="margin-bottom:12px">
+                        <button class="filter-btn active" data-sd="all" onclick="setSignupPeriod('all')">כולם</button>
+                        <button class="filter-btn" data-sd="today" onclick="setSignupPeriod('today')">היום</button>
+                        <button class="filter-btn" data-sd="hour" onclick="setSignupPeriod('hour')">שעה אחרונה</button>
+                    </div>
+                    <div id="sd-body"></div>
+                </div>
                 <div class="report-card summary-card">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
                         <h3 style="margin:0">סיכום</h3>
@@ -355,7 +367,7 @@
     <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=16"></script>
     <script src="cities.js?v=5"></script>
-    <script src="app.js?v=172"></script>
+    <script src="app.js?v=173"></script>
     <script src="admin-promos.js?v=2"></script>
     <script src="admin-requests.js?v=3"></script>
     <script src="admin-push.js?v=4"></script>

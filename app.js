@@ -2244,7 +2244,85 @@ function _getReportRange() {
 }
 
 function renderReports() {
+    renderSignupDashboard();
     showReport();
+}
+
+// ===== Sign-up dashboard: who registered in the app, ages, where they live, how many are VIP =====
+let _signupPeriod = 'all';
+// "today" and "last hour" move with the clock, not only when the data changes
+setInterval(() => { if (document.getElementById('page-reports')?.classList.contains('active')) renderSignupDashboard(); }, 60000);
+function setSignupPeriod(p) {
+    _signupPeriod = p;
+    document.querySelectorAll('#sd-period .filter-btn').forEach(b => b.classList.toggle('active', b.dataset.sd === p));
+    renderSignupDashboard();
+}
+// Registered in the app: signed up there, or proved their phone / accepted the terms on an older card
+const _isAppRegistered = m => !!(m.registeredSelf || m.phoneVerifiedAt || m.termsAt);
+// When they joined the app: the newest of those dates (an older card that registers now counts now)
+function _appJoinedAt(m) {
+    const t = [m.phoneVerifiedAt, m.termsAt, m.registeredSelf ? m.createdAt : null].map(x => x ? new Date(x).getTime() : 0);
+    return Math.max(...t.map(x => isNaN(x) ? 0 : x));
+}
+function _ageFrom(birthDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate || '')) return null;
+    const [y, mo, d] = birthDate.split('-').map(Number), now = new Date();
+    let a = now.getFullYear() - y;
+    if (now.getMonth() + 1 < mo || (now.getMonth() + 1 === mo && now.getDate() < d)) a--;
+    return a >= 0 && a < 120 ? a : null;
+}
+function _sdBars(rows, total) {
+    const max = Math.max(1, ...rows.map(r => r[1]));
+    return rows.map(([label, n]) => `
+        <div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:0.9rem">
+            <div style="width:92px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(label)}</div>
+            <div style="flex:1;background:var(--bg,#f1f2f6);border-radius:6px;height:18px;overflow:hidden">
+                <div style="width:${Math.round(n / max * 100)}%;height:100%;background:var(--primary);border-radius:6px"></div>
+            </div>
+            <div style="width:62px;flex-shrink:0;text-align:left;direction:ltr;font-weight:600">${n}<span style="color:var(--text-light);font-weight:400;font-size:0.78rem"> ${total ? Math.round(n / total * 100) : 0}%</span></div>
+        </div>`).join('');
+}
+function renderSignupDashboard() {
+    const body = document.getElementById('sd-body');
+    if (!body) return;
+    const all = getMembers().filter(_isAppRegistered);
+    const now = new Date(), midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const from = _signupPeriod === 'today' ? midnight : _signupPeriod === 'hour' ? now.getTime() - 3600e3 : 0;
+    const list = from ? all.filter(m => _appJoinedAt(m) >= from) : all;
+    const today = all.filter(m => _appJoinedAt(m) >= midnight).length;
+    const lastHour = all.filter(m => _appJoinedAt(m) >= now.getTime() - 3600e3).length;
+    const vipAll = getMembers().filter(m => num(m.vipSlots) > 0);
+    const vipReg = list.filter(m => num(m.vipSlots) > 0).length;
+
+    const buckets = [['עד 17', 0, 17], ['18–29', 18, 29], ['30–39', 30, 39], ['40–49', 40, 49], ['50–59', 50, 59], ['60–69', 60, 69], ['70+', 70, 200]];
+    const ages = list.map(m => _ageFrom(m.birthDate)).filter(a => a !== null);
+    const ageRows = buckets.map(([l, lo, hi]) => [l, ages.filter(a => a >= lo && a <= hi).length]);
+    const noAge = list.length - ages.length;
+    if (noAge) ageRows.push(['לא צוין', noAge]);
+    const avgAge = ages.length ? Math.round(ages.reduce((s, a) => s + a, 0) / ages.length) : '—';
+
+    const placeCount = {};
+    list.forEach(m => {
+        const abroad = m.country && m.country !== 'ישראל';
+        const key = String(abroad ? '🌍 ' + m.country : (m.city || 'לא צוין')).trim();
+        placeCount[key] = (placeCount[key] || 0) + 1;
+    });
+    const places = Object.entries(placeCount).sort((a, b) => b[1] - a[1]);
+    const topPlaces = places.slice(0, 12);
+    const rest = places.slice(12).reduce((s, p) => s + p[1], 0);
+    if (rest) topPlaces.push([`עוד ${places.length - 12} יישובים`, rest]);
+
+    const tile = (v, l, sub) => `<div class="stat"><span class="stat-value">${v}</span><span class="stat-label">${l}</span>${sub ? `<span style="font-size:0.7rem;color:var(--text-light);display:block;margin-top:2px">${sub}</span>` : ''}</div>`;
+    body.innerHTML = `
+        <div class="stats-grid">
+            ${tile(list.length, _signupPeriod === 'all' ? 'נרשמו לאפליקציה' : _signupPeriod === 'today' ? 'נרשמו היום' : 'נרשמו בשעה האחרונה')}
+            ${tile(today, 'היום', `שעה אחרונה: ${lastHour}`)}
+            ${tile(vipReg, '⭐ מרשימת ה-VIP', `מתוך ${vipAll.length} ב-VIP`)}
+            ${tile(avgAge, 'גיל ממוצע')}
+        </div>
+        ${list.length ? `
+        <h4 style="margin:16px 0 6px">גילאים</h4>${_sdBars(ageRows, list.length)}
+        <h4 style="margin:16px 0 6px">מקום מגורים</h4>${_sdBars(topPlaces, list.length)}` : '<p style="color:var(--text-light);text-align:center;padding:12px">עוד אין נרשמים בתקופה הזו</p>'}`;
 }
 
 // Invoice requests in the period/filters currently shown in the report summary.
