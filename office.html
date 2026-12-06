@@ -189,11 +189,6 @@
                 <p class="hint">הריקודים עדיין נמצאים רק בקובץ של האתר. לחיצה אחת מעבירה את כל הריקודים לכאן, ומאז עורכים רק מכאן.</p>
                 <button class="btn red" id="dn-import-btn">⬇️ ייבוא כל הריקודים מהאתר</button> <span id="dn-import-msg"></span>
             </div>
-            <div class="card" id="dn-xl" hidden>
-                <h2>ריקודים חדשים מהאקסל</h2>
-                <p class="hint" id="dn-xl-hint"></p>
-                <button class="btn red" id="dn-xl-btn">⬇️ הוספת הריקודים</button> <span id="dn-xl-msg"></span>
-            </div>
             <div class="dn-tools">
                 <input type="text" id="dn-q" placeholder="חיפוש לפי שם, זמר או שנה">
                 <button class="btn" id="dn-new">➕ ריקוד חדש</button>
@@ -437,38 +432,6 @@
         : (/^images\/dances\/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/.test(d.photo || '') ? SITE + d.photo : '');
     // Gadi's newest dance first: year composed, then catalog number (same order as the app)
     const byAdded = (a, b) => (Number(b.year) || 0) - (Number(a.year) || 0) || (Number(b.id) || 0) - (Number(a.id) || 0);
-    const normName = x => String(x || '').replace(/[\s'"׳״’-]/g, '');
-    let dnXl = [];
-    async function checkXlImport() {
-        try { dnXl = await (await fetch('data-dances-import-2026-12.json', { cache: 'no-store' })).json(); } catch (e) { dnXl = []; }
-        const have = new Set(dances.map(d => normName(d.nameHe)));
-        dnXl = dnXl.filter(d => !have.has(normName(d.nameHe)));
-        $('dn-xl').hidden = !dnXl.length || !dances.length;
-        $('dn-xl-hint').textContent = dnXl.length + ' ריקודים מהקובץ "gadi-bitton-dances-from-photos" שעוד לא במערכת: ' + dnXl.slice(0, 6).map(d => d.nameHe).join(', ') + (dnXl.length > 6 ? ' ועוד' : '') + '.';
-    }
-    $('dn-xl-btn').addEventListener('click', async () => {
-        if (!dnXl.length) return;
-        $('dn-xl-btn').disabled = true; $('dn-xl-msg').textContent = 'מוסיף...';
-        try {
-            let next = Math.max(0, ...dances.map(x => Number(x.id) || 0));
-            const now = new Date().toISOString();
-            const rows = dnXl.map(d => {
-                const o = { id: dances.some(x => String(x.id) === String(d.id)) ? String(++next) : String(d.id), updatedAt: now };
-                ['nameHe','nameEn','choreographer','choreographerEn','form','year','performer','lyricist','composer','videoYoutube','clipYoutube','addedAt'].forEach(k => { if (d[k]) o[k] = String(d[k]); });
-                if (Number(o.id) > next) next = Number(o.id);
-                return o;
-            });
-            const b = db.batch();
-            rows.forEach(r => b.set(db.collection('dances').doc(r.id), r));
-            await b.commit();
-            dances = dances.concat(rows); dnXl = [];
-            $('dn-xl-msg').textContent = 'נוספו ' + rows.length + ' ריקודים ✓';
-            renderDancesAdmin();
-        } catch (err) {
-            $('dn-xl-msg').textContent = 'ההוספה נכשלה: ' + (err.code || err.message);
-            $('dn-xl-btn').disabled = false;
-        }
-    });
     async function loadDancesAdmin() {
         if (dnLoaded) return;
         dnLoaded = true;
@@ -478,7 +441,6 @@
         } catch (e) { $('dn-count').textContent = 'שגיאה בטעינה: ' + (e.code || e.message); return; }
         $('dn-import').hidden = dances.length > 0;
         renderDancesAdmin();
-        checkXlImport();
     }
     function renderDancesAdmin() {
         const q = $('dn-q').value.trim().toLowerCase();
