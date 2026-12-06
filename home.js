@@ -7,6 +7,10 @@
     };
     const STORE_KEY = 'club_member_id';
     const $ = id => document.getElementById(id);
+    // Punch cards (and VIP free entry) are not launched yet: members see no card, no entry code.
+    // Turn on together with CARDS_LIVE in user.html.
+    const CARDS_LIVE = false;
+    if (!CARDS_LIVE) document.querySelectorAll('.cw-enter, .h-bar-enter').forEach(b => { b.hidden = true; });
 
     // The phone kept an old copy of the page while this script is new: buttons would do nothing. Load the page afresh, once.
     if (!$('id-form') || !$('cw-label')) {
@@ -113,6 +117,7 @@
         { target: '.acts', ico: '💃', title: 'כל הפעילויות', text: 'מועדון חברים, חוגי מתחילים, הריקודים שלי, מצעד הריקודים השנתי ועוד.' },
         { target: '.tab-join', ico: '👑', title: 'הצטרפות למועדון', text: 'עוד לא במועדון? ההרשמה כאן.' }
     ];
+    if (!CARDS_LIVE) ONB.splice(ONB.findIndex(s => s.target === '#btn-card'), 1);   // no punch cards yet: no card step
     let onbStep = 0;
     function placeOnb() {
         const s = ONB[onbStep];
@@ -831,18 +836,20 @@
     async function loadMember() {
         const id = getStored();
         if (!id) return;
+        if (!CARDS_LIVE) $('btn-card').hidden = true;   // not even while loading
         $('cw-label').textContent = 'הכרטיסייה שלי';
         $('cw-main').textContent = 'טוען...';
         $('club-chip').style.display = 'none';   // members already have "פרופיל" at the bottom
         try {
             const db = await getDb();
             const doc = await db.collection('members').doc(id).get();
-            if (!doc.exists) { $('btn-card').hidden = false; document.querySelector('.h-bar-enter').hidden = false; $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
+            if (!doc.exists) { $('btn-card').hidden = false; document.querySelector('.h-bar-enter').hidden = !CARDS_LIVE; $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
             const m = doc.data();
             const first = String(m.name || '').trim().split(/\s+/)[0];
             if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
             // member photo (only a real image data URL, like user.html checks)
             if (typeof m.photo === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(m.photo)) { $('greet-photo').src = m.photo; $('greet-photo').hidden = false; }
+            if (!CARDS_LIVE) { $('btn-card').hidden = true; return; }   // no punch cards yet: only the greeting with their name
             const vip = Number(m.vipSlots) || 0, bal = Number(m.balance) || 0;
             // 'Entry' only for someone who can get in with it (same rule as the card page, user.html)
             const canEnter = bal > 0 || vip > 0 || Number(m.marathonSlots) > 0;
@@ -996,7 +1003,7 @@
         setStored(id);
         closeIdentify();
         if (!bySms) goCard(id);
-        else if (idForEntry) openEntry();
+        else if (idForEntry && CARDS_LIVE) openEntry();
         else location.reload();   // back to the home page, now with the name and photo
         return true;
     }
