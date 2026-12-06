@@ -15,7 +15,11 @@
     <style>
         #guestlist-vip, #guestlist-temp { max-height: none !important; overflow-y: visible !important; }
         #page-guestlist .search-bar { margin-bottom: 10px; }
+        /* ?dash=1 (back office "נרשמים" tile): only the sign-up dashboard */
+        .dash-only .top-bar, .dash-only .bottom-nav, .dash-only #page-reports .report-card:not(#signup-dash) { display: none !important; }
+        .dash-only #app { padding-top: 0; padding-bottom: 0; }
     </style>
+    <script>if (/[?&]dash=1(&|$)/.test(location.search)) document.documentElement.classList.add('dash-only');</script>
     <script>
         // Clickjacking defense: GitHub Pages can't send an X-Frame-Options/frame-ancestors
         // header, so this is a best-effort fallback that breaks out of an embedding frame
@@ -367,7 +371,7 @@
     <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=16"></script>
     <script src="cities.js?v=5"></script>
-    <script src="app.js?v=173"></script>
+    <script src="app.js?v=174"></script>
     <script src="admin-promos.js?v=2"></script>
     <script src="admin-requests.js?v=3"></script>
     <script src="admin-push.js?v=4"></script>

@@ -2250,6 +2250,7 @@ function renderReports() {
 
 // ===== Sign-up dashboard: who registered in the app, ages, where they live, how many are VIP =====
 let _signupPeriod = 'all';
+if (document.documentElement.classList.contains('dash-only')) document.addEventListener('DOMContentLoaded', () => showPage('reports'));
 // "today" and "last hour" move with the clock, not only when the data changes
 setInterval(() => { if (document.getElementById('page-reports')?.classList.contains('active')) renderSignupDashboard(); }, 60000);
 function setSignupPeriod(p) {

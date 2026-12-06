@@ -126,6 +126,7 @@
         <button class="nav" data-page="dances"><i>🎵</i>הריקודים שלי</button>
         <div class="side-sep"></div>
         <button class="nav" data-page="club"><i>👥</i>מועדון</button>
+        <button class="nav" data-page="signups"><i>📊</i>נרשמים</button>
         <button class="nav" data-page="site"><i>🗓️</i>אתר ההרקדות</button>
         <button class="nav" data-page="contest"><i>🏆</i>מצעד הריקודים</button>
         <button class="nav" data-page="staff"><i>🔑</i>צוות</button>
@@ -143,6 +144,7 @@
                 <h1>משרד אחורי</h1>
                 <nav class="menu" aria-label="תפריט ראשי">
                     <button data-go="club"><i>👥</i>מועדון</button>
+                    <button data-go="signups"><i>📊</i>נרשמים</button>
                     <button data-go="content"><i>📱</i>תוכן האפליקציה</button>
                     <button data-go="dances"><i>🎵</i>הריקודים שלי</button>
                     <button data-go="site"><i>🗓️</i>אתר ההרקדות</button>
@@ -245,6 +247,7 @@
         </section>
 
         <section class="page frame" id="page-club" hidden></section>
+        <section class="page frame" id="page-signups" hidden></section>
         <section class="page frame" id="page-site" hidden></section>
         <section class="page frame" id="page-contest" hidden></section>
     </div>
@@ -260,13 +263,13 @@
     // The existing back-office screens open inside the shell (same login: they all use the
     // "admin" Firebase app session from admin-auth.js).
     // ?v= forces a fresh copy (an old cached admin.html broke out of the frame)
-    const FV = '12';
-    const FRAMES = { club: 'admin.html?full=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
-    const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
+    const FV = '13';
+    const FRAMES = { club: 'admin.html?full=1&v=' + FV, signups: 'admin.html?full=1&dash=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
+    const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', signups: 'נרשמים', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
     let db = null;
 
     // Sections per permission (admin: everything)
-    const ROLE_SECTIONS = { club: ['home', 'club'], content: ['home', 'content', 'dances', 'site', 'contest'] };
+    const ROLE_SECTIONS = { club: ['home', 'club', 'signups'], content: ['home', 'content', 'dances', 'site', 'contest'] };
     const may = page => page === 'staff' ? staffTeam : !ROLE_SECTIONS[staffRole] || ROLE_SECTIONS[staffRole].includes(page);
     function applyRole() {
         document.querySelectorAll('[data-page], [data-go]').forEach(el => { el.hidden = !may(el.dataset.page || el.dataset.go); });
