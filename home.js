@@ -530,6 +530,8 @@
     const DN_EN = !!(window.I18N && window.I18N.en);
     const dnName = d => (DN_EN && d.nameEn) || d.nameHe;
     const dnF = (d, k) => (DN_EN && d[k + 'En']) || d[k];
+    const DN_FORM_EN = { 'מעגלים': 'Circles', 'זוגות': 'Couples', 'שורות': 'Lines' };
+    const dnForm_ = d => (DN_EN && DN_FORM_EN[d.form]) || d.form;
     async function fetchDancesFirestore() {
         // Through our server, which remembers the list; straight from the database only if it doesn't answer
         const own = 'https://club-contest-api.contest-api.workers.dev/api/dances?page=';
@@ -597,7 +599,7 @@
             const yt = (vid, label) => '<div class="dn-vid" data-yt="' + vid + '"><iframe src="https://www.youtube-nocookie.com/embed/' + vid + '" title="' + label + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe><small>' + label + '</small></div>';
             return '<div class="dn' + (open ? ' open' : '') + '"><button class="dn-row" data-id="' + esc(id) + '" aria-expanded="' + open + '">' +
                 (pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy">' : '<span class="dn-ph"></span>') +
-                '<span><b>' + esc(dnName(d)) + '</b><small>' + esc([d.form, d.year, dnF(d, 'performer')].filter(Boolean).join(' · ')) + '</small></span><i class="dn-chev">⌄</i></button>' +
+                '<span><b>' + esc(dnName(d)) + '</b><small>' + esc([dnForm_(d), d.year, dnF(d, 'performer')].filter(Boolean).join(' · ')) + '</small></span><i class="dn-chev">⌄</i></button>' +
                 (open ? '<div class="dn-more">' +
                     (DN_EN ? '<div class="dn-en" dir="rtl" lang="he" data-no-i18n>' + esc(d.nameHe) + '</div>' : d.nameEn ? '<div class="dn-en" dir="ltr" lang="en">' + esc(d.nameEn) + '</div>' : '') +
                     '<div class="dn-meta">' + meta('כוריאוגרף', dnF(d, 'choreographer')) + meta('צורת הריקוד', d.form) + meta('שנת חיבור', d.year) +
