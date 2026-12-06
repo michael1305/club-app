@@ -41,7 +41,8 @@
         // The in-app site screen has nothing to show without a site (reload, or Forward after leaving it)
         if (name === 'web' && !$('web-box').firstChild) name = 'menu';
         if (name !== 'web') closeWeb(); // stops its sound and video
-        document.body.classList.toggle('with-tabbar', name === 'menu' || name === 'web'); // the bottom bar: home screen and in-app site
+        document.body.classList.toggle('with-tabbar', name !== 'welcome'); // the bottom bar shows on every screen
+        document.querySelectorAll('.tabbar [data-tab="home"], .tabbar [data-screen="calendar"]').forEach(b => b.classList.toggle('on', b.dataset.tab === 'home' ? name === 'menu' : name === 'calendar'));
         if (name === 'web') $('screen-web').style.paddingBottom = document.querySelector('.tabbar').offsetHeight + 'px';
         document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
         window.scrollTo(0, 0);
@@ -200,7 +201,7 @@
     $('btn-bell').addEventListener('click', openNotif);
     // "בקרוב" cards open an event page inside the app
     document.querySelectorAll('[data-screen]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.dataset.screen); }));
-    // "בית" in the bottom bar: back to the home screen (the bar also shows on the in-app site screen)
+    // "בית" in the bottom bar: back to the home screen
     document.querySelectorAll('[data-tab="home"]').forEach(b => b.addEventListener('click', () => { if (!$('screen-menu').classList.contains('active')) show('menu'); else window.scrollTo({ top: 0, behavior: 'smooth' }); }));
     document.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', () => {
         const id = getStored();
