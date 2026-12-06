@@ -542,6 +542,7 @@
         for (let i = 0; i < 10; i++) {
             const t = encodeURIComponent(token), j = await get(own + t).catch(() => get(base + t));
             (j.documents || []).forEach(doc => {
+                if (doc.fields && doc.fields.hidden && doc.fields.hidden.booleanValue === true) return;   // hidden in the back office
                 const o = {};
                 Object.entries(doc.fields || {}).forEach(([k, v]) => { if (v && 'stringValue' in v) o[k] = v.stringValue; });
                 out.push(o);

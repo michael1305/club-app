@@ -82,6 +82,11 @@
         .dn-tools input { flex: 1; }
         .dn-item { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px; margin-bottom: 6px; cursor: pointer; width: 100%; text-align: right; color: var(--ink); }
         .dn-item:hover { border-color: var(--gold-soft); }
+        .dn-item.off { opacity: .55; }
+        .dn-item .off-tag { font-size: 12px; font-weight: 700; color: #b3261e; background: #fdecea; border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
+        .dn-hide { display: flex; align-items: center; gap: 10px; background: #fdf6e9; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 10px 0; cursor: pointer; font-weight: 600; }
+        .dn-hide input { width: 22px; height: 22px; flex: none; accent-color: #b3261e; }
+        .dn-hide small { display: block; font-weight: 400; color: var(--muted, #7a6f5f); }
         .dn-item img, .dn-item .ph { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: #f1ece3; flex: none; display: flex; align-items: center; justify-content: center; }
         .dn-item b { display: block; }
         .dn-item small { color: var(--muted); }
@@ -218,6 +223,7 @@
                     <label class="field"><span>סרטון הריקוד (קישור יוטיוב)</span><input type="text" name="videoYoutube" dir="ltr" placeholder="https://youtu.be/..."></label>
                     <label class="field"><span>קליפ השיר (קישור יוטיוב)</span><input type="text" name="clipYoutube" dir="ltr" placeholder="https://youtu.be/..."></label>
                 </div>
+                <label class="dn-hide"><input type="checkbox" name="hidden"><span>🚫 לא להציג את הריקוד<small>הריקוד נשמר אבל לא מופיע באפליקציה ובאתר, עד שתורידו את הסימון</small></span></label>
                 <label class="field"><span>מילות השיר</span><textarea name="lyrics" rows="8" maxlength="20000"></textarea></label>
                 <div class="actions"><button class="btn red" type="submit" id="dn-save">💾 שמירה</button><button type="button" class="btn del" id="dn-delete">🗑 מחיקת הריקוד</button><span id="dn-msg"></span></div>
             </form>
@@ -480,9 +486,9 @@
         $('dn-count').textContent = dances.length ? list.length + ' מתוך ' + dances.length + ' ריקודים' : '';
         $('dn-list').innerHTML = list.map(d => {
             const p = photoSrc(d);
-            return '<button class="dn-item" data-id="' + esc(d.id) + '">' + (p ? '<img src="' + esc(p) + '" alt="" loading="lazy">' : '<span class="ph">🎵</span>') +
+            return '<button class="dn-item' + (d.hidden ? ' off' : '') + '" data-id="' + esc(d.id) + '">' + (p ? '<img src="' + esc(p) + '" alt="" loading="lazy">' : '<span class="ph">🎵</span>') +
                 '<span><b>' + esc(d.nameHe) + '</b><small>' + esc([d.form, d.year, d.performer].filter(Boolean).join(' · ')) + '</small></span>' +
-                '<span class="flags">' + (d.videoYoutube ? '▶ ' : '') + (d.lyrics ? '📝' : '') + '</span></button>';
+                '<span class="flags">' + (d.hidden ? '<span class="off-tag">🚫 מוסתר</span> ' : '') + (d.videoYoutube ? '▶ ' : '') + (d.lyrics ? '📝' : '') + '</span></button>';
         }).join('');
     }
     $('dn-q').addEventListener('input', renderDancesAdmin);
@@ -539,6 +545,7 @@
             if (k === 'form' && v && ![...el.options].some(o => o.value === v)) el.add(new Option(v, v));
             el.value = v;
         });
+        fm.elements.hidden.checked = d.hidden === true;
         setPrev(photoSrc(d));
         $('dn-edit-title').textContent = id ? 'עריכת ריקוד' : 'ריקוד חדש';
         $('dn-delete').hidden = !id;
@@ -576,6 +583,8 @@
             lyrics: fm.elements.lyrics.value.trim(), updatedAt: new Date().toISOString()
         });
         if (!old) data.addedAt = data.updatedAt;   // new dances go to the top of the list
+        // Hidden: saved but not listed in the app or on the dance site (the key is kept only while it is on)
+        if (fm.elements.hidden.checked) data.hidden = true; else delete data.hidden;
         if (dnPhoto === null) { data.photo = ''; data.photoData = null; }
         else if (typeof dnPhoto === 'string') data.photoData = dnPhoto;
         if (!data.nameHe) { $('dn-msg').textContent = 'חסר שם ריקוד'; return; }

@@ -123,5 +123,13 @@ check('_safeDocs drops a safe key whose id/memberId/refId field is malicious',
   ctx._safeDocs(snap([['ok1', { id: "x');alert(1)//" }], ['ok2', { memberId: "'-alert(1)-'" }], ['ok3', { refId: 'a b' }]])).length === 0);
 check('_safeDocs keeps legitimate ids', ctx._safeDocs(snap(good.map(id => [id, { id, memberId: '' }]))).length === good.length);
 
+// dances: only content staff write, with a fixed field list; the 'hidden' switch is true/false only
+{
+  const at = rulesCode.indexOf('match /dances/{danceId}');
+  const dn = rulesCode.slice(at, rulesCode.indexOf('allow delete: if contentStaff();', at));
+  check('rules: dances writes need contentStaff() and a fixed field list', dn.includes('allow create, update: if contentStaff()') && dn.includes('keys().hasOnly('));
+  check('rules: dance hidden switch must be a bool', dn.includes("(!('hidden' in request.resource.data) || request.resource.data.hidden is bool)"));
+}
+
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll security checks passed');
 process.exit(failed ? 1 : 0);
