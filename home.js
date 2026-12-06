@@ -297,7 +297,7 @@
     const PARTNER = 'https://www.facebook.com/groups/315210246628021';
     const SESSIONS = [
         { dow: 0, day: 'ראשון', time: '19:15', durationMin: 225, short: 'רעננה', photo: 'dance-raanana.jpg', place: 'אולם לב הפארק, יאיר שטרן 3, רעננה', parking: 'חניה בשפע', price: '40 ₪', waze: 'https://waze.com/ul?ll=32.19350049,34.84822512&navigate=yes', whatsapp: DANCE_WA, partner: PARTNER, team: 'גדי ביטון · ורדית חדד · הילה בר · גלית שם טוב', halls: [] },
-        { dow: 2, day: 'שלישי', time: '19:30', durationMin: 225, short: 'כפר המכביה', photo: 'dance-maccabiah.jpg', place: 'מרכז הספורט, כפר המכביה', parking: 'חניה חינם במלון הכפר ובחניון מרכז הספורט · יש להביא את פתק החניה לקופה', price: '40 ₪', waze: 'https://waze.com/ul/hsv8y2e8ku', whatsapp: DANCE_WA, partner: PARTNER, team: '', halls: [] },
+        { dow: 2, day: 'שלישי', time: '19:15', durationMin: 225, short: 'כפר המכביה', photo: 'dance-maccabiah.jpg', place: 'מרכז הספורט, כפר המכביה', parking: 'חניה חינם במלון הכפר ובחניון מרכז הספורט · יש להביא את פתק החניה לקופה', price: '40 ₪', waze: 'https://waze.com/ul/hsv8y2e8ku', whatsapp: DANCE_WA, partner: PARTNER, team: '', halls: [] },
         { dow: 4, day: 'חמישי', time: '20:00', durationMin: 315, short: 'אונ׳ ת״א', photo: 'dance-tau.jpg', place: 'מרכז הספורט, אוניברסיטת תל אביב', parking: 'חניה חינם · חניון חיצוני שער 9 | חניון פנימי דרך שער 4', price: '40 ₪', waze: 'https://ul.waze.com/ul?ll=32.11526595%2C34.80205446&navigate=yes&zoom=17', whatsapp: DANCE_WA, partner: PARTNER, team: '', halls: [] }
     ];
     let PERKS = [{ icon: '📝', text: 'אין צורך ברישום מוקדם' }, { icon: '☕', text: 'פינת קפה איכותית' }, { icon: '👟', text: 'מומלץ להגיע בנעלי ספורט נוחות' }, { icon: '🎶', text: 'מוזיקה ישראלית משובחת כל הערב' }];
