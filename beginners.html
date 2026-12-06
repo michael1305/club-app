@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://firestore.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>חוג מתחילים מהצעד הראשון | גדי ביטון</title>
+<meta name="description" content="חוג ריקודי עם למתחילים מהצעד הראשון עם גדי ביטון — ראשון ברעננה, שלישי בכפר המכביה, חמישי באוניברסיטת ת״א.">
+<meta property="og:title" content="חוג ריקודי עם למתחילים — מהצעד הראשון 🕺💃">
+<meta property="og:description" content="בחרו קבוצה: ראשון ברעננה, שלישי בכפר המכביה או חמישי באוניברסיטת ת״א. בלי רישום מוקדם, 40 ₪ למפגש.">
+<meta property="og:image" content="https://club.gadibitton.co.il/images/site/class-sunday-raanana.jpg">
+<link rel="icon" type="image/png" href="images/site/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link rel="stylesheet" href="css/harkadot.css?v=2">
+</head>
+<body class="loading" data-page="beginners">
+
+<header class="hero" id="hero">
+  <button class="lang-btn" id="b-lang" type="button" lang="en">English</button>
+  <div class="wrap">
+    <div class="brand">
+      <img class="brand-mark" src="images/site/logo-white.png" alt="גדי ביטון">
+      <span id="brand-text"></span>
+    </div>
+    <h1><span class="l1" id="h-l1"></span><span class="l2" id="h-l2"></span></h1>
+    <span class="tag" id="h-tag"></span>
+    <p class="lead" id="h-lead"></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="picker" id="picker" role="tablist" aria-label="בחירת יום"></div>
+
+  <section class="card" aria-labelledby="details-h">
+    <h2 id="details-h"></h2>
+    <ul class="facts">
+      <li><div class="k" data-en="When">מתי</div><div><div class="v" id="f-when"></div><div class="sub" id="f-start"></div></div></li>
+      <li><div class="k" data-en="Where">איפה</div><div><div class="v" id="f-where"></div><div class="sub" id="f-parking"></div></div></li>
+      <li><div class="k" id="price-k"></div><div><div class="v" id="f-price"></div><div class="sub" id="price-note"></div></div></li>
+    </ul>
+
+    <div class="actions">
+      <div class="row" id="row-top">
+        <button class="btn btn-sched" id="b-sched" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="sched-btn-text">לוח זמנים</span></button>
+        <a class="btn btn-wa" id="a-wa" target="_blank" rel="noopener"><svg class="solid" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3C8.8 3 3 8.8 3 16c0 2.3.6 4.5 1.7 6.5L3 29l6.7-1.7c1.9 1 4.1 1.6 6.3 1.6 7.2 0 13-5.8 13-13S23.2 3 16 3zm0 23.7c-2 0-4-.5-5.7-1.6l-.4-.2-4 1 1.1-3.9-.3-.4A10.6 10.6 0 0 1 5.3 16C5.3 10.1 10.1 5.3 16 5.3S26.7 10.1 26.7 16 21.9 26.7 16 26.7zm5.9-8c-.3-.2-1.9-1-2.2-1.1-.3-.1-.5-.2-.7.2-.2.3-.8 1.1-1 1.3-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.3-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.3.3-.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.3 1.5.2 2.1.1.6-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg> <span id="join-text"></span></a>
+      </div>
+      <div class="row" id="row-nav">
+        <a class="btn btn-nav" id="a-waze" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 17-7-4-7 4z"/></svg><span data-en="Waze">ניווט בוויז</span></a>
+        <a class="btn btn-nav" id="a-gmaps" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/></svg>Google Maps</a>
+        <button class="btn" id="b-cal" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span data-en="Add to calendar">הוספה ליומן</span></button>
+      </div>
+      <div class="cal-choices" id="cal-choices">
+        <a class="btn" id="a-gcal" target="_blank" rel="noopener" data-en="Google Calendar">Google יומן</a>
+        <button class="btn" id="b-ics" type="button" data-en="iPhone / Outlook">אייפון / אאוטלוק</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card videos" id="videos" aria-labelledby="videos-h" hidden>
+    <h2 id="videos-h"></h2>
+    <div class="row" id="videos-row">
+      <a class="btn btn-yt" id="a-yt-circles" target="_blank" rel="noopener" data-en="▶ Circles">▶ מעגלים</a>
+      <a class="btn btn-yt" id="a-yt-couples" target="_blank" rel="noopener" data-en="▶ Couples">▶ זוגות</a>
+      <a class="btn btn-yt" id="a-yt-all" target="_blank" rel="noopener" data-en="▶ Circles &amp; Lines" hidden>▶ מעגלים ושורות</a>
+    </div>
+  </section>
+
+
+  <section class="card about" id="about" aria-labelledby="about-h">
+    <h2 id="about-h"></h2>
+    <div id="about-body"></div>
+  </section>
+
+  <section class="card instructor" id="instructor" aria-labelledby="gadi-h">
+    <img id="gadi-img" alt="">
+    <div>
+      <h2 id="gadi-h"></h2>
+      <p id="gadi-bio"></p>
+    </div>
+  </section>
+
+  <section class="card" id="perks" aria-labelledby="perks-h">
+    <h2 id="perks-h"></h2>
+    <ul class="perks" id="perks-list"></ul>
+  </section>
+
+  <div class="actions">
+    <a class="btn btn-wa" id="a-ask" target="_blank" rel="noopener"><svg class="solid" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3C8.8 3 3 8.8 3 16c0 2.3.6 4.5 1.7 6.5L3 29l6.7-1.7c1.9 1 4.1 1.6 6.3 1.6 7.2 0 13-5.8 13-13S23.2 3 16 3zm0 23.7c-2 0-4-.5-5.7-1.6l-.4-.2-4 1 1.1-3.9-.3-.4A10.6 10.6 0 0 1 5.3 16C5.3 10.1 10.1 5.3 16 5.3S26.7 10.1 26.7 16 21.9 26.7 16 26.7zm5.9-8c-.3-.2-1.9-1-2.2-1.1-.3-.1-.5-.2-.7.2-.2.3-.8 1.1-1 1.3-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.3-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.3.3-.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.3 1.5.2 2.1.1.6-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg> <span id="ask-text"></span></a>
+  </div>
+</main>
+
+<div class="sched-view" id="sched" role="dialog" aria-modal="true" aria-labelledby="sched-h" hidden>
+  <div class="sched-top">
+    <button class="back" id="b-back" type="button" data-en="← Back">→ חזרה</button>
+    <h2 id="sched-h"></h2>
+  </div>
+  <div class="wrap sched-body">
+    <p class="team" id="f-team"></p>
+    <div class="halls" id="halls"></div>
+    <button class="btn back-bottom" id="b-back2" type="button" data-en="← Back to details">→ חזרה לפרטי ההרקדה</button>
+  </div>
+</div>
+
+<footer>
+  <span id="foot-1"></span><br>
+  <strong id="foot-2"></strong>
+</footer>
+
+<script src="js/landing-defaults.js?v=10"></script>
+<script src="js/landing-en.js?v=6"></script>
+<script src="js/landing.js?v=17"></script>
+</body>
+</html>

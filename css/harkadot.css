@@ -1,0 +1,104 @@
+/* All-dances and beginners pages (harkadot.html, beginners.html) — same look as the club app: black, cream, red, gold.
+   Standalone: replaces landing.css on these pages. Markup is filled by js/landing.js. */
+:root {
+  --ink: #141414; --muted: #6b655c; --cream: #f5f1ea; --line: #ebe4d8;
+  --red: #c8202f; --red-dark: #a81a27; --gold: #c9a24a; --gold-l: #e8c97a; --wa: #15803d;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { font-family: 'Assistant', 'Heebo', Arial, sans-serif; background: var(--cream); color: var(--ink); line-height: 1.5; font-size: 1.05rem; }
+body.loading main, body.loading .hero .wrap, body.loading footer { opacity: 0; }
+a { color: inherit; text-decoration: none; }
+img { max-width: 100%; display: block; }
+[hidden] { display: none !important; }
+svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+svg.solid { fill: currentColor; stroke: none; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+.hero :focus-visible, .sched-top :focus-visible { outline-color: #fff; }
+.wrap { max-width: 560px; margin: 0 auto; padding: 0 14px; }
+
+/* Hero: photo of the chosen evening */
+.hero { position: relative; background: var(--ink); color: #fff; padding: 18px 0 78px; overflow: hidden; }
+.hero::before { content: ""; position: absolute; inset: 0; background: var(--hero-img) center 35% / cover no-repeat; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,10,10,.62) 0%, rgba(10,10,10,.5) 40%, rgba(10,10,10,.9) 100%); }
+.hero .wrap { position: relative; z-index: 1; }
+.brand { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.brand-mark { width: 178px; height: auto; }
+.brand span { color: var(--gold-l); font-weight: 700; font-size: .95rem; }
+h1 { margin: 30px 0 0; font-size: 2rem; line-height: 1.15; font-weight: 800; }
+h1 span { display: block; }
+.tag { display: inline-block; margin-top: 10px; background: var(--red); border-radius: 99px; padding: 2px 12px; font-weight: 700; font-size: .9rem; }
+.lead { margin: 30px 0 0; font-size: 1.25rem; font-weight: 600; line-height: 1.4; white-space: pre-line; text-wrap: balance; }
+.lead::first-line { font-size: 1.75rem; font-weight: 800; }
+/* Under a title (beginners) the lead is plain text */
+h1:not([hidden]) ~ .lead { margin-top: 10px; font-size: 1.1rem; }
+h1:not([hidden]) ~ .lead::first-line { font-size: 1.1rem; font-weight: 600; }
+.lang-btn { position: absolute; top: 18px; inset-inline-end: 14px; z-index: 2; min-height: 40px; padding: 0 16px; border-radius: 99px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.45); color: #fff; font: inherit; font-size: .95rem; font-weight: 700; cursor: pointer; }
+
+/* Day tabs */
+.picker { position: relative; z-index: 2; margin-top: -56px; display: grid; gap: 8px; }
+.picker button { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 84px; padding: 10px 4px 12px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); font: inherit; line-height: 1.25; cursor: pointer; text-align: center; box-shadow: 0 8px 22px rgba(0,0,0,.12); }
+.picker button strong { font-size: 1.1rem; font-weight: 800; }
+.picker button small { color: var(--muted); font-size: .88rem; }
+.picker button[aria-selected="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+.picker button[aria-selected="true"] small { color: #fff; }
+
+/* Cards */
+.card { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 18px 16px; margin-top: 14px; }
+.card h2 { margin: 0 0 8px; font-size: 1.3rem; font-weight: 800; }
+.facts { list-style: none; margin: 0; padding: 0; }
+.facts li { display: grid; grid-template-columns: 58px 1fr; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.facts li:first-child { border-top: 0; padding-top: 4px; }
+.facts .k { color: var(--muted); }
+.facts .v { font-weight: 700; font-size: 1.1rem; line-height: 1.35; }
+.facts .sub { color: var(--muted); font-size: .97rem; }
+
+/* Buttons */
+.actions { display: grid; gap: 10px; margin-top: 10px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#row-top, .row.solo { grid-template-columns: 1fr; }
+.row.maps > #b-cal { grid-column: 1 / -1; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 54px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); font: inherit; font-weight: 700; line-height: 1.25; text-align: center; cursor: pointer; }
+.btn:active, .picker button:active { transform: scale(.98); }
+.btn-sched, .btn-yt { background: var(--ink); border-color: var(--ink); color: #fff; font-size: 1.12rem; }
+.btn-sched svg { color: var(--gold-l); }
+.btn-wa { background: var(--wa); border-color: var(--wa); color: #fff; }
+.btn-fb svg { color: #1877f2; }
+.cal-choices { display: none; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cal-choices.open { display: grid; }
+
+/* Gadi + good to know */
+.instructor { display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: center; }
+.instructor img { width: 92px; height: 112px; object-fit: cover; object-position: top; border-radius: 16px; background: var(--cream); }
+.instructor h2 { margin: 0 0 2px; }
+.instructor p, .about p { margin: 0; }
+.about p + p { margin-top: 8px; }
+.perks { list-style: none; margin: 0; padding: 0; }
+.perks li { display: flex; gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+.perks li:first-child { border-top: 0; }
+.perks li span:first-child { font-size: 1.25rem; line-height: 1; }
+footer { text-align: center; padding: 26px 16px 36px; color: var(--muted); font-size: .97rem; }
+footer strong { color: var(--ink); }
+
+/* Schedule (opens over the page; #schedule in the address, phone Back closes it) */
+body.sched-open main, body.sched-open .hero { display: none; }
+.sched-top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 7px 14px; padding-top: max(7px, env(safe-area-inset-top)); background: var(--ink); color: #fff; border-radius: 0 0 18px 18px; }
+.sched-top h2 { margin: 0; font-size: 1.2rem; font-weight: 800; }
+.back { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px; background: rgba(255,255,255,.14); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.sched-body { padding-top: 14px; padding-bottom: 8px; }
+.team { margin: 0 4px 12px; color: var(--muted); }
+.halls { display: grid; gap: 14px; }
+.hall { background: #fff; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+.hall-head { padding: 14px 16px 10px; border-bottom: 2px solid var(--red); }
+.hall-head h3 { margin: 0; font-size: 1.2rem; font-weight: 800; }
+.hall-head p { margin: 0; color: var(--muted); }
+.slots { list-style: none; margin: 0; padding: 0 16px; }
+.slots li { display: grid; grid-template-columns: 60px 1fr; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
+.slots li:first-child { border-top: 0; }
+.slots time { font-weight: 800; color: var(--red); font-variant-numeric: tabular-nums; direction: ltr; text-align: right; }
+[dir="ltr"] .slots time { text-align: left; }
+.slots .empty { color: var(--muted); }
+.back-bottom { width: 100%; margin-top: 14px; }
+@media (max-width: 340px) { .row { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -253,7 +253,7 @@
     function openClub() { if (getStored()) openCard(); else location.href = 'register.html?v=69'; }
     document.querySelectorAll('[data-club]').forEach(b => b.addEventListener('click', openClub));
     if (getStored()) { $('act-club-text').textContent = 'המועדון שלי'; $('tab-join-text').textContent = 'המועדון'; }
-    // "הרקדות" opens the landing page (dance.gadibitton.co.il/harkadot.html, kept up to date from site-admin)
+    // "הרקדות" opens the landing page (club.gadibitton.co.il/harkadot, kept up to date from site-admin)
     $('btn-contact').addEventListener('click', () => $('contact').classList.add('open'));
     $('btn-close-contact').addEventListener('click', () => $('contact').classList.remove('open'));
     $('contact').addEventListener('click', e => { if (e.target === $('contact')) $('contact').classList.remove('open'); });
@@ -326,10 +326,10 @@
         }
     }
 
-    // ---------- home: this week's dances (same details as dance.gadibitton.co.il/harkadot.html) ----------
+    // ---------- home: this week's dances (same details as club.gadibitton.co.il/harkadot) ----------
     // Built-in copy = fallback. The live details (times, schedule per hall, team, links) are loaded
     // from Firestore sitePages/harkadot + sitePages/beginners — the same data site-admin.html edits
-    // for dance.gadibitton.co.il — so an edit there shows up here too (loadSitePages below).
+    // for the landing pages — so an edit there shows up here too (loadSitePages below).
     const DANCE_WA = 'https://chat.whatsapp.com/BCYU5z8vwCcL4H38ai8HNM';
     const PARTNER = 'https://www.facebook.com/groups/315210246628021';
     const SESSIONS = [
@@ -502,7 +502,7 @@
     $('ev-pic').addEventListener('click', e => { if (e.target.id !== 'ev-pic-img') closePic(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('ev-pic').classList.contains('open')) closePic(); });
 
-    // ---------- beginners class page (same details as dance.gadibitton.co.il/beginners.html) ----------
+    // ---------- beginners class page (same details as club.gadibitton.co.il/beginners) ----------
     const BEGINNERS = [
         { dow: 0, day: 'ראשון', short: 'רעננה', time: '19:00', durationMin: 120, place: 'לב הפארק, יאיר שטרן 3, רעננה', parking: 'חניה חינם', price: '40 ₪',
           wa: 'https://chat.whatsapp.com/IefeSq7Fv2jA0nJXpXyS4p', waze: 'https://waze.com/ul?ll=32.19350049,34.84822512&navigate=yes',

@@ -141,5 +141,13 @@ check('_safeDocs keeps legitimate ids', ctx._safeDocs(snap(good.map(id => [id, {
   check('in-app site opens only https hosts on the fixed list', hj.includes("u.protocol !== 'https:' || IN_APP_SITES.indexOf(u.hostname) < 0"));
 }
 
+// landing pages (moved from the dance site): own CSP, scripts only from this site, Firestore read only
+for (const f of ['harkadot.html', 'beginners.html']) {
+  const p = read(f), csp = (/http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(p) || [])[1] || '';
+  check(f + ' has a CSP with scripts from this site only', /script-src 'self';/.test(csp) && /object-src 'none'/.test(csp) && csp.includes('connect-src https://firestore.googleapis.com;'));
+  check(f + ' has no inline script', !/<script>/.test(p) && !/ on[a-z]+=/.test(p));
+}
+check('site-admin.html loads no script from another site', !/<script src="https?:\/\/(?!www\.gstatic\.com\/)/.test(read('site-admin.html')));
+
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll security checks passed');
 process.exit(failed ? 1 : 0);
