@@ -131,5 +131,15 @@ check('_safeDocs keeps legitimate ids', ctx._safeDocs(snap(good.map(id => [id, {
   check('rules: dance hidden switch must be a bool', dn.includes("(!('hidden' in request.resource.data) || request.resource.data.hidden is bool)"));
 }
 
+// in-app outside sites: only the listed hosts may be framed, and a framed site can never take over the app page
+{
+  const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), hj = fs.readFileSync(path.join(root, 'home.js'), 'utf8');
+  const fs_ = (/frame-src ([^;"]*)/.exec(idx) || [])[1] || '';
+  check('index.html CSP frame-src is a short fixed list (no wildcard, no http)', fs_ && !/[*]|http:|data:|blob:/.test(fs_) && fs_.trim().split(/\s+/).length <= 4);
+  const sb = (/setAttribute\('sandbox', '([^']*)'\)/.exec(hj) || [])[1] || '';
+  check('in-app site frame is sandboxed without top navigation', sb.includes('allow-scripts') && !/top-navigation|allow-modals/.test(sb));
+  check('in-app site opens only https hosts on the fixed list', hj.includes("u.protocol !== 'https:' || IN_APP_SITES.indexOf(u.hostname) < 0"));
+}
+
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll security checks passed');
 process.exit(failed ? 1 : 0);

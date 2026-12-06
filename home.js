@@ -29,7 +29,7 @@
     // Every screen is a history entry, so the phone's Back button / swipe steps back to the
     // previous screen (menu, welcome) instead of leaving the app, and "index.html#menu" lets
     // other pages (e.g. the card) return straight to the menu.
-    const SCREENS = ['welcome', 'menu', 'promos', 'dances', 'karmiel', 'camp', 'beginners', 'calendar'];
+    const SCREENS = ['welcome', 'menu', 'promos', 'dances', 'karmiel', 'camp', 'beginners', 'calendar', 'web'];
     const ON_SHOW = {}; // screen name -> function run when that screen opens (filled in below)
     function screenFromHash() {
         const h = location.hash.replace('#', '');
@@ -38,6 +38,11 @@
     let opened = false;
     function show(name, fromHistory) {
         if (SCREENS.indexOf(name) < 0) name = 'menu';
+        // The in-app site screen has nothing to show without a site (reload, or Forward after leaving it)
+        if (name === 'web' && !$('web-box').firstChild) name = 'menu';
+        if (name !== 'web') closeWeb(); // stops its sound and video
+        document.body.classList.toggle('with-tabbar', name === 'menu' || name === 'web'); // the bottom bar: home screen and in-app site
+        if (name === 'web') $('screen-web').style.paddingBottom = document.querySelector('.tabbar').offsetHeight + 'px';
         document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
         window.scrollTo(0, 0);
         // Screen readers and keyboard: continue from the title of the screen that opened
@@ -54,6 +59,35 @@
         if (history.state && history.state.screen && history.length > 1) history.back();
         else show(b.dataset.go);
     }));
+    // Outside sites that allow it open inside the app, between the top bar and the bottom bar. Only these hosts;
+    // every other outside link (WhatsApp, Waze, Facebook, ...) opens as before, since those sites refuse a frame.
+    const IN_APP_SITES = ['www.idbacademy.co.il', 'www.campbitnua.co.il', 'dance.gadibitton.co.il'];
+    document.addEventListener('click', e => {
+        const a = e.target.closest && e.target.closest('a[href]');
+        if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        let u;
+        try { u = new URL(a.href); } catch (err) { return; }
+        if (u.protocol !== 'https:' || IN_APP_SITES.indexOf(u.hostname) < 0) return;
+        e.preventDefault();
+        openWeb(u.href, (a.dataset.webTitle || a.textContent || '').trim().slice(0, 60));
+    });
+    // A new frame each time, removed on leaving: its own pages then never mix into the app's Back history
+    function closeWeb() { $('web-box').textContent = ''; }
+    function openWeb(url, title) {
+        closeWeb();
+        const f = document.createElement('iframe');
+        f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
+        f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        f.setAttribute('allow', 'fullscreen');
+        f.title = $('web-title').textContent = title;
+        f.src = url;
+        $('web-box').appendChild(f);
+        show('web');
+    }
+    $('web-back').addEventListener('click', () => {
+        closeWeb();
+        if (history.state && history.state.screen && history.length > 1) history.back(); else show('menu');
+    });
     window.addEventListener('popstate', e => {
         if ($('ev-pic').classList.contains('open')) { $('ev-pic').classList.remove('open'); return; } // Back closes the picture only
         $('contact').classList.remove('open');
@@ -166,6 +200,8 @@
     $('btn-bell').addEventListener('click', openNotif);
     // "בקרוב" cards open an event page inside the app
     document.querySelectorAll('[data-screen]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.dataset.screen); }));
+    // "בית" in the bottom bar: back to the home screen (the bar also shows on the in-app site screen)
+    document.querySelectorAll('[data-tab="home"]').forEach(b => b.addEventListener('click', () => { if (!$('screen-menu').classList.contains('active')) show('menu'); else window.scrollTo({ top: 0, behavior: 'smooth' }); }));
     document.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', () => {
         const id = getStored();
         if (id) location.href = 'user.html?id=' + encodeURIComponent(id) + '&profile=1'; // only here: leaving the club, mailing lists

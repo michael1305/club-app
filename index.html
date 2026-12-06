@@ -4,14 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#141414">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://dance.gadibitton.co.il; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://dance.gadibitton.co.il; connect-src 'self' https://www.youtube.com https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; worker-src 'self'; manifest-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://dance.gadibitton.co.il; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://dance.gadibitton.co.il; connect-src 'self' https://www.youtube.com https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; worker-src 'self'; manifest-src 'self'; frame-src https://www.youtube-nocookie.com https://www.idbacademy.co.il https://www.campbitnua.co.il https://dance.gadibitton.co.il; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="מחול ישראלי">
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="manifest" href="manifest.json">
     <title>מחול ישראלי - גדי ביטון</title>
     <meta property="og:title" content="מחול ישראלי - גדי ביטון">
-    <script src="i18n.js?v=47"></script>
+    <script src="i18n.js?v=48"></script>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <style>
@@ -321,7 +321,7 @@
         .tab-join-ico svg { width: 24px; height: 24px; }
         .dd-btns .on { background: var(--ink); color: #fff; border-color: var(--ink); }
         /* compact header: back button and title on one row */
-        .ev-head-sm { padding: max(8px, env(safe-area-inset-top)) 56px 8px; gap: 0; border-radius: 0 0 18px 18px; min-height: 46px; box-sizing: border-box; justify-content: center; }
+        .ev-head-sm { padding: max(8px, env(safe-area-inset-top)) 64px 8px; gap: 0; border-radius: 0 0 18px 18px; min-height: 46px; box-sizing: border-box; justify-content: center; }
         .ev-head-sm .ev-back { top: auto; bottom: 5px; width: 36px; height: 36px; font-size: 1.15rem; }
         .ev-head-sm h1 { font-size: 1.2rem; line-height: 1.2; }
         .ev-head-sm .ev-date { display: none; } /* one line only — the subtitle was the extra black */
@@ -391,6 +391,12 @@
         .h-foot { text-align: center; color: var(--muted); font-size: .88rem; margin-top: 14px; line-height: 1.8; }
         .h-foot a { color: var(--muted); text-decoration: none; }
         .h-foot svg { width: 26px; height: 26px; }
+        body:not(.with-tabbar) .tabbar { display: none; }
+        .ev-lang { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; height: 36px; min-width: 44px; padding: 0 11px; border-radius: 999px; border: 2px solid var(--gold); background: none; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+        .ev-head-sm .ev-lang { top: auto; bottom: 5px; height: 34px; }
+        #screen-web { padding: 0; height: 100vh; height: 100dvh; min-height: 0; }
+        #web-box { flex: 1; display: flex; }
+        #web-box iframe { flex: 1; width: 100%; border: 0; display: block; background: #fff; }
         .tabbar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; z-index: 8; background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr 1.55fr 1fr 1fr; padding: 8px 4px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
         .tabbar a, .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: none; color: #6b655c; font: inherit; font-size: .76rem; text-decoration: none; cursor: pointer; }
         .tabbar svg { width: 24px; height: 24px; }
@@ -476,7 +482,7 @@
                     <svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/></svg><span id="act-club-text">מועדון חברים</span></button>
                 <a class="act" href="#beginners" data-screen="beginners">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="2.2"/><circle cx="5.5" cy="9" r="2"/><circle cx="18.5" cy="9" r="2"/><path d="M8 20v-3a4 4 0 0 1 8 0v3M2.5 17a3 3 0 0 1 5-2.2M21.5 17a3 3 0 0 0-5-2.2"/></svg>חוגי מתחילים</a>
-                <a class="act" href="https://www.idbacademy.co.il/" target="_blank" rel="noopener" aria-label="בית הספר למקצועות המחול (נפתח באתר חיצוני)">
+                <a class="act" href="https://www.idbacademy.co.il/" target="_blank" rel="noopener" data-web-title="בית הספר למקצועות המחול" aria-label="בית הספר למקצועות המחול">
                     <svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/></svg>בית הספר<br>למקצועות המחול</a>
                 <a class="act" href="#dances" data-screen="dances">
                     <svg viewBox="0 0 24 24"><circle cx="9" cy="17" r="3"/><path d="M12 17V4l8-2v12"/><circle cx="17" cy="14" r="3"/></svg>הריקודים שלי</a>
@@ -525,19 +531,31 @@
             <a href="office.html" class="staff-fab" id="staff-fab" hidden>⚙️ משרד אחורי</a>
         </section>
 
-        <nav class="tabbar" aria-label="ניווט ראשי">
+    </main>
+
+    <nav class="tabbar" aria-label="ניווט ראשי">
             <button class="on" data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>בית</button>
             <a href="#calendar" data-screen="calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>לוח שנה</a>
             <button class="tab-join" data-club><span class="tab-join-ico"><svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/></svg></span><span id="tab-join-text">הצטרפות למועדון</span></button>
             <a href="vote.html"><svg viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8M10 17h4"/></svg>מצעד</a>
             <button data-card><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>פרופיל</button>
         </nav>
+
+    <!-- An outside site shown inside the app (only sites on the list in home.js, which allow it) -->
+    <main id="screen-web" class="screen ev">
+        <header class="ev-head ev-head-sm">
+            <button class="ev-back" id="web-back" aria-label="חזרה">→</button>
+            <button type="button" class="ev-lang" data-lang-toggle data-no-i18n></button>
+            <h1 id="web-title"></h1>
+        </header>
+        <div id="web-box"></div>
     </main>
 
     <!-- Screen 3: promotions -->
     <main id="screen-promos" class="screen ev">
         <header class="ev-head ev-head-sm">
             <button class="ev-back" data-go="menu" aria-label="חזרה">→</button>
+            <button type="button" class="ev-lang" data-lang-toggle data-no-i18n></button>
             <h1>מבצעים</h1>
             <div class="ev-date">הטבות לחברי המועדון</div>
         </header>
@@ -550,6 +568,7 @@
     <main id="screen-dances" class="screen ev">
         <header class="ev-head ev-head-sm">
             <button class="ev-back" data-go="menu" aria-label="חזרה">→</button>
+            <button type="button" class="ev-lang" data-lang-toggle data-no-i18n></button>
             <h1>הריקודים שלי</h1>
             <div class="ev-date" id="dn-count">ריקודי העם שחיבר גדי ביטון</div>
         </header>
@@ -569,6 +588,7 @@
     <main id="screen-calendar" class="screen ev">
         <header class="ev-head ev-head-sm">
             <button class="ev-back" data-go="menu" aria-label="חזרה">→</button>
+            <button type="button" class="ev-lang" data-lang-toggle data-no-i18n></button>
             <h1>לוח שנתי</h1>
             <div class="ev-date">הרקדות, אירועים וחגים</div>
         </header>
@@ -582,6 +602,7 @@
     <main id="screen-karmiel" class="screen ev">
         <header class="ev-head">
             <button class="ev-back" data-go="menu" aria-label="חזרה">→</button>
+            <button type="button" class="ev-lang" data-lang-toggle data-no-i18n></button>
             <div class="ev-logo full sq"><img src="logo-karmiel.jpg?v=2" alt="פסטיבל כרמיאל"></div>
             <h1>פסטיבל כרמיאל 2027</h1>
             <div class="ev-date"><bdi dir="ltr">6-8.7.2027</bdi> · שלישי עד חמישי</div>
@@ -609,6 +630,7 @@
     <main id="screen-camp" class="screen ev">
         <header class="ev-head">
             <button class="ev-back" data-go="menu" aria-label="חזרה">→</button>
+            <button type="button" class="ev-lang" data-lang-toggle data-no-i18n></button>
             <div class="ev-logo full sq light"><img src="logo-camp-star.jpg" alt="קמפ בתנועה"></div>
             <span class="soon-tag">פסטיבל ריקודי העם</span>
             <h1>קמפ בתנועה 2027</h1>
@@ -622,7 +644,7 @@
                 <div><span>מסלולים</span><b>מתקדמים · משתלבים · מתחילים פלוס · נוסטלגיה · נשים ועוד</b></div>
             </div>
             <div class="ev-links">
-                <a class="ev-btn primary" href="https://www.campbitnua.co.il/" target="_blank" rel="noopener">
+                <a class="ev-btn primary" href="https://www.campbitnua.co.il/" target="_blank" rel="noopener" data-web-title="קמפ בתנועה">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>לאתר הקמפ</a>
                 <a class="ev-btn" href="https://www.facebook.com/CampBitnua" target="_blank" rel="noopener">
                     <svg viewBox="0 0 24 24"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/></svg>פייסבוק</a>
@@ -637,6 +659,7 @@
     <main id="screen-beginners" class="screen ev">
         <header class="ev-head ev-head-sm">
             <button class="ev-back" data-go="menu" aria-label="חזרה">→</button>
+            <button type="button" class="ev-lang" data-lang-toggle data-no-i18n></button>
             <span class="soon-tag gold">חוג חדש למתחילים</span>
             <h1>ריקודי עם מהצעד הראשון</h1>
             <div class="ev-date">איזו קבוצה הכי נוחה לך? ניפגש במעגל</div>
@@ -724,6 +747,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="push-client.js?v=3"></script>
     <script src="keyboard.js?v=3"></script>
-    <script src="home.js?v=86"></script>
+    <script src="home.js?v=87"></script>
 </body>
 </html>

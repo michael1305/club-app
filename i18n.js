@@ -85,7 +85,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'הרקדת חנוכה': 'Hanukkah dance night', 'הרקדת אומנים — חנוכה': 'Artists dance night — Hanukkah', 'מצעד הריקודים': 'The Dance Contest', 'מרקידים אורחים': 'Guest dance leaders',
         // activities
         'כל הפעילויות': 'All activities', 'מועדון': 'Club', 'חוג מתחילים': 'Beginners class', 'בית הספר': 'Dance school', 'למקצועות המחול': 'of dance professions',
-        'בית הספר למקצועות המחול (נפתח באתר חיצוני)': 'School of dance professions (opens an external site)', 'הריקודים שלי': 'My dances', 'איך משתמשים': 'How to use',
+        'בית הספר למקצועות המחול (נפתח באתר חיצוני)': 'School of dance professions (opens an external site)', 'בית הספר למקצועות המחול': 'School of dance professions', 'הריקודים שלי': 'My dances', 'איך משתמשים': 'How to use',
         'אירועים קרובים': 'Upcoming events', 'פרטים בקרוב': 'Details soon', 'דצמבר': 'December', 'פתוח להצבעה': 'Open for voting',
         'עדכונים על הרקדות ואירועים ישר לוואטסאפ': 'Updates on dance nights and events straight to WhatsApp', 'הצטרפות': 'Join', 'המועדון': 'Club',
         'יצירת קשר': 'Contact', 'מבצעים': 'Offers', 'פרטיות': 'Privacy', 'הצהרת נגישות': 'Accessibility statement', 'נגישות': 'Accessibility', 'אינסטגרם': 'Instagram', 'פייסבוק': 'Facebook', 'וואטסאפ': 'WhatsApp',
