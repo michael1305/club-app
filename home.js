@@ -682,7 +682,7 @@
         ['Tishri', 15, 'סוכות', 1], ['Tishri', 22, 'שמחת תורה', 1], ['Kislev', 24, 'חנוכה — נר ראשון בערב', 0],
         ['Shevat', 15, 'ט״ו בשבט', 0], ['Adar', 14, 'פורים', 0], ['Adar II', 14, 'פורים', 0],
         ['Nisan', 15, 'פסח', 1], ['Nisan', 21, 'שביעי של פסח', 1], ['Iyar', 18, 'ל״ג בעומר', 0], ['Sivan', 6, 'שבועות', 1],
-        ['Av', 15, 'ט״ו באב — חג האהבה', 0],
+        ['Av', 15, 'ט״ו באב — חג האהבה', 0], ['Iyar', 28, 'יום ירושלים', 0],
         // holiday eves (2): shown only when they fall on a dance night
         ['Elul', 29, 'ערב ראש השנה', 2], ['Tishri', 9, 'ערב יום כיפור', 2], ['Tishri', 14, 'ערב סוכות', 2], ['Tishri', 21, 'ערב שמחת תורה', 2],
         ['Nisan', 14, 'ערב פסח', 2], ['Nisan', 20, 'ערב שביעי של פסח', 2], ['Sivan', 5, 'ערב שבועות', 2]
@@ -699,6 +699,17 @@
         const wd = day.getDay();
         return (h.d === 5 && [0, 2, 3, 4].includes(wd)) || (h.d === 4 && wd === 4) || (h.d === 3 && wd === 4) || (h.d === 6 && wd === 2);
     }
+    // Memorial days and Tisha B'Av, with the rules that move them off Shabbat (no dance night on these, and from the evening before).
+    // Yom HaShoah: 27 Nisan (Fri→Thu, Sun→Mon). Yom HaZikaron: the day before Yom HaAtzmaut. Tisha B'Av: 9 Av (Shabbat→Sunday).
+    const nextDay = d => { const x = new Date(d); x.setDate(x.getDate() + 1); return x; };
+    function shoahDay(day, h) {
+        if (!h || h.m !== 'Nisan') return false;
+        const wd = day.getDay();
+        return (h.d === 27 && wd !== 5 && wd !== 0) || (h.d === 26 && wd === 4) || (h.d === 28 && wd === 1);
+    }
+    const zikaronDay = day => { const t = nextDay(day); return atzmautShift(t, hebDate(t)); };
+    function tishaBeavDay(day, h) { return !!h && h.m === 'Av' && ((h.d === 9 && day.getDay() !== 6) || (h.d === 10 && day.getDay() === 0)); }
+    const MEMORIAL = [[shoahDay, 'יום הזיכרון לשואה ולגבורה'], [(d, h) => zikaronDay(d), 'יום הזיכרון לחללי מערכות ישראל'], [tishaBeavDay, 'תשעה באב']];
     const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
     const WD = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
     // "Add to calendar": iPhone → .ics (opens the Calendar app), others → Google Calendar
@@ -737,6 +748,11 @@
                 if (h && h.m === hm && h.d === hd && (yt !== 2 || danceDays.includes(d.getDay()))) mo.items.push({ k: 'hol', day: new Date(d), title: name, warn: yt && danceDays.includes(d.getDay()) });
             });
             if (atzmautShift(d, h)) mo.items.push({ k: 'hol', day: new Date(d), title: 'יום העצמאות', warn: false });
+            const t = nextDay(d), th = hebDate(t), dance = danceDays.includes(d.getDay());
+            MEMORIAL.forEach(([is, name]) => {
+                if (is(d, h)) mo.items.push({ k: 'hol', day: new Date(d), title: name, warn: dance });
+                else if (dance && is(t, th)) mo.items.push({ k: 'hol', day: new Date(d), title: 'ערב ' + name, warn: true });   // the evening before, on a dance night
+            });
             CAL_EVENTS.forEach(ev => { if (ev.from === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: ev.title, note: ev.note + ' · ' + Number(ev.from.slice(8)) + '-' + Number(ev.to.slice(8)) + '.' + Number(ev.to.slice(5, 7)) + '.' + ev.to.slice(0, 4), screen: ev.screen,
                 cal: { title: ev.title, from: ev.from, to: ev.to, place: ev.note } }); });
             SPECIALS.forEach(x => {
