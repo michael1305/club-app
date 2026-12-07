@@ -1,5 +1,5 @@
 // One-time fill for the dances catalog (office.html applies it to fields that are still empty).
-// Songs (clipYoutube) and dance videos (videoYoutube) found on YouTube on 2026-12-07; choreographer for dances that had none.
+// Songs (clipYoutube) and dance videos (videoYoutube) found on YouTube on 2026-12-07; choreographer for dances that had none; hide: dances that are not Gadi's (hidden, not deleted).
 window.DANCE_FILL = { version: '2026-12-07', dances: {
  "5": {
   "clip": "K9tj8hlBwoI"
@@ -236,30 +236,30 @@ window.DANCE_FILL = { version: '2026-12-07', dances: {
   "clip": "4x1ckzoywqY"
  },
  "448": {
-  "choreographer": "גדי ביטון"
+  "hide": true
  },
  "449": {
-  "choreographer": "גדי ביטון"
+  "hide": true
  },
  "450": {
-  "choreographer": "גדי ביטון"
+  "hide": true
  },
  "451": {
-  "choreographer": "גדי ביטון"
+  "hide": true
  },
  "452": {
-  "choreographer": "גדי ביטון"
+  "hide": true
  },
  "453": {
-  "choreographer": "גדי ביטון"
+  "hide": true
  },
  "454": {
-  "choreographer": "גדי ביטון"
+  "choreographer": "גדי ביטון ולירן זכריה אמיר"
  },
  "455": {
-  "choreographer": "גדי ביטון"
+  "hide": true
  },
  "456": {
-  "choreographer": "גדי ביטון"
+  "hide": true
  }
 } };
