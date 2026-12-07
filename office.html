@@ -233,7 +233,6 @@
                     <label class="field"><span>קליפ השיר (קישור יוטיוב)</span><input type="text" name="clipYoutube" dir="ltr" placeholder="https://youtu.be/..."></label>
                 </div>
                 <label class="dn-hide"><input type="checkbox" name="hidden"><span>🚫 לא להציג את הריקוד<small>הריקוד נשמר אבל לא מופיע באפליקציה ובאתר, עד שתורידו את הסימון</small></span></label>
-                <label class="field"><span>מילות השיר</span><textarea name="lyrics" rows="8" maxlength="20000"></textarea></label>
                 <div class="actions"><button class="btn red" type="submit" id="dn-save">💾 שמירה</button><button type="button" class="btn del" id="dn-delete">🗑 מחיקת הריקוד</button><span id="dn-msg"></span></div>
             </form>
         </div>
@@ -475,6 +474,13 @@
             if (d.choreographerEn) set.choreographerEn = gadiFirst(d.choreographerEn);
             try { await db.collection('dances').doc(String(d.id)).update(set); Object.assign(d, set); } catch (e) { console.warn('gadiFirst', d.id, e.code || e.message); }
         }
+        // Song lyrics are not kept (copyright): any left in the database are removed
+        let lyr = 0;
+        for (const d of dances.filter(x => 'lyrics' in x)) {
+            try { await db.collection('dances').doc(String(d.id)).update({ lyrics: firebase.firestore.FieldValue.delete() }); delete d.lyrics; lyr++; }
+            catch (e) { console.warn('lyrics', d.id, e.code || e.message); }
+        }
+        if (lyr) $('dn-msg').textContent = 'נמחקו מילות השירים מ-' + lyr + ' ריקודים';
         // One-time fill from dance-fill.js (songs and dance videos found on YouTube): only fields that are still empty,
         // once per device, so a field the team cleared on purpose is not filled again later.
         const FILL_KEY = 'dance-fill-' + ((window.DANCE_FILL || {}).version || '');
@@ -494,7 +500,7 @@
                 try { await db.collection('dances').doc(String(d.id)).update(set); Object.assign(d, set); n++; } catch (e) { console.warn('dance-fill', d.id, e.code || e.message); }
             }
             localStorage.setItem(FILL_KEY, String(n));
-            if (n) $('dn-msg').textContent = 'הושלמו שירים וסרטונים מיוטיוב ב-' + n + ' ריקודים';
+            if (n) $('dn-msg').textContent = ($('dn-msg').textContent ? $('dn-msg').textContent + ' · ' : '') + 'הושלמו שירים וסרטונים מיוטיוב ב-' + n + ' ריקודים';
         }
         $('dn-import').hidden = dances.length > 0;
         renderDancesAdmin();
@@ -508,7 +514,7 @@
             const p = /^[A-Za-z0-9_-]{6,20}$/.test(d.clipYoutube || '') ? 'https://i.ytimg.com/vi/' + d.clipYoutube + '/mqdefault.jpg' : photoSrc(d);
             return '<button class="dn-item' + (d.hidden ? ' off' : '') + '" data-id="' + esc(d.id) + '">' + (p ? '<img src="' + esc(p) + '" alt="" loading="lazy">' : '<span class="ph"></span>') +
                 '<span><b>' + esc(d.nameHe) + '</b><small>' + esc([d.form, d.year, d.performer].filter(Boolean).join(' · ')) + '</small></span>' +
-                '<span class="flags">' + (d.hidden ? '<span class="off-tag">🚫 מוסתר</span> ' : '') + (d.videoYoutube ? '▶ ' : '') + (d.lyrics ? '📝' : '') + '</span></button>';
+                '<span class="flags">' + (d.hidden ? '<span class="off-tag">🚫 מוסתר</span> ' : '') + (d.videoYoutube ? '▶' : '') + '</span></button>';
         }).join('');
     }
     $('dn-q').addEventListener('input', renderDancesAdmin);
@@ -602,11 +608,10 @@
             const rows = list.map(d => ({
                 'מספר': d.id, 'שם הריקוד': d.nameHe || '', 'שם באנגלית': d.nameEn || '', 'צורת הריקוד': d.form || '', 'שנת חיבור': d.year || '',
                 'כוריאוגרף': d.choreographer || '', 'מבצע השיר': d.performer || '', 'משורר': d.lyricist || '', 'לחן': d.composer || '',
-                'סרטון הריקוד': yt(d.videoYoutube), 'סרטון הלימוד': yt(d.teachYoutube), 'קליפ': yt(d.clipYoutube), 'יש מילים': d.lyrics ? 'כן' : 'לא',
-                'מילות השיר': String(d.lyrics || '').replace(/\r/g, '').slice(0, 32000)
+                'סרטון הריקוד': yt(d.videoYoutube), 'סרטון הלימוד': yt(d.teachYoutube), 'קליפ': yt(d.clipYoutube)
             }));
             const ws = XLSX.utils.json_to_sheet(rows);
-            ws['!cols'] = [8, 26, 26, 14, 10, 18, 24, 22, 22, 44, 44, 44, 9, 60].map(w => ({ wch: w }));
+            ws['!cols'] = [8, 26, 26, 14, 10, 18, 24, 22, 22, 44, 44, 44].map(w => ({ wch: w }));
             ws['!autofilter'] = { ref: ws['!ref'] };
             const wb = XLSX.utils.book_new();
             wb.Workbook = { Views: [{ RTL: true }] };
@@ -622,10 +627,9 @@
         if (!d) return;
         dnEditId = id; dnPhoto = undefined;
         const fm = $('dn-form');
-        ['nameHe', 'nameEn', 'form', 'year', 'choreographer', 'performer', 'lyricist', 'composer', 'videoYoutube', 'teachYoutube', 'clipYoutube', 'lyrics'].forEach(k => {
+        ['nameHe', 'nameEn', 'form', 'year', 'choreographer', 'performer', 'lyricist', 'composer', 'videoYoutube', 'teachYoutube', 'clipYoutube'].forEach(k => {
             const el = fm.elements[k];
             let v = d[k] || '';
-            if (k === 'lyrics') v = String(v).replace(/\r/g, '');
             if (k === 'form' && v && ![...el.options].some(o => o.value === v)) el.add(new Option(v, v));
             el.value = v;
         });
@@ -664,8 +668,9 @@
             id, nameHe: val('nameHe'), nameEn: val('nameEn'), form: val('form'), year: val('year').slice(0, 4),
             choreographer: gadiFirst(val('choreographer')), performer: val('performer'), lyricist: val('lyricist'), composer: val('composer'),
             videoYoutube: ytFromInput(val('videoYoutube')), teachYoutube: ytFromInput(val('teachYoutube')), clipYoutube: ytFromInput(val('clipYoutube')),
-            lyrics: fm.elements.lyrics.value.trim(), updatedAt: new Date().toISOString()
+            updatedAt: new Date().toISOString()
         });
+        delete data.lyrics;   // song lyrics are not kept
         if (!old) data.addedAt = data.updatedAt;   // new dances go to the top of the list
         if (data.choreographerEn) data.choreographerEn = gadiFirst(data.choreographerEn);
         // Hidden: saved but not listed in the app or on the dance site (the key is kept only while it is on)
@@ -700,7 +705,7 @@
         $('dn-import-btn').disabled = true; $('dn-import-msg').textContent = 'מייבא...';
         try {
             const arr = await (await fetch(SITE + 'data/dances.json', { cache: 'no-store' })).json();
-            const keep = ['nameHe','nameEn','choreographer','choreographerEn','form','year','performer','performerEn','lyricist','lyricistEn','composer','composerEn','photo','videoYoutube','clipYoutube','lyrics'];
+            const keep = ['nameHe','nameEn','choreographer','choreographerEn','form','year','performer','performerEn','lyricist','lyricistEn','composer','composerEn','photo','videoYoutube','clipYoutube'];
             const rows = arr.filter(d => d && /^[A-Za-z0-9_.-]{1,100}$/.test(String(d.id)) && d.nameHe).map(d => {
                 const o = { id: String(d.id), updatedAt: new Date().toISOString() };
                 keep.forEach(k => { if (d[k] != null && d[k] !== '') o[k] = String(d[k]); });
