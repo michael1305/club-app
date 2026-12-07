@@ -2302,7 +2302,7 @@ function _sdBars(rows, total) {
 function renderSignupDashboard() {
     const body = document.getElementById('sd-body');
     if (!body) return;
-    const all = getMembers().filter(_isAppRegistered);
+    const all = getMembers().filter(m => _isAppRegistered(m) && m.id !== 'demoreviewer1');   // the App Store reviewer's demo card is not a real sign-up
     const now = new Date(), midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const from = _signupPeriod === 'today' ? midnight : _signupPeriod === 'hour' ? now.getTime() - 3600e3 : 0;
     const list = from ? all.filter(m => _appJoinedAt(m) >= from) : all;
