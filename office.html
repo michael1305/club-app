@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#141414">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://dance.gadibitton.co.il; connect-src 'self' https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://dance.gadibitton.co.il; connect-src 'self' https://dance.gadibitton.co.il https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev https://www.youtube.com; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
     <title>משרד אחורי · מחול ישראלי</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -492,10 +492,16 @@
             const known = new Set(); dances.forEach(d => ['videoYoutube', 'teachYoutube', 'clipYoutube'].forEach(k => d[k] && known.add(d[k])));
             ytNew = (videos || []).filter(v => /^[A-Za-z0-9_-]{6,20}$/.test(v.id) && !known.has(v.id)).map(v => {
                 const p = ytParse(v.title);
-                const match = p.he ? dances.find(d => dnPlain(d.nameHe) === dnPlain(p.he)) : null;
                 const field = p.teach && !p.dance ? 'teachYoutube' : 'videoYoutube';
+                // several dances can share a name: prefer the one that still lacks this video
+                const same = p.he ? dances.filter(d => dnPlain(d.nameHe) === dnPlain(p.he)) : [];
+                const match = same.find(d => !d[field]) || same[0] || null;
                 return Object.assign({ id: v.id, title: v.title, date: String(v.published || '').slice(0, 10), match, field, replaces: !!(match && match[field]) }, p);
             }).filter(v => v.teach || v.dance);
+            // a second upload with the same title as the video the dance already has is a copy: leave it out
+            const ytTitle = id => fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://youtu.be/' + id)).then(r => r.ok ? r.json() : null).then(j => (j && j.title) || '').catch(() => '');
+            const copies = await Promise.all(ytNew.map(async v => v.replaces && dnPlain(await ytTitle(v.match[v.field])) === dnPlain(v.title)));
+            ytNew = ytNew.filter((v, i) => !copies[i]);
             if (!ytNew.length) { box.innerHTML = '<p class="hint">✅ כל הריקודים מהסרטונים האחרונים בערוץ כבר באפליקציה.</p>'; return; }
             box.innerHTML = '<h2>סרטונים חדשים שעוד לא באפליקציה</h2><p class="hint">מתוך הסרטונים האחרונים בערוץ. לחיצה פותחת את הריקוד עם הקישור כבר ממולא; בודקים ולוחצים שמירה.</p>' +
                 ytNew.map((v, i) => '<div class="yt-new"><img src="https://i.ytimg.com/vi/' + esc(v.id) + '/mqdefault.jpg" alt="" loading="lazy">' +
