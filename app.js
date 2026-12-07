@@ -2250,6 +2250,8 @@ function renderReports() {
 
 // ===== Sign-up dashboard: who registered in the app, ages, where they live, how many are VIP =====
 let _signupPeriod = 'all';
+let _sdAllPlaces = false;
+function toggleSdPlaces() { _sdAllPlaces = !_sdAllPlaces; renderSignupDashboard(); }
 if (document.documentElement.classList.contains('dash-only')) document.addEventListener('DOMContentLoaded', () => showPage('reports'));
 // "today" and "last hour" move with the clock, not only when the data changes
 setInterval(() => { if (document.getElementById('page-reports')?.classList.contains('active')) renderSignupDashboard(); }, 60000);
@@ -2309,9 +2311,10 @@ function renderSignupDashboard() {
         placeCount[key] = (placeCount[key] || 0) + 1;
     });
     const places = Object.entries(placeCount).sort((a, b) => b[1] - a[1]);
-    const topPlaces = places.slice(0, 12);
+    const topPlaces = _sdAllPlaces ? places : places.slice(0, 12);
     const rest = places.slice(12).reduce((s, p) => s + p[1], 0);
-    if (rest) topPlaces.push([`עוד ${places.length - 12} יישובים`, rest]);
+    if (rest && !_sdAllPlaces) topPlaces.push([`עוד ${places.length - 12} יישובים`, rest]);
+    const placesBtn = places.length > 12 ? `<button type="button" class="filter-btn" style="margin-top:6px" onclick="toggleSdPlaces()">${_sdAllPlaces ? 'הצג רק את 12 הגדולים' : `הצג את כל ${places.length} היישובים`}</button>` : '';
 
     const tile = (v, l, sub) => `<div class="stat"><span class="stat-value">${v}</span><span class="stat-label">${l}</span>${sub ? `<span style="font-size:0.7rem;color:var(--text-light);display:block;margin-top:2px">${sub}</span>` : ''}</div>`;
     body.innerHTML = `
@@ -2323,7 +2326,7 @@ function renderSignupDashboard() {
         </div>
         ${list.length ? `
         <h4 style="margin:16px 0 6px">גילאים</h4>${_sdBars(ageRows, list.length)}
-        <h4 style="margin:16px 0 6px">מקום מגורים</h4>${_sdBars(topPlaces, list.length)}` : '<p style="color:var(--text-light);text-align:center;padding:12px">עוד אין נרשמים בתקופה הזו</p>'}`;
+        <h4 style="margin:16px 0 6px">מקום מגורים</h4>${_sdBars(topPlaces, list.length)}${placesBtn}` : '<p style="color:var(--text-light);text-align:center;padding:12px">עוד אין נרשמים בתקופה הזו</p>'}`;
 }
 
 // Invoice requests in the period/filters currently shown in the report summary.
