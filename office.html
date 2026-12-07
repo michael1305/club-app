@@ -267,6 +267,7 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=16"></script>
+<script src="dance-fill.js?v=1"></script>
 <script>
 (function () {
     const $ = id => document.getElementById(id);
@@ -473,6 +474,26 @@
             const set = { choreographer: gadiFirst(d.choreographer), updatedAt: new Date().toISOString() };
             if (d.choreographerEn) set.choreographerEn = gadiFirst(d.choreographerEn);
             try { await db.collection('dances').doc(String(d.id)).update(set); Object.assign(d, set); } catch (e) { console.warn('gadiFirst', d.id, e.code || e.message); }
+        }
+        // One-time fill from dance-fill.js (songs and dance videos found on YouTube): only fields that are still empty,
+        // once per device, so a field the team cleared on purpose is not filled again later.
+        const FILL_KEY = 'dance-fill-' + ((window.DANCE_FILL || {}).version || '');
+        if (window.DANCE_FILL && !localStorage.getItem(FILL_KEY)) {
+            const yt = v => /^[A-Za-z0-9_-]{11}$/.test(v || '') ? v : '';
+            let n = 0;
+            for (const d of dances) {
+                const f = window.DANCE_FILL.dances[d.id];
+                if (!f) continue;
+                const set = {};
+                if (!d.clipYoutube && yt(f.clip)) set.clipYoutube = f.clip;
+                if (!d.videoYoutube && yt(f.video)) set.videoYoutube = f.video;
+                if (!String(d.choreographer || '').trim() && f.choreographer) set.choreographer = String(f.choreographer).slice(0, 120);
+                if (!Object.keys(set).length) continue;
+                set.updatedAt = new Date().toISOString();
+                try { await db.collection('dances').doc(String(d.id)).update(set); Object.assign(d, set); n++; } catch (e) { console.warn('dance-fill', d.id, e.code || e.message); }
+            }
+            localStorage.setItem(FILL_KEY, String(n));
+            if (n) $('dn-msg').textContent = 'הושלמו שירים וסרטונים מיוטיוב ב-' + n + ' ריקודים';
         }
         $('dn-import').hidden = dances.length > 0;
         renderDancesAdmin();
