@@ -81,11 +81,11 @@
         .dn-tools { display: flex; gap: 8px; margin-bottom: 8px; }
         #dn-yt { margin-bottom: 8px; }
         #dn-yt-box { margin-bottom: 10px; }
-        .yt-new { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #eee; }
+        .yt-new { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 8px 0; border-top: 1px solid #eee; }
         .yt-new img { width: 96px; height: 54px; object-fit: cover; border-radius: 8px; flex: none; }
-        .yt-new span { flex: 1; min-width: 0; font-size: 14px; }
+        .yt-new span { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
         .yt-new small { display: block; color: #777; }
-        .yt-new .btn { flex: none; padding: 6px 10px; font-size: 13px; }
+        .yt-new .btn { flex: 1 1 100%; padding: 8px 10px; font-size: 14px; }
         .dn-tools input { flex: 1; }
         .dn-item { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px; margin-bottom: 6px; cursor: pointer; width: 100%; text-align: right; color: var(--ink); }
         .dn-item:hover { border-color: var(--gold-soft); }
@@ -493,12 +493,13 @@
             ytNew = (videos || []).filter(v => /^[A-Za-z0-9_-]{6,20}$/.test(v.id) && !known.has(v.id)).map(v => {
                 const p = ytParse(v.title);
                 const match = p.he ? dances.find(d => dnPlain(d.nameHe) === dnPlain(p.he)) : null;
-                return Object.assign({ id: v.id, title: v.title, date: String(v.published || '').slice(0, 10), match }, p);
+                const field = p.teach && !p.dance ? 'teachYoutube' : 'videoYoutube';
+                return Object.assign({ id: v.id, title: v.title, date: String(v.published || '').slice(0, 10), match, field, replaces: !!(match && match[field]) }, p);
             }).filter(v => v.teach || v.dance);
             if (!ytNew.length) { box.innerHTML = '<p class="hint">✅ כל הריקודים מהסרטונים האחרונים בערוץ כבר באפליקציה.</p>'; return; }
             box.innerHTML = '<h2>סרטונים חדשים שעוד לא באפליקציה</h2><p class="hint">מתוך הסרטונים האחרונים בערוץ. לחיצה פותחת את הריקוד עם הקישור כבר ממולא; בודקים ולוחצים שמירה.</p>' +
                 ytNew.map((v, i) => '<div class="yt-new"><img src="https://i.ytimg.com/vi/' + esc(v.id) + '/mqdefault.jpg" alt="" loading="lazy">' +
-                    '<span>' + esc(v.title) + '<small>' + esc(v.date) + ' · ' + (v.teach && !v.dance ? 'לימוד' : v.dance && !v.teach ? 'ריקוד' : 'לימוד וריקוד') + '</small></span>' +
+                    '<span>' + esc(v.title) + '<small>' + esc(v.date) + ' · ' + (v.teach && !v.dance ? 'לימוד' : v.dance && !v.teach ? 'ריקוד' : 'לימוד וריקוד') + (v.replaces ? ' · ⚠️ לריקוד כבר יש סרטון ' + (v.field === 'teachYoutube' ? 'לימוד' : 'ריקוד') + ' אחר; הוספה תחליף אותו' : '') + '</small></span>' +
                     '<button class="btn" type="button" data-yt-i="' + i + '">' + (v.match ? 'הוספה ל"' + esc(v.match.nameHe) + '"' : '➕ ריקוד חדש') + '</button></div>').join('');
         } catch (e) { box.textContent = 'לא הצלחתי לבדוק ביוטיוב כרגע. נסו שוב בעוד דקה.'; }
     }
@@ -506,7 +507,7 @@
     $('dn-yt-box').addEventListener('click', e => {
         const b = e.target.closest('[data-yt-i]'); if (!b) return;
         const v = ytNew[Number(b.dataset.ytI)]; if (!v) return;
-        const field = v.teach && !v.dance ? 'teachYoutube' : 'videoYoutube';
+        const field = v.field;
         openDanceEdit(v.match ? v.match.id : null);
         const fm = $('dn-form');
         if (!v.match) { fm.elements.nameHe.value = v.he; fm.elements.nameEn.value = v.en; }
