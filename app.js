@@ -2251,6 +2251,20 @@ function renderReports() {
 // ===== Sign-up dashboard: who registered in the app, ages, where they live, how many are VIP =====
 let _signupPeriod = 'all';
 let _sdAllPlaces = false;
+let _sdNoAgeIds = [];
+// Who in the dashboard has no usable birth date: tap opens their cards so the team can fill it in
+function showNoAgeMembers() {
+    const members = getMembers();
+    const rows = _sdNoAgeIds.map(id => members.find(m => m.id === id)).filter(Boolean).map(m => `
+        <div class="card" style="cursor:pointer;margin-bottom:10px" onclick="showMemberDetails('${escHtml(m.id)}')">
+            <div class="card-info">
+                <h4>${escHtml([m.name, m.lastName].filter(Boolean).join(' ') || 'ללא שם')}</h4>
+                ${m.phone ? `<p>📞 ${escHtml(m.phone)}</p>` : ''}
+                ${m.birthDate ? `<p>תאריך לידה שגוי: ${escHtml(m.birthDate)}</p>` : ''}
+            </div>
+        </div>`).join('');
+    openModal('נרשמים בלי תאריך לידה', rows || '<div style="text-align:center;padding:30px;color:#b2bec3">אין</div>');
+}
 function toggleSdPlaces() { _sdAllPlaces = !_sdAllPlaces; renderSignupDashboard(); }
 if (document.documentElement.classList.contains('dash-only')) document.addEventListener('DOMContentLoaded', () => showPage('reports'));
 // "today" and "last hour" move with the clock, not only when the data changes
@@ -2302,6 +2316,8 @@ function renderSignupDashboard() {
     const ageRows = buckets.map(([l, lo, hi]) => [l, ages.filter(a => a >= lo && a <= hi).length]);
     const noAge = list.length - ages.length;
     if (noAge) ageRows.push(['לא צוין', noAge]);
+    _sdNoAgeIds = list.filter(m => _ageFrom(m.birthDate) === null).map(m => m.id);
+    const noAgeBtn = noAge ? `<button type="button" class="filter-btn" style="margin-top:6px" onclick="showNoAgeMembers()">מי לא צוין? (${noAge})</button>` : '';
     const avgAge = ages.length ? Math.round(ages.reduce((s, a) => s + a, 0) / ages.length) : '—';
 
     const placeCount = {};
@@ -2325,7 +2341,7 @@ function renderSignupDashboard() {
             ${tile(avgAge, 'גיל ממוצע')}
         </div>
         ${list.length ? `
-        <h4 style="margin:16px 0 6px">גילאים</h4>${_sdBars(ageRows, list.length)}
+        <h4 style="margin:16px 0 6px">גילאים</h4>${_sdBars(ageRows, list.length)}${noAgeBtn}
         <h4 style="margin:16px 0 6px">מקום מגורים</h4>${_sdBars(topPlaces, list.length)}${placesBtn}` : '<p style="color:var(--text-light);text-align:center;padding:12px">עוד אין נרשמים בתקופה הזו</p>'}`;
 }
 
