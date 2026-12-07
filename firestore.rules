@@ -469,6 +469,16 @@ service cloud.firestore {
       allow delete: if contentStaff();
     }
 
+    // Channel videos the back office was told to ignore in "ריקודים חדשים מיוטיוב" (doc id = YouTube video id).
+    // Staff only; nothing public reads it.
+    match /ytIgnored/{videoId} {
+      allow read, delete: if contentStaff();
+      allow create, update: if contentStaff() && videoId.matches('^[A-Za-z0-9_-]{6,20}$')
+        && request.resource.data.keys().hasOnly(['title', 'at'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 200
+        && request.resource.data.at is string && request.resource.data.at.size() <= 40;
+    }
+
     // ---------------- app content (office.html → home.js) ----------------
     // appConfig/home: contest banner + upcoming events strip. Public read (the home page loads it
     // anonymously over REST); only club admins write, with the exact shape office.html saves.

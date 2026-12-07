@@ -152,6 +152,9 @@ check('site-admin.html loads no script from another site', !/<script src="https?
 
 // back office "new dances from YouTube": the Worker reads only the club channel's public feed (no address from the caller)
 check('worker: yt-latest fetches only the fixed channel feed', worker.includes("fetch('https://www.youtube.com/feeds/videos.xml?channel_id=' + YT_CHANNEL)") && /const YT_CHANNEL = 'UC[A-Za-z0-9_-]{22}';/.test(worker) && (worker.match(/youtube\.com\/feeds/g) || []).length === 1);
+{ const yi = rulesCode.slice(rulesCode.indexOf('match /ytIgnored/'), rulesCode.indexOf('match /appConfig/'));
+  check('rules: ignored YouTube list is staff only (no public read)', yi.includes('allow read, delete: if contentStaff();') && !/if true|signedIn()/.test(yi));
+  check('rules: ignored YouTube entry is a video id with a short title only', yi.includes("videoId.matches('^[A-Za-z0-9_-]{6,20}$')") && yi.includes("hasOnly(['title', 'at'])")); }
 check('office: YouTube titles are escaped before they are shown', read('office.html').includes("'<span>' + esc(v.title)"));
 
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll security checks passed');
