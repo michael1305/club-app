@@ -51,6 +51,9 @@
   .bigbtn { font: inherit; font-size: 14px; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; background: var(--p); color: #fff; }
   .bigbtn.gold { background: var(--gold); color: var(--p); font-weight: bold; }
   .winner { margin-top: 10px; padding: 12px; border-radius: 10px; background: #fff7e0; border: 1px dashed var(--gold); font-size: 15px; }
+  details.stage1 > summary { cursor: pointer; font-weight: bold; color: var(--p); font-size: 16px; }
+  details.stage1[open] > summary { margin-bottom: 10px; }
+  details.stage1 .sec { box-shadow: none; border: 1px solid #eee; }
   details.box > summary { cursor: pointer; font-weight: bold; color: var(--p); margin: 6px 0; }
 </style>
 <link rel="stylesheet" href="admin-mobile.css?v=1">
@@ -66,47 +69,6 @@
 
 <main>
   <div class="sec">
-    <h2>שלב א׳ — בחירת המרקידים</h2>
-    <div class="row">
-      <span>מצב:</span>
-      <button id="open-btn" class="switch">…</button>
-      <span class="muted">קישור למרקידים: <a href="contest.html" target="_blank">club.gadibitton.co.il/contest.html</a></span>
-    </div>
-    <p class="muted" style="margin:10px 0 4px">מרקידים שבחרו (<span id="voted-n">0</span> מתוך <span id="inst-n">0</span>). לחיצה על שם מנטרלת אותו — הבחירות שלו לא ייספרו בתוצאות (לחיצה נוספת מחזירה):</p>
-    <div id="voters"></div>
-  </div>
-
-  <div class="sec">
-    <h2>ריקודים שהמרקידים הוסיפו ידנית (<span id="extra-n">0</span>)</h2>
-    <p class="muted" style="margin:0 0 8px">ריקודים שלא היו ברשימה. אם רוצים להכניס אחד מהם לתחרות — צריך להוסיף אותו לרשימת הריקודים.</p>
-    <div id="extras"></div>
-  </div>
-
-  <div class="sec">
-    <h2>תוצאות — סמנו אילו ריקודים עולים לתחרות (<span id="fin-n">0</span> מסומנים)</h2>
-    <div class="tools">
-      <select id="style-f"><option value="">כל הסוגים</option><option>מעגל</option><option>זוגות</option><option>שורות</option></select>
-      <select id="sort"><option value="votes">מיון: הכי נבחרים</option><option value="name">מיון: שם הריקוד</option></select>
-      <button id="mark-voted">סמן את כל מה שנבחר</button>
-      <button id="mark-none">נקה סימון</button>
-    </div>
-    <details class="box" style="margin:0 0 10px">
-      <summary><b>➕ הוספת ריקוד שלא ברשימה</b></summary>
-      <div class="tools" style="margin-top:8px">
-        <input id="nd-name" placeholder="שם הריקוד" maxlength="80">
-        <input id="nd-singer" placeholder="מבצע" maxlength="120">
-        <input id="nd-by" placeholder="יוצר" maxlength="120">
-        <select id="nd-style"><option>מעגל</option><option>זוגות</option><option>שורות</option></select>
-        <button id="nd-add">הוספה</button>
-      </div>
-      <div id="nd-list" class="muted"></div>
-    </details>
-    <table>
-      <thead><tr><th></th><th>בחירות</th><th>ריקוד</th><th>יוצר</th><th class="who">מי בחר</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-  </div>
-  <div class="sec">
     <h2>שלב ב׳ — הצבעת הקהל</h2>
     <div class="row">
       <span>מצב:</span>
@@ -119,6 +81,12 @@
     </div>
     <div id="winner"></div>
 
+    <details class="box" style="margin-top:12px" open>
+      <summary>📊 <span id="res-title">תוצאות הצבעת הקהל</span></summary>
+      <div class="tools" id="vote-f" role="group" aria-label="סינון לפי צורה"><button type="button" class="switch on" data-f="" aria-pressed="true">הכל</button> <button type="button" class="switch" data-f="מעגל" aria-pressed="false">מעגלים</button> <button type="button" class="switch" data-f="זוגות" aria-pressed="false">זוגות</button> <button type="button" class="switch" data-f="שורות" aria-pressed="false">שורות</button></div>
+      <table><thead><tr><th>קולות</th><th>ריקוד</th><th>צורה</th></tr></thead><tbody id="vote-rows"></tbody></table>
+    </details>
+
     <details class="box" style="margin-top:12px">
       <summary>🎵 קטעי שירים להשמעה (<span id="clips-n">0</span> מתוך <span id="clips-of">0</span>)</summary>
       <p class="muted" style="margin:4px 0 8px"><b>אפשר גם להעלות קובץ שמע</b> (mp3 / m4a / וידאו) בכפתור 📁 — המערכת מוצאת לבד את 15 השניות של הפזמון, ואפשר לתקן את השנייה. מילאתי מראש קטע לרוב הריקודים (נמצא אוטומטית ביוטיוב — כדאי להאזין ב-▶ ולתקן אם צריך). לכל ריקוד: קישור מיוטיוב ושנייה שממנה מתחיל הפזמון. הקהל ישמע 15 שניות מהנקודה הזו. (אם עוד לא סומנו ריקודים לתחרות — מוצגים כל הריקודים.)</p>
@@ -126,11 +94,52 @@
       <button id="save-clips" class="bigbtn" style="margin-top:10px">💾 שמור קטעי שירים</button>
     </details>
 
-    <details class="box" style="margin-top:8px" open>
-      <summary>📊 <span id="res-title">תוצאות הצבעת הקהל</span></summary>
-      <table><thead><tr><th>קולות</th><th>ריקוד</th><th>צורה</th></tr></thead><tbody id="vote-rows"></tbody></table>
-    </details>
   </div>
+
+  <details class="sec stage1">
+    <summary>שלב א׳ — בחירת המרקידים (הסתיים) · לחיצה לפתיחה</summary>
+    <div class="sec">
+      <h2>שלב א׳ — בחירת המרקידים</h2>
+      <div class="row">
+        <span>מצב:</span>
+        <button id="open-btn" class="switch">…</button>
+        <span class="muted">קישור למרקידים: <a href="contest.html" target="_blank">club.gadibitton.co.il/contest.html</a></span>
+      </div>
+      <p class="muted" style="margin:10px 0 4px">מרקידים שבחרו (<span id="voted-n">0</span> מתוך <span id="inst-n">0</span>). לחיצה על שם מנטרלת אותו — הבחירות שלו לא ייספרו בתוצאות (לחיצה נוספת מחזירה):</p>
+      <div id="voters"></div>
+    </div>
+
+    <div class="sec">
+      <h2>ריקודים שהמרקידים הוסיפו ידנית (<span id="extra-n">0</span>)</h2>
+      <p class="muted" style="margin:0 0 8px">ריקודים שלא היו ברשימה. אם רוצים להכניס אחד מהם לתחרות — צריך להוסיף אותו לרשימת הריקודים.</p>
+      <div id="extras"></div>
+    </div>
+
+    <div class="sec">
+      <h2>תוצאות — סמנו אילו ריקודים עולים לתחרות (<span id="fin-n">0</span> מסומנים)</h2>
+      <div class="tools">
+        <select id="style-f"><option value="">כל הסוגים</option><option>מעגל</option><option>זוגות</option><option>שורות</option></select>
+        <select id="sort"><option value="votes">מיון: הכי נבחרים</option><option value="name">מיון: שם הריקוד</option></select>
+        <button id="mark-voted">סמן את כל מה שנבחר</button>
+        <button id="mark-none">נקה סימון</button>
+      </div>
+      <details class="box" style="margin:0 0 10px">
+        <summary><b>➕ הוספת ריקוד שלא ברשימה</b></summary>
+        <div class="tools" style="margin-top:8px">
+          <input id="nd-name" placeholder="שם הריקוד" maxlength="80">
+          <input id="nd-singer" placeholder="מבצע" maxlength="120">
+          <input id="nd-by" placeholder="יוצר" maxlength="120">
+          <select id="nd-style"><option>מעגל</option><option>זוגות</option><option>שורות</option></select>
+          <button id="nd-add">הוספה</button>
+        </div>
+        <div id="nd-list" class="muted"></div>
+      </details>
+      <table>
+        <thead><tr><th></th><th>בחירות</th><th>ריקוד</th><th>יוצר</th><th class="who">מי בחר</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </details>
 
 </main>
 
@@ -247,6 +256,13 @@ function ytId(s) {
 // voteCfg.testing stays on when the testing stage is closed, so its results keep showing until the public stage opens
 const setVoters = snap => { allVoters = snap.docs.map(x => ({ phone: x.id, ...x.data() })); };
 const voteStage = () => !voteCfg.open ? 'closed' : voteCfg.testing ? 'testing' : 'open';
+let voteFilter = '';   // results: all / one dance form
+$('vote-f').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  voteFilter = b.dataset.f;
+  document.querySelectorAll('#vote-f [data-f]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+  renderVote();
+});
 function renderVote() {
   const st = voteStage();
   voters = voteCfg.testing ? allVoters : allVoters.filter(v => !v.test);   // test votes count only in the testing stage
@@ -276,7 +292,7 @@ function renderVote() {
     }).join('');
   }
   const n = voteCounts();
-  $('vote-rows').innerHTML = ds.map(d => ({ d, n: n[d.id] || 0 })).sort((a, b) => b.n - a.n || a.d.name.localeCompare(b.d.name, 'he'))
+  $('vote-rows').innerHTML = ds.filter(d => !voteFilter || d.style === voteFilter).map(d => ({ d, n: n[d.id] || 0 })).sort((a, b) => b.n - a.n || a.d.name.localeCompare(b.d.name, 'he'))
     .map(({ d, n }) => `<tr><td class="n">${n || ''}</td><td><b>${esc(d.name)}</b><div class="muted">${esc(d.by)}</div></td><td>${esc(d.style)}</td></tr>`).join('');
 }
 // Row turns red while it has no sound (no YouTube link, no uploaded/ready file)
