@@ -248,7 +248,7 @@ window.DANCE_FILL = { version: '2026-12-07', dances: {
   "hide": true
  },
  "452": {
-  "hide": true
+  "choreographer": "גדי ביטון"
  },
  "453": {
   "hide": true
