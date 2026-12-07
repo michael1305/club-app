@@ -643,7 +643,6 @@
                     '<div class="dn-meta">' + meta('כוריאוגרף', dnF(d, 'choreographer')) + meta('צורת הריקוד', d.form) + meta('שנת חיבור', d.year) +
                         meta('מבצע השיר', dnF(d, 'performer')) + meta('משורר', dnF(d, 'lyricist')) + meta('לחן', dnF(d, 'composer')) + '</div>' +
                     (v || tv || c ? '<div class="dn-vids">' + (v ? yt(v, 'הריקוד') : '') + (tv ? yt(tv, 'הלימוד') : '') + (c ? yt(c, 'הקליפ') : '') + '</div>' : '') +
-                    (String(d.lyrics || '').trim() ? '<div class="dn-lyrics"><b>🎤 מילות השיר</b><pre class="' + (String(d.lyrics).length > 600 ? 'clip' : '') + '">' + esc(String(d.lyrics).replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim()) + '</pre>' + (String(d.lyrics).length > 600 ? '<button class="dn-more-lyrics" type="button">להמשך המילים ⌄</button>' : '') + '</div>' : '') +
                     '</div>' : '') +
                 '</div>';
         }).join('') + (list.length ? '' : '<div class="empty">לא נמצאו ריקודים</div>');
