@@ -446,6 +446,20 @@
         : (/^images\/dances\/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/.test(d.photo || '') ? SITE + d.photo : '');
     // Gadi's newest dance first: year composed, then catalog number (same order as the app)
     const byAdded = (a, b) => (Number(b.year) || 0) - (Number(a.year) || 0) || (Number(b.id) || 0) - (Number(a.id) || 0);
+    // Gadi Bitton is always named first on a dance he made with others: "תמר שבתאי וגדי ביטון" → "גדי ביטון ותמר שבתאי"
+    function gadiFirst(v) {
+        const s = String(v || '').trim();
+        const he = /(\s*,\s*|\s+ו)גדי ביטון/, en = /(\s*,\s*|\s*&\s*|\s+and\s+)Gadi Bitton/i;
+        if (!s.startsWith('גדי ביטון') && he.test(s)) {
+            const rest = s.replace(he, '').trim();
+            return 'גדי ביטון' + (rest.includes(',') ? ', ' : ' ו') + rest;
+        }
+        if (!/^Gadi Bitton/i.test(s) && en.test(s)) {
+            const rest = s.replace(en, '').trim();
+            return 'Gadi Bitton' + (/[,&]/.test(rest) ? ', ' : ' & ') + rest;
+        }
+        return s;
+    }
     async function loadDancesAdmin() {
         if (dnLoaded) return;
         dnLoaded = true;
@@ -453,6 +467,13 @@
             const snap = await db.collection('dances').get();
             dances = snap.docs.map(x => x.data());
         } catch (e) { $('dn-count').textContent = 'שגיאה בטעינה: ' + (e.code || e.message); return; }
+        // Older entries that name Gadi second are put right once, in the database (the app and the dance site read it)
+        const fix = dances.filter(d => gadiFirst(d.choreographer) !== String(d.choreographer || '').trim() || (d.choreographerEn && gadiFirst(d.choreographerEn) !== d.choreographerEn.trim()));
+        for (const d of fix) {
+            const set = { choreographer: gadiFirst(d.choreographer), updatedAt: new Date().toISOString() };
+            if (d.choreographerEn) set.choreographerEn = gadiFirst(d.choreographerEn);
+            try { await db.collection('dances').doc(String(d.id)).update(set); Object.assign(d, set); } catch (e) { console.warn('gadiFirst', d.id, e.code || e.message); }
+        }
         $('dn-import').hidden = dances.length > 0;
         renderDancesAdmin();
     }
@@ -619,11 +640,12 @@
         const val = k => fm.elements[k].value.trim();
         const data = Object.assign({}, old || {}, {
             id, nameHe: val('nameHe'), nameEn: val('nameEn'), form: val('form'), year: val('year').slice(0, 4),
-            choreographer: val('choreographer'), performer: val('performer'), lyricist: val('lyricist'), composer: val('composer'),
+            choreographer: gadiFirst(val('choreographer')), performer: val('performer'), lyricist: val('lyricist'), composer: val('composer'),
             videoYoutube: ytFromInput(val('videoYoutube')), teachYoutube: ytFromInput(val('teachYoutube')), clipYoutube: ytFromInput(val('clipYoutube')),
             lyrics: fm.elements.lyrics.value.trim(), updatedAt: new Date().toISOString()
         });
         if (!old) data.addedAt = data.updatedAt;   // new dances go to the top of the list
+        if (data.choreographerEn) data.choreographerEn = gadiFirst(data.choreographerEn);
         // Hidden: saved but not listed in the app or on the dance site (the key is kept only while it is on)
         if (fm.elements.hidden.checked) data.hidden = true; else delete data.hidden;
         if (dnPhoto === null) { data.photo = ''; data.photoData = null; }
