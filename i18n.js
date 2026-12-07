@@ -108,7 +108,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'מתי': 'When', 'איפה': 'Where', 'חניה': 'Parking', 'עלות': 'Price', 'מעגלים ושורות': 'Circles & lines',
         // dances catalog
         'ריקודי העם שחיבר גדי ביטון': 'Folk dances choreographed by Gadi Bitton', 'חיפוש לפי שם, זמר או שנה': 'Search by name, singer or year', 'מעגלים': 'Circles', 'זוגות': 'Couples', 'שורות': 'Lines',
-        'כוריאוגרף': 'Choreographer', 'צורת הריקוד': 'Dance type', 'שנת חיבור': 'Year', 'מבצע השיר': 'Performer', 'משורר': 'Lyricist', 'לחן': 'Composer', 'הריקוד': 'The dance', 'הקליפ': 'The clip',
+        'כוריאוגרף': 'Choreographer', 'צורת הריקוד': 'Dance type', 'שנת חיבור': 'Year', 'מבצע השיר': 'Performer', 'משורר': 'Lyricist', 'לחן': 'Composer', 'הריקוד': 'The dance', 'הלימוד': 'The teaching', 'הקליפ': 'The clip',
         '🎤 מילות השיר': '🎤 Lyrics', 'להמשך המילים ⌄': 'Show all lyrics ⌄', 'לא נמצאו ריקודים': 'No dances found', 'לקטלוג באתר': 'Catalog on the website',
         // calendar
         'לוח שנתי': 'Yearly calendar', 'הרקדות, אירועים וחגים': 'Dance nights, events and holidays', 'הרקדות': 'Dance nights', 'אירועים': 'Events', 'חגים': 'Holidays', 'כל שבוע': 'Every week', 'הרקדות קבועות': 'Regular dance nights',

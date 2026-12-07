@@ -451,7 +451,7 @@ service cloud.firestore {
     match /dances/{danceId} {
       allow read: if true;
       allow create, update: if contentStaff() && safeId(danceId)
-        && request.resource.data.keys().hasOnly(['id','nameHe','nameEn','choreographer','choreographerEn','form','year','performer','performerEn','lyricist','lyricistEn','composer','composerEn','photo','photoData','videoYoutube','clipYoutube','lyrics','updatedAt','addedAt','hidden'])
+        && request.resource.data.keys().hasOnly(['id','nameHe','nameEn','choreographer','choreographerEn','form','year','performer','performerEn','lyricist','lyricistEn','composer','composerEn','photo','photoData','videoYoutube','teachYoutube','clipYoutube','lyrics','updatedAt','addedAt','hidden'])
         && request.resource.data.id == danceId
         && request.resource.data.nameHe is string && request.resource.data.nameHe.size() > 0 && request.resource.data.nameHe.size() <= 120
         && danceText(request.resource.data, 'nameEn', 120) && danceText(request.resource.data, 'choreographer', 120) && danceText(request.resource.data, 'choreographerEn', 120)
@@ -460,7 +460,7 @@ service cloud.firestore {
         && danceText(request.resource.data, 'lyricist', 160) && danceText(request.resource.data, 'lyricistEn', 160)
         && danceText(request.resource.data, 'composer', 160) && danceText(request.resource.data, 'composerEn', 160)
         && danceText(request.resource.data, 'photo', 120) && danceText(request.resource.data, 'lyrics', 20000)
-        && danceText(request.resource.data, 'addedAt', 40) && danceText(request.resource.data, 'videoYoutube', 20) && danceText(request.resource.data, 'clipYoutube', 20)
+        && danceText(request.resource.data, 'addedAt', 40) && danceText(request.resource.data, 'videoYoutube', 20) && danceText(request.resource.data, 'teachYoutube', 20) && danceText(request.resource.data, 'clipYoutube', 20)
         && danceText(request.resource.data, 'updatedAt', 40)
         && (!('hidden' in request.resource.data) || request.resource.data.hidden is bool)
         && (!('photoData' in request.resource.data) || request.resource.data.photoData == null

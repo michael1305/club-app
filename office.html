@@ -219,6 +219,7 @@
                     <label class="field"><span>משורר</span><input type="text" name="lyricist" maxlength="160"></label>
                     <label class="field"><span>לחן</span><input type="text" name="composer" maxlength="160"></label>
                     <label class="field"><span>סרטון הריקוד (קישור יוטיוב)</span><input type="text" name="videoYoutube" dir="ltr" placeholder="https://youtu.be/..."></label>
+                    <label class="field"><span>סרטון הלימוד (קישור יוטיוב)</span><input type="text" name="teachYoutube" dir="ltr" placeholder="https://youtu.be/..."></label>
                     <label class="field"><span>קליפ השיר (קישור יוטיוב)</span><input type="text" name="clipYoutube" dir="ltr" placeholder="https://youtu.be/..."></label>
                 </div>
                 <label class="dn-hide"><input type="checkbox" name="hidden"><span>🚫 לא להציג את הריקוד<small>הריקוד נשמר אבל לא מופיע באפליקציה ובאתר, עד שתורידו את הסימון</small></span></label>
@@ -484,11 +485,11 @@
             const rows = list.map(d => ({
                 'מספר': d.id, 'שם הריקוד': d.nameHe || '', 'שם באנגלית': d.nameEn || '', 'צורת הריקוד': d.form || '', 'שנת חיבור': d.year || '',
                 'כוריאוגרף': d.choreographer || '', 'מבצע השיר': d.performer || '', 'משורר': d.lyricist || '', 'לחן': d.composer || '',
-                'סרטון הריקוד': yt(d.videoYoutube), 'קליפ': yt(d.clipYoutube), 'יש מילים': d.lyrics ? 'כן' : 'לא',
+                'סרטון הריקוד': yt(d.videoYoutube), 'סרטון הלימוד': yt(d.teachYoutube), 'קליפ': yt(d.clipYoutube), 'יש מילים': d.lyrics ? 'כן' : 'לא',
                 'מילות השיר': String(d.lyrics || '').replace(/\r/g, '').slice(0, 32000)
             }));
             const ws = XLSX.utils.json_to_sheet(rows);
-            ws['!cols'] = [8, 26, 26, 14, 10, 18, 24, 22, 22, 44, 44, 9, 60].map(w => ({ wch: w }));
+            ws['!cols'] = [8, 26, 26, 14, 10, 18, 24, 22, 22, 44, 44, 44, 9, 60].map(w => ({ wch: w }));
             ws['!autofilter'] = { ref: ws['!ref'] };
             const wb = XLSX.utils.book_new();
             wb.Workbook = { Views: [{ RTL: true }] };
@@ -504,7 +505,7 @@
         if (!d) return;
         dnEditId = id; dnPhoto = undefined;
         const fm = $('dn-form');
-        ['nameHe', 'nameEn', 'form', 'year', 'choreographer', 'performer', 'lyricist', 'composer', 'videoYoutube', 'clipYoutube', 'lyrics'].forEach(k => {
+        ['nameHe', 'nameEn', 'form', 'year', 'choreographer', 'performer', 'lyricist', 'composer', 'videoYoutube', 'teachYoutube', 'clipYoutube', 'lyrics'].forEach(k => {
             const el = fm.elements[k];
             let v = d[k] || '';
             if (k === 'lyrics') v = String(v).replace(/\r/g, '');
@@ -545,7 +546,7 @@
         const data = Object.assign({}, old || {}, {
             id, nameHe: val('nameHe'), nameEn: val('nameEn'), form: val('form'), year: val('year').slice(0, 4),
             choreographer: val('choreographer'), performer: val('performer'), lyricist: val('lyricist'), composer: val('composer'),
-            videoYoutube: ytFromInput(val('videoYoutube')), clipYoutube: ytFromInput(val('clipYoutube')),
+            videoYoutube: ytFromInput(val('videoYoutube')), teachYoutube: ytFromInput(val('teachYoutube')), clipYoutube: ytFromInput(val('clipYoutube')),
             lyrics: fm.elements.lyrics.value.trim(), updatedAt: new Date().toISOString()
         });
         if (!old) data.addedAt = data.updatedAt;   // new dances go to the top of the list
@@ -555,6 +556,7 @@
         else if (typeof dnPhoto === 'string') data.photoData = dnPhoto;
         if (!data.nameHe) { $('dn-msg').textContent = 'חסר שם ריקוד'; return; }
         if (val('videoYoutube') && !data.videoYoutube) { $('dn-msg').textContent = 'קישור הריקוד ביוטיוב לא תקין'; return; }
+        if (val('teachYoutube') && !data.teachYoutube) { $('dn-msg').textContent = 'קישור הלימוד ביוטיוב לא תקין'; return; }
         if (val('clipYoutube') && !data.clipYoutube) { $('dn-msg').textContent = 'קישור הקליפ ביוטיוב לא תקין'; return; }
         $('dn-save').disabled = true;
         try {

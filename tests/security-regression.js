@@ -128,6 +128,7 @@ check('_safeDocs keeps legitimate ids', ctx._safeDocs(snap(good.map(id => [id, {
   const at = rulesCode.indexOf('match /dances/{danceId}');
   const dn = rulesCode.slice(at, rulesCode.indexOf('allow delete: if contentStaff();', at));
   check('rules: dances writes need contentStaff() and a fixed field list', dn.includes('allow create, update: if contentStaff()') && dn.includes('keys().hasOnly('));
+  check('rules: dance teach video is a short text like the other video ids', dn.includes("danceText(request.resource.data, 'teachYoutube', 20)"));
   check('rules: dance hidden switch must be a bool', dn.includes("(!('hidden' in request.resource.data) || request.resource.data.hidden is bool)"));
 }
 

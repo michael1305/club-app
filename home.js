@@ -632,7 +632,7 @@
             const photo = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/]+=*$/.test(String(d.photoData || '')) ? d.photoData
                 : /^images\/dances\/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/.test(String(d.photo || '')) ? DANCE_SITE + d.photo : '';
             const open = dnOpen === id;
-            const v = ytId(d.videoYoutube), c = ytId(d.clipYoutube);
+            const v = ytId(d.videoYoutube), tv = ytId(d.teachYoutube), c = ytId(d.clipYoutube);
             const pic = c ? 'https://i.ytimg.com/vi/' + c + '/mqdefault.jpg' : photo;   // the clip's picture; the dance photo when there is no clip
             const yt = (vid, label) => '<div class="dn-vid" data-yt="' + vid + '"><iframe src="https://www.youtube-nocookie.com/embed/' + vid + '" title="' + label + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe><small>' + label + '</small></div>';
             return '<div class="dn' + (open ? ' open' : '') + '"><button class="dn-row" data-id="' + esc(id) + '" aria-expanded="' + open + '">' +
@@ -642,7 +642,7 @@
                     (DN_EN ? '<div class="dn-en" dir="rtl" lang="he" data-no-i18n>' + esc(d.nameHe) + '</div>' : d.nameEn ? '<div class="dn-en" dir="ltr" lang="en">' + esc(d.nameEn) + '</div>' : '') +
                     '<div class="dn-meta">' + meta('כוריאוגרף', dnF(d, 'choreographer')) + meta('צורת הריקוד', d.form) + meta('שנת חיבור', d.year) +
                         meta('מבצע השיר', dnF(d, 'performer')) + meta('משורר', dnF(d, 'lyricist')) + meta('לחן', dnF(d, 'composer')) + '</div>' +
-                    (v || c ? '<div class="dn-vids">' + (v ? yt(v, 'הריקוד') : '') + (c ? yt(c, 'הקליפ') : '') + '</div>' : '') +
+                    (v || tv || c ? '<div class="dn-vids">' + (v ? yt(v, 'הריקוד') : '') + (tv ? yt(tv, 'הלימוד') : '') + (c ? yt(c, 'הקליפ') : '') + '</div>' : '') +
                     (String(d.lyrics || '').trim() ? '<div class="dn-lyrics"><b>🎤 מילות השיר</b><pre class="' + (String(d.lyrics).length > 600 ? 'clip' : '') + '">' + esc(String(d.lyrics).replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim()) + '</pre>' + (String(d.lyrics).length > 600 ? '<button class="dn-more-lyrics" type="button">להמשך המילים ⌄</button>' : '') + '</div>' : '') +
                     '</div>' : '') +
                 '</div>';
