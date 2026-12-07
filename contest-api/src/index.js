@@ -82,6 +82,7 @@ export default {
       if (path === '/api/club/abroad-otp' && req.method === 'POST') return json(200, await clubAbroadOtp(ctx, req, await body(req)));
       if (path === '/api/club/register-abroad' && req.method === 'POST') return json(200, await clubRegisterAbroad(ctx, await body(req)));
       if (path === '/api/club/leave' && req.method === 'POST') return json(200, await clubLeave(ctx, await body(req)));
+      if (path === '/api/yt-latest' && req.method === 'GET') return json(200, await ytLatest());
       if (path === '/api/dances' && req.method === 'GET') return new Response(await dancesPage(ctx, new URL(req.url).searchParams.get('page') || ''), { headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
       if (path === '/api/club/login-otp' && req.method === 'POST') return json(200, await clubLoginOtp(ctx, req, await body(req)));
       if (path === '/api/club/login' && req.method === 'POST') return json(200, await clubLogin(ctx, await body(req)));
@@ -472,6 +473,29 @@ async function clubLeave(ctx, b) {
 // ---------------- the dance catalog, kept in memory for 10 minutes ----------------
 // Every direct read costs the database one read per dance (300+); the free plan allows 50,000 a day for the whole app.
 const _dances = {};
+// The channel's newest uploads (YouTube's public feed: the last 15). Read-only, fixed address, public data.
+// The back office lists the ones no dance links to yet ("ריקודים חדשים מיוטיוב").
+const YT_CHANNEL = 'UCIMw4hORPbIio7KrldAz5lA';
+let _yt = null;
+async function ytLatest() {
+  if (_yt && Date.now() - _yt.at < 300e3) return _yt.data;
+  const r = await fetch('https://www.youtube.com/feeds/videos.xml?channel_id=' + YT_CHANNEL);
+  if (!r.ok) throw new HttpError(502, 'יוטיוב לא ענה');
+  const xml = await r.text();
+  const unxml = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const videos = [];
+  for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+    const id = (/<yt:videoId>([A-Za-z0-9_-]{6,20})<\/yt:videoId>/.exec(m[1]) || [])[1];
+    const title = unxml((/<title>([^<]*)<\/title>/.exec(m[1]) || [])[1] || '').slice(0, 200);
+    const published = ((/<published>([0-9T:+.Z-]{10,40})<\/published>/.exec(m[1]) || [])[1] || '');
+    if (id) videos.push({ id, title, published });
+    if (videos.length >= 30) break;
+  }
+  const data = { videos };
+  _yt = { at: Date.now(), data };
+  return data;
+}
+
 async function dancesPage(ctx, token) {
   const c = _dances[token];
   if (c && Date.now() - c.at < 600e3) return c.text;
