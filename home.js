@@ -226,9 +226,10 @@
     // a staff device still goes to the back office, and first-timers get the short walkthrough.
     // Staff device: the app works as usual, with a button to the back office (no forced redirect — they could not get out)
     // Same button for a club member whose phone is on the staff list. Only shows the way in: office.html still asks for an SMS code.
-    const showFab = (on, role) => {
+    const showFab = (on, role, active) => {
         const f = $('staff-fab'); if (!f) return;
-        f.hidden = !getStored() || !(on || isAdminDevice());   // nobody identified in the app: no staff button
+        f.hidden = !getStored() || !(on || isAdminDevice())   // nobody identified in the app: no staff button
+            || (role === 'door' && !active);                  // a scanner switched off (staff list ✓): no button
         f.textContent = on && role === 'guests' ? '🎫 הזמנת אורחים' : '⚙️ משרד אחורי';
         f.href = on && role === 'guests' ? 'guest.html' : 'office.html';
     };
@@ -237,14 +238,14 @@
         let c = {};
         try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* none */ }
         const mine = !!id && c.id === id;
-        showFab(mine && c.staff, c.role);
-        if (!id || mine && c.at && Date.now() - c.at < 600e3) return;
+        showFab(mine && c.staff, c.role, c.active && c.until > Date.now());
+        if (!id || mine && c.at && c.role !== 'door' && Date.now() - c.at < 600e3) return;   // a scanner is asked each time (switched on/off)
         try {
             const r = await fetch('https://club-contest-api.contest-api.workers.dev/api/staff/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId: id }) });
             if (!r.ok) return;
-            const { staff, role } = await r.json();
-            showFab(staff, role);
-            localStorage.setItem(KEY, JSON.stringify({ id, staff, role, at: Date.now() }));
+            const { staff, role, active } = await r.json();
+            showFab(staff, role, active);
+            localStorage.setItem(KEY, JSON.stringify({ id, staff, role, active: !!active, until: Date.now() + 600e3, at: Date.now() }));
         } catch (e) { /* offline */ }
     })();
     if ($('screen-menu').classList.contains('active') && !onbSeen()) setTimeout(openOnb, 600);

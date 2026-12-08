@@ -182,8 +182,21 @@ function requireAdmin(onReady) {
                 // A scanner works only while switched on in the staff list (the rules check the same time)
                 if (staffRole === 'door') {
                     const left = (st && st.activeUntil || 0) - Date.now();
-                    if (left <= 0) { _setAdminDevice(false); await auth.signOut(); errEl.textContent = 'הגישה לסריקה כבויה כרגע. בקשו מהאחראי לסמן ✓ ברשימת הצוות.'; return; }
-                    setTimeout(() => adminSignOut(), Math.min(left, 2e9));
+                    // Switched off: they stay signed in (no new SMS next time) but see only this screen;
+                    // the rules lock the data anyway. It checks again every minute.
+                    if (left <= 0) {
+                        overlay.hidden = true; overlay.style.display = 'none';
+                        const lock = document.createElement('div');
+                        lock.setAttribute('role', 'alert');
+                        lock.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:inherit;direction:rtl';
+                        lock.innerHTML = '<div style="font-size:3rem">⏸</div><b style="font-size:1.3rem">הגישה לסריקה כבויה כרגע</b><p style="margin:0;color:#636e72">כשהאחראי יסמן ✓ ברשימת הצוות, המסך ייפתח לבד.</p>' +
+                            '<button type="button" style="padding:12px 26px;font-size:1.05rem;border-radius:12px;border:0;background:#6c5ce7;color:#fff">בדיקה שוב</button><a href="index.html" style="color:#636e72">חזרה לאפליקציה</a>';
+                        lock.querySelector('button').addEventListener('click', () => location.reload());
+                        document.body.appendChild(lock);
+                        setTimeout(() => location.reload(), 60000);
+                        return;
+                    }
+                    setTimeout(() => location.reload(), Math.min(left + 1000, 2e9));   // time is up: back to the screen above
                 }
                 const pages = _ROLE_PAGES[staffRole];
                 if (pages && !pages.test(location.pathname)) { location.replace(staffRole === 'guests' ? 'guest.html' : 'office.html'); return; }

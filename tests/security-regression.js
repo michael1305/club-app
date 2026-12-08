@@ -174,7 +174,11 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
   check('rules: a scanner works only while switched on (activeUntil in the future)', rulesCode.includes("function doorStaff() { return staffIs('door') && doorActive(); }")
     && rulesCode.includes('until is timestamp && until > request.time'));
   check('rules: a scanner can be switched on for at most ~4 hours', rulesCode.includes("request.resource.data.activeUntil <= request.time + duration.value(270, 'm')"));
-  check('sign-in: a switched-off scanner is signed out', read('admin-auth.js').includes("if (left <= 0) { _setAdminDevice(false); await auth.signOut();"));
+  // (2026-12-08: a switched-off scanner now stays signed in but gets only the lock screen - the data stays locked by the rules check above)
+  { const aa = read('admin-auth.js'), i = aa.indexOf('if (left <= 0) {'), j = aa.indexOf('onReady(app.firestore())');
+    const blk = i < 0 ? '' : aa.slice(i, aa.indexOf('\n                    }\n', i));
+    check('sign-in: a switched-off scanner gets only the lock screen, never the back office', i > 0 && i < j && blk.includes('overlay.hidden = true') && /\n\s*return;\s*$/.test(blk) && !blk.includes('onReady')); }
+  check('worker: the scanner button shows only while switched on', worker.includes("if (out.role === 'door') out.active = Date.parse(st.activeUntil || '') > Date.now();"));
   check('rules: door staff may not write settings', /allow write: if clubStaff\(\) && settingsWriteOk/.test(rulesCode) && !blockOf('match /settings/').match(/write: if[^\n]*doorStaff/));
 }
 

@@ -586,7 +586,11 @@ async function staffCheck(ctx, b) {
   const m = await ctx.fsGet('members/' + id);
   const phone = m && normalizePhone(m.phone);
   const st = phone && await ctx.fsGet('staff/' + phone);
-  return st ? { staff: true, phone, role: st.role || 'admin' } : { staff: false };
+  if (!st) return { staff: false };
+  // a scanner shows the back office button only while switched on (staff list ✓, activeUntil)
+  const out = { staff: true, phone, role: st.role || 'admin' };
+  if (out.role === 'door') out.active = Date.parse(st.activeUntil || '') > Date.now();
+  return out;
 }
 
 async function staffSendOtp(ctx, req, b) {
