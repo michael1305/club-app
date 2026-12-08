@@ -624,12 +624,18 @@ function showMemberDetails(id) {
             ${!member.nfcTag ? `<button class="btn btn-secondary btn-block" style="margin-bottom:10px" onclick="assignNfc('${id}', null, true)">📵 מחיקת כרטיס NFC ישן (הצמד לטלפון)</button>` : ''}
             <button class="btn btn-danger btn-block" style="margin-bottom:18px" onclick="deleteMember('${id}')">🗑️ מחיקה</button>
             <div style="border-top:1px solid #eee;padding-top:12px;line-height:1.9">
-                <p>📞 ${escHtml(member.phone)}</p>
-                ${member.email ? `<p>📧 ${escHtml(member.email)}</p>` : ''}
-                ${member.city ? `<p>🏠 ${escHtml([member.city, member.country].filter(Boolean).join(', '))}</p>` : ''}
+                ${(() => { const np = nameParts(member); return np.last ? `<p>👤 שם פרטי: ${escHtml(np.first)} · משפחה: ${escHtml(np.last)}</p>` : ''; })()}
+                <p>📞 ${escHtml(member.phone)}${member.phoneVerifiedAt ? ' <span class="badge badge-success">אומת ב-SMS</span>' : ''}</p>
+                ${member.email ? `<p>📧 ${escHtml(member.email)}${member.emailVerifiedAt ? ' <span class="badge badge-success">אומת</span>' : ''}</p>` : ''}
+                ${member.city || member.country ? `<p>🏠 ${escHtml([member.city, member.country !== 'ישראל' && member.country].filter(Boolean).join(', '))}</p>` : ''}
                 ${_danceDays(member) ? `<p>💃 רוקד/ת בימים: ${_danceDays(member)}</p>` : ''}
-                ${member.birthDate ? `<p>🎂 תאריך לידה: ${formatDate(new Date(member.birthDate + 'T00:00:00'))}</p>` : ''}
-                <p>📅 הצטרף: ${formatDate(new Date(member.createdAt))}</p>
+                ${member.birthDate ? `<p>🎂 תאריך לידה: ${formatDate(new Date(member.birthDate + 'T00:00:00'))}${_ageFrom(member.birthDate) !== null ? ` (גיל ${_ageFrom(member.birthDate)})` : ''}</p>` : ''}
+                <p>📅 הצטרף: ${formatDate(new Date(member.createdAt))}${member.registeredSelf ? ' · נרשם באפליקציה' : ''}</p>
+                ${member.termsAt ? `<p>📜 אישר תנאים: ${formatDate(new Date(member.termsAt))}${member.termsVote ? ' (כולל הצבעה)' : ''}</p>` : ''}
+                ${(() => {
+                    const ch = member.marketingConsent === true ? [member.mailSms !== false && 'SMS', member.mailWhatsapp !== false && 'וואטסאפ'].filter(Boolean) : [];
+                    return `<p>📣 דיוור: ${ch.length ? ch.join(' + ') + (member.consentAt ? ` (אישר ב-${formatDate(new Date(member.consentAt))})` : '') : 'לא אישר'}</p>`;
+                })()}
                 <p>💰 שילם סה"כ: ₪${totalPaid}</p>
                 <p>🚪 כניסות בפועל: ${allCheckins.length}</p>
                 <p>⭐ כניסה חופשית: ${num(member.vipSlots) > 0 ? `<span class="badge badge-warning">${num(member.vipSlots)} ${member.vipSlots>1?'אנשים':'אדם'}</span>` : 'לא'}</p>
