@@ -81,6 +81,14 @@
     </div>
     <div id="winner"></div>
 
+    <details class="box" style="margin-top:12px">
+      <summary>🗳️ מי הצביע — ביטול הצבעה (<span id="vl-n">0</span>)</summary>
+      <p class="muted" style="margin:4px 0 8px">ביטול מוחק את ההצבעה של האדם, והוא יוכל להצביע שוב מההתחלה.</p>
+      <div class="tools"><input id="vl-q" placeholder="🔍 חיפוש לפי שם, יישוב או טלפון"></div>
+      <table><thead><tr><th>שם</th><th>יישוב</th><th>טלפון</th><th>מתי</th><th></th></tr></thead><tbody id="vl-rows"></tbody></table>
+      <p class="muted" id="vl-more"></p>
+    </details>
+
     <details class="box" style="margin-top:12px" open>
       <summary>📊 <span id="res-title">תוצאות הצבעת הקהל</span></summary>
       <div class="tools" id="vote-f" role="group" aria-label="סינון לפי צורה"><button type="button" class="switch on" data-f="" aria-pressed="true">הכל</button> <button type="button" class="switch" data-f="מעגל" aria-pressed="false">מעגלים</button> <button type="button" class="switch" data-f="זוגות" aria-pressed="false">זוגות</button> <button type="button" class="switch" data-f="שורות" aria-pressed="false">שורות</button></div>
@@ -254,6 +262,30 @@ function ytId(s) {
   return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(s) ? s : '');
 }
 // voteCfg.testing stays on when the testing stage is closed, so its results keep showing until the public stage opens
+// Who voted, with a button that cancels the vote (deletes contestVoters/{phone}; admins only, per firestore.rules)
+function renderVoterList() {
+  const q = $('vl-q').value.trim().toLowerCase();
+  const all = allVoters.filter(v => v.votedAt).sort((a, b) => String(b.votedAt).localeCompare(String(a.votedAt)));
+  const hit = all.filter(v => !q || [v.name, v.city, v.phone].some(x => String(x || '').toLowerCase().includes(q)));
+  $('vl-n').textContent = all.length;
+  const when = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  $('vl-rows').innerHTML = hit.slice(0, 100).map(v => `<tr><td>${esc(v.name || '')}${v.test ? ' <span class="muted">(בדיקה)</span>' : ''}</td><td>${esc(v.city || '')}</td><td dir="ltr">${esc(v.phone)}</td><td>${esc(when(v.votedAt))}</td>
+    <td><button type="button" class="switch" data-cancel="${esc(v.phone)}">ביטול הצבעה</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">אין</td></tr>';
+  $('vl-more').textContent = hit.length > 100 ? 'מוצגים 100 מתוך ' + hit.length + ' — אפשר לחפש' : '';
+}
+$('vl-q').oninput = renderVoterList;
+$('vl-rows').addEventListener('click', async e => {
+  const b = e.target.closest('[data-cancel]'); if (!b) return;
+  const v = allVoters.find(x => x.phone === b.dataset.cancel); if (!v) return;
+  if (!confirm('לבטל את ההצבעה של ' + (v.name || v.phone) + '? ההצבעה תימחק, והוא יוכל להצביע שוב.')) return;
+  b.disabled = true; status('מבטל…');
+  try {
+    await db.collection('contestVoters').doc(v.phone).delete();
+    allVoters = allVoters.filter(x => x !== v);
+    status('✓ ההצבעה של ' + (v.name || v.phone) + ' בוטלה — אפשר להצביע שוב');
+  } catch (err) { b.disabled = false; status('שגיאה: ' + err.message); }
+  renderVote();
+});
 const setVoters = snap => { allVoters = snap.docs.map(x => ({ phone: x.id, ...x.data() })); };
 const voteStage = () => !voteCfg.open ? 'closed' : voteCfg.testing ? 'testing' : 'open';
 let voteFilter = '';   // results: all / one dance form
@@ -266,6 +298,7 @@ $('vote-f').addEventListener('click', e => {
 function renderVote() {
   const st = voteStage();
   voters = voteCfg.testing ? allVoters : allVoters.filter(v => !v.test);   // test votes count only in the testing stage
+  renderVoterList();
   $('res-title').textContent = voteCfg.testing ? 'תוצאות הבדיקות (יימחקו כשפותחים לקהל)' : 'תוצאות הצבעת הקהל';
   document.querySelectorAll('[data-stage]').forEach(b => {
     b.className = 'switch' + (b.dataset.stage !== st ? '' : st === 'closed' ? ' off' : st === 'testing' ? ' test' : ' on');

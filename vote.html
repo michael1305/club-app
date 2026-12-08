@@ -361,6 +361,7 @@
     <div class="card" id="done-sum-card" hidden><div id="done-sum"></div></div>
     <a id="home-btn" class="btn" href="index.html">חזרה לאפליקציה</a>
     <button id="again" class="btn ghost" type="button" hidden>🧪 הצבעה נוספת (בדיקה)</button>
+    <button id="revote" class="link" type="button">הצוות ביטל לך את ההצבעה? להצבעה מחדש</button>
   </section>
 
   <footer>gadibitton · מצעד ריקודי העם הארצי 2026<br><a href="accessibility.html">הצהרת נגישות</a> · <a href="privacy.html">פרטיות</a></footer>
@@ -663,9 +664,13 @@ $('cal-ics').href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent([
   'SUMMARY:' + EV.title, 'LOCATION:' + EV.where.replace(/,/g, '\\,'), 'DESCRIPTION:' + EV.details,
   'BEGIN:VALARM', 'TRIGGER:-PT3H', 'ACTION:DISPLAY', 'DESCRIPTION:' + EV.title, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'
 ].join('\r\n'));
+// After the team cancelled a vote in the back office: start over. Safe for anyone — the server
+// still refuses a second vote from a phone whose vote was not cancelled.
+$('revote').onclick = () => { S = { round: S.round, name: S.name, phone: S.phone, email: S.email || '', city: S.city, token: '', picks: { circle: [], couple: [], line: [] }, voted: false }; keep(); location.reload(); };
 $('again').onclick = () => { S = { round: S.round, name: S.name, phone: S.phone, email: S.email || '', city: S.city, token: '', picks: { circle: [], couple: [], line: [] }, voted: false }; keep(); show('s-welcome'); };
 function showDone() {
   $('again').hidden = !S.test;
+  $('revote').hidden = !!S.test;
   const has = total() > 0;
   $('done-sum-card').hidden = !has;
   if (has) { renderSummary($('done-sum')); $('done-sum').insertAdjacentHTML('afterbegin', '<b class="gold display" style="font-size:20px">ההצבעה שלך</b>'); }
