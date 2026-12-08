@@ -113,6 +113,10 @@
         .stf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
         .stf > div { flex: 1 1 100%; min-width: 0; } .stf-opts { display: flex; flex-wrap: wrap; gap: 8px; } .stf select { width: auto; flex: 1 1 40%; padding: 8px; }
         .stf small { display: block; color: #2e7d32; } .stf small.no { color: #c8202f; }
+        details.stf { display: block; padding: 0; } details.stf > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 12px 4px; font-size: 1.05rem; }
+        details.stf > summary::-webkit-details-marker { display: none; } details.stf > summary::after { content: '‹'; margin-inline-start: auto; color: #999; font-size: 1.3rem; transition: transform .2s; } details.stf[open] > summary::after { transform: rotate(-90deg); }
+        .stf-body { display: flex; flex-direction: column; gap: 10px; padding: 0 4px 14px; } .stf-group { margin: 18px 0 4px; font-size: 1rem; color: #636e72; }
+        .stf-tag { font-size: 0.78rem; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #f1f2f6; color: #636e72; } .stf-tag.on { background: #e3f6e8; color: #2e7d32; }
         .stf-on { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; font-weight: 700; padding: 8px 10px; border-radius: 10px; background: #f1f2f6; cursor: pointer; }
         .stf-on input { width: 26px; height: 26px; margin: 0; } .stf-on.on { background: #e3f6e8; color: #2e7d32; }
         #stf-form { margin-top: 16px; }
@@ -745,6 +749,7 @@
     const LANDINGS = [['home', 'נפתח בראשי'], ['club', 'נפתח במועדון'], ['guests', 'נפתח באורחים']];
     const pick = (phone, key, opts, v) => '<select data-phone="' + esc(phone) + '" data-key="' + key + '" aria-label="' + (key === 'role' ? 'הרשאה' : 'עמוד פתיחה') + '">' +
         opts.map(o => '<option value="' + o[0] + '"' + ((v || opts[0][0]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+    const _stfOpen = new Set();   // rows left open stay open when the list reloads after a change
     async function loadStaff() {
         const u = firebase.app('admin').auth().currentUser, me = adminWho(u);
         try {
@@ -758,10 +763,22 @@
             const owner = OWNER_UIDS.includes(u.uid) || rows.some(r => r.phone === me && r.owner);
             $('stf-form').hidden = !owner;
             $('stf-title').textContent = 'מי בצוות עכשיו (' + rows.length + ')';
-            $('stf-list').innerHTML = rows.map(r => '<div class="stf"><div><b>' + esc(r.name) + '</b> <span dir="ltr">' + esc(r.phone) + '</span><small' + (r.member ? '' : ' class="no"') + '>' +
-                (r.owner ? 'גישה מלאה, כולל ניהול הצוות · ' : owner ? '' : (ROLES.find(o => o[0] === roleOf(r)) || ['', ''])[1] + ' · ') + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
-                (owner && !r.owner ? '<div class="stf-opts">' + (roleOf(r) === 'door' ? doorSwitch(r) : '') + pick(r.phone, 'role', ROLES, roleOf(r)) + pick(r.phone, 'landing', LANDINGS, r.landing) +
-                    '<button class="btn light" type="button" data-nm="' + esc(r.phone) + '" aria-label="שינוי שם">✏️</button><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button></div>' : '') + '</div>').join('') || '<p class="hint">עדיין אין אף אחד ברשימה. מוסיפים כאן למעלה.</p>';
+            // Names only; a tap opens the details. Scanners first, in their own group.
+            const row = r => {
+                const roleTxt = r.owner ? 'גישה מלאה, כולל ניהול הצוות' : (ROLES.find(o => o[0] === roleOf(r)) || ['', ''])[1];
+                const doorOn = roleOf(r) === 'door' && doorUntil(r) > Date.now();
+                const tag = roleOf(r) === 'door' ? '<span class="stf-tag' + (doorOn ? ' on' : '') + '">' + (doorOn ? 'פעיל עד ' + hhmm(doorUntil(r)) : 'כבוי') + '</span>' : '';
+                return '<details class="stf"' + (_stfOpen.has(r.phone) ? ' open' : '') + ' data-row="' + esc(r.phone) + '"><summary><b>' + esc(r.name) + '</b>' + tag + '</summary><div class="stf-body">' +
+                    '<div><span dir="ltr">' + esc(r.phone) + '</span><small' + (r.member ? '' : ' class="no"') + '>' + esc(roleTxt) + ' · ' + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
+                    (owner && !r.owner ? '<div class="stf-opts">' + (roleOf(r) === 'door' ? doorSwitch(r) : '') + pick(r.phone, 'role', ROLES, roleOf(r)) + pick(r.phone, 'landing', LANDINGS, r.landing) +
+                        '<button class="btn light" type="button" data-nm="' + esc(r.phone) + '" aria-label="שינוי שם">✏️</button><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button></div>' : '') +
+                    '</div></details>';
+            };
+            const byName = (x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'he');
+            const doors = rows.filter(r => roleOf(r) === 'door').sort(byName), others = rows.filter(r => roleOf(r) !== 'door').sort(byName);
+            $('stf-list').innerHTML = !rows.length ? '<p class="hint">עדיין אין אף אחד ברשימה. מוסיפים כאן למעלה.</p>' :
+                (doors.length ? '<h3 class="stf-group">🔍 סורקי כניסות (' + doors.length + ')</h3>' + doors.map(row).join('') : '') +
+                (others.length ? '<h3 class="stf-group">👥 צוות (' + others.length + ')</h3>' + others.map(row).join('') : '');
         } catch (e) { $('stf-list').innerHTML = '<p class="hint">הרשימה לא נטענה: ' + esc(e.code || e.message) + '</p>'; }
     }
     $('stf-form').addEventListener('submit', async e => {
@@ -777,6 +794,7 @@
             loadStaff();
         } catch (err) { $('stf-msg').textContent = 'ההוספה נכשלה: ' + (err.code || err.message); }
     });
+    $('stf-list').addEventListener('toggle', e => { const d = e.target.closest && e.target.closest('details[data-row]'); if (d) d.open ? _stfOpen.add(d.dataset.row) : _stfOpen.delete(d.dataset.row); }, true);
     $('stf-list').addEventListener('change', async e => {
         const dr = e.target.closest('[data-door]');
         if (dr) {
