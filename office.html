@@ -795,7 +795,9 @@
         $('who').textContent = $('who-home').textContent = adminWho(u);
         // Opened without a section: start where this person works
         if (!location.hash && staffLanding === 'guests' && may('club')) { location.replace('guest.html'); return; }
-        const first = location.hash.replace('#', '') || (may(staffLanding) ? staffLanding : 'home');
+        // Allowed only one section (e.g. "מועדון בלבד"): straight into it, no extra tap on "ראשי"
+        const only = Object.keys(TITLES).filter(p => p !== 'home' && p !== 'signups' && may(p));
+        const first = location.hash.replace('#', '') || (only.length === 1 ? only[0] : may(staffLanding) ? staffLanding : 'home');
         if (first !== 'home') { try { history.replaceState({ page: 'home' }, '', '#home'); history.pushState({ page: first }, '', '#' + first); } catch (e) {} }
         go(first, true);
         if (first === 'dances') loadDancesAdmin();
