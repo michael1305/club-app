@@ -628,7 +628,7 @@ function showMemberDetails(id) {
                 <p>📞 ${escHtml(member.phone)}${member.phoneVerifiedAt ? ' <span class="badge badge-success">אומת ב-SMS</span>' : ''}</p>
                 ${member.email ? `<p>📧 ${escHtml(member.email)}${member.emailVerifiedAt ? ' <span class="badge badge-success">אומת</span>' : ''}</p>` : ''}
                 ${member.city || member.country ? `<p>🏠 ${escHtml([member.city, member.country !== 'ישראל' && member.country].filter(Boolean).join(', '))}</p>` : ''}
-                ${_danceDays(member) ? `<p>💃 רוקד/ת בימים: ${_danceDays(member)}</p>` : ''}
+                <p>💃 ימי ריקוד מועדפים: ${_danceDays(member) || '<span style="color:var(--text-light)">לא צוין</span>'}</p>
                 ${member.birthDate ? `<p>🎂 תאריך לידה: ${formatDate(new Date(member.birthDate + 'T00:00:00'))}${_ageFrom(member.birthDate) !== null ? ` (גיל ${_ageFrom(member.birthDate)})` : ''}</p>` : ''}
                 <p>📅 הצטרף: ${formatDate(new Date(member.createdAt))}${member.registeredSelf ? ' · נרשם באפליקציה' : ''}</p>
                 ${member.termsAt ? `<p>📜 אישר תנאים: ${formatDate(new Date(member.termsAt))}${member.termsVote ? ' (כולל הצבעה)' : ''}</p>` : ''}
