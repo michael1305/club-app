@@ -360,6 +360,16 @@ function nameParts(m) {
     const last = m.lastName && full.endsWith(' ' + m.lastName) ? m.lastName : full.includes(' ') ? full.slice(full.lastIndexOf(' ') + 1) : '';
     return { first: full.slice(0, full.length - last.length).trim(), last };
 }
+// The member form's city: empty, a town abroad as typed, or a town in Israel as it is on the official list (cities.js).
+// null = typed something that is not a town on the list (a toast says so).
+function readCity(inputId, countryId) {
+    const el = document.getElementById(inputId), typed = el.value.trim();
+    if (!typed || document.getElementById(countryId).value !== 'ישראל') return typed.slice(0, 60);
+    const c = cityName(typed);
+    if (!c) { el.classList.add('error'); el.focus(); showToast('לא מצאנו יישוב בשם הזה. הקלידו 2 אותיות ובחרו מהרשימה'); return null; }
+    el.value = c;
+    return c;
+}
 // The two name fields of a member form → what is saved on the card
 function readName(prefix) {
     const v = id => document.getElementById(prefix + id).value.trim().replace(/\s+/g, ' ');
@@ -561,13 +571,15 @@ function addMember() {
     const dupPhone = findMemberByPhone(phone, null);
     if (dupPhone) { showToast(`מספר הטלפון כבר שייך ל${dupPhone.name}`); return; }
 
+    const city = readCity('member-city', 'member-country');
+    if (city === null) return;
     const member = {
         id: generateId(),
         name,
         lastName,
         phone,
         email,
-        city: document.getElementById('member-city').value.trim(),
+        city,
         country: document.getElementById('member-country').value,
         birthDate,
         photo: pendingPhotoData,
@@ -769,13 +781,15 @@ function updateMember(id) {
     const dupPhone = findMemberByPhone(phone, id);
     if (dupPhone) { showToast(`מספר הטלפון כבר שייך ל${dupPhone.name}`); return; }
 
+    const city = readCity('edit-city', 'edit-country');
+    if (city === null) return;
     const updated = {
         ...member,
         name,
         lastName,
         phone,
         email: document.getElementById('edit-email').value.trim(),
-        city: document.getElementById('edit-city').value.trim(),
+        city,
         country: document.getElementById('edit-country').value,
         birthDate,
         photo: pendingPhotoData

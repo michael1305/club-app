@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
-    <script src="i18n.js?v=50"></script>
+    <script src="i18n.js?v=51"></script>
     <script src="keyboard.js?v=3"></script>
-    <script src="cities.js?v=5"></script>
+    <script src="cities.js?v=6"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=21">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
@@ -529,7 +529,8 @@
                 const phone = document.getElementById('reg-phone').value.trim();
                 const email = document.getElementById('reg-email').value.trim();
                 const birthDate = document.getElementById('reg-birthdate').value, abroad = isAbroad();
-                const city = abroad ? '' : document.getElementById('reg-city').value.trim().slice(0, 60);
+                const typedCity = abroad ? '' : document.getElementById('reg-city').value.trim();
+                const city = abroad ? '' : cityName(typedCity);   // only a town on the official list, written the list's way
                 let valid = true;
 
                 [['first', first, 'נא להזין שם פרטי'], ['last', last, 'נא להזין שם משפחה']].forEach(([k, v, empty]) => {
@@ -542,7 +543,9 @@
 
                 if (!checkPhone()) valid = false;
 
-                const cityOk = abroad || (city.length >= 2 && !/\d/.test(city));   // a name, not a number
+                const cityOk = abroad || !!city;
+                if (city) document.getElementById('reg-city').value = city;
+                document.getElementById('err-city').textContent = typedCity ? 'לא מצאנו יישוב בשם הזה. הקלידו 2 אותיות ובחרו מהרשימה' : 'נא להזין יישוב מגורים';
                 document.getElementById('err-city').classList.toggle('show', !cityOk);
                 document.getElementById('reg-city').classList.toggle('error', !cityOk);
                 if (!cityOk) valid = false;
