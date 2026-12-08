@@ -275,7 +275,7 @@
     // "admin" Firebase app session from admin-auth.js).
     // ?v= forces a fresh copy (an old cached admin.html broke out of the frame)
     const FV = '13';
-    const FRAMES = { club: 'admin.html?full=1&v=' + FV, signups: 'admin.html?full=1&dash=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
+    const FRAMES = { signups: 'admin.html?full=1&dash=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
     const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', signups: 'נרשמים', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
     let db = null;
 
@@ -289,6 +289,9 @@
 
     function go(page, fromHistory) {
         if (!TITLES[page] || !may(page)) page = 'home';
+        // The club screen opens on its own, not in a frame: Chrome allows NFC only there.
+        // This entry becomes "ראשי", so the phone's Back from the club returns here (no loop).
+        if (page === 'club') { try { history.replaceState({ page: 'home' }, '', '#home'); } catch (e) {} location.assign('admin.html'); return; }
         document.querySelectorAll('.nav[data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === page));
         document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== 'page-' + page; });
         $('shell').classList.toggle('at-home', page === 'home');
