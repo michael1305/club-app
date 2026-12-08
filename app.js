@@ -39,6 +39,7 @@ function _initFirebase() {
     requireAdmin(db => {
         _db = db;
         _db.enablePersistence().catch(() => {});
+        if (_isDoor()) { _startDoor(); return; }
         _db.collection('settings').doc('main').onSnapshot(snap => {
             if (snap.exists) {
                 _cloudSettings = snap.data();
@@ -95,6 +96,15 @@ function _initFirebase() {
         if (typeof _startPush === 'function') _startPush();
         if (typeof _startDeletionRequests === 'function') _startDeletionRequests();
     });
+}
+
+// Door scanner: only what the scan needs (the rules allow it nothing more)
+function _startDoor() {
+    _db.collection('settings').doc('main').onSnapshot(snap => { if (snap.exists) { _cloudSettings = snap.data(); loadSettings(); } }, () => {});
+    _db.collection('members').onSnapshot(snap => { _members = _safeDocs(snap); _indexDoorCodes(); _onDataChange(); }, () => {});
+    _db.collection('checkins').onSnapshot(snap => { _checkins = _safeDocs(snap); _onDataChange(); }, () => {});
+    _db.collection('guestcheckins').onSnapshot(snap => { _guestCheckins = _safeDocs(snap); _onDataChange(); }, () => {});
+    showPage('checkin');
 }
 
 // One-time (per device) fill of the public indexes for data that existed before them.
@@ -274,7 +284,12 @@ function extractMemberIdFromText(text) {
 }
 
 // ===== NAVIGATION =====
+// "סורק כניסות בלבד": the scan page only. The database rules are what limit them (take 1-2 entries
+// off a card and record the entry); hiding the rest here only keeps the screen simple.
+function _isDoor() { return typeof staffRole !== 'undefined' && staffRole === 'door'; }
+
 function showPage(page) {
+    if (_isDoor()) page = 'checkin';
     if (page !== 'checkin') {
         stopQrScanner();
     }
@@ -568,6 +583,7 @@ function addMember() {
 }
 
 function showMemberDetails(id) {
+    if (_isDoor()) return;
     const member = getMembers().find(m => m.id === id);
     if (!member) return;
 

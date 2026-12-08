@@ -37,7 +37,7 @@ let staffOwner = false;  // may delete sales and entries for good (staffOwner() 
 let staffTeam = false;   // may see the staff list (staffViewer() in firestore.rules)
 const _TEAM_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];
 let staffRole = 'admin', staffLanding = 'home';   // landing: the page office.html opens on
-const _ROLE_PAGES = { guests: /guest\.html$/, club: /\/(office|admin|guest)\.html$/, content: /\/(office|contest-admin)\.html$/ };
+const _ROLE_PAGES = { door: /\/(office|admin)\.html$/,guests: /guest\.html$/, club: /\/(office|admin|guest)\.html$/, content: /\/(office|contest-admin)\.html$/ };
 
 // Who is signed in, for display: the phone (SMS users are s<phone>-xxxx@club-staff.local) or the email
 function adminWho(user) {
@@ -181,6 +181,7 @@ function requireAdmin(onReady) {
                 const pages = _ROLE_PAGES[staffRole];
                 if (pages && !pages.test(location.pathname)) { location.replace(staffRole === 'guests' ? 'guest.html' : 'office.html'); return; }
                 document.documentElement.classList.toggle('guests-only', staffRole === 'guests');
+                document.documentElement.classList.toggle('door-only', staffRole === 'door');
             }
             else if (!_PASSWORD_UIDS.includes(user.uid)) {   // an old password login, possibly still open on this device
                 _setAdminDevice(false); await auth.signOut();

@@ -157,5 +157,22 @@ check('worker: yt-latest fetches only the fixed channel feed', worker.includes("
   check('rules: ignored YouTube entry is a video id with a short title only', yi.includes("videoId.matches('^[A-Za-z0-9_-]{6,20}$')") && yi.includes("hasOnly(['title', 'at'])")); }
 check('office: YouTube titles are escaped before they are shown', read('office.html').includes("'<span>' + esc(v.title)"));
 
+// 2026-12-08: "סורק כניסות בלבד" (door) staff: scan only - take 1 or 2 entries off a card, never add, never cancel, no money
+{
+  const blockOf = m => { const i = rulesCode.indexOf(m); return i < 0 ? '' : rulesCode.slice(i, rulesCode.indexOf('\n    }', i)); };
+  const doorLines = rulesCode.split('\n').filter(l => l.includes('doorStaff()') && !l.includes('function doorStaff'));
+  const mem = blockOf('match /members/{memberId}');
+  check('rules: door staff change only the balance of a member, down by 1 or 2, never below 0',
+    mem.includes("doorStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])")
+    && mem.includes('request.resource.data.balance >= 0')
+    && mem.includes("(request.resource.data.balance == resource.data.get('balance', 0) - 1 || request.resource.data.balance == resource.data.get('balance', 0) - 2)"));
+  check('rules: door staff never delete, never touch payments, staff, promotions, push or the member log',
+    !doorLines.some(l => /delete/.test(l))
+    && ['match /payments/', 'match /staff/', 'match /promotions/', 'match /pushMessages/', 'match /memberLog/', 'match /guests/'].every(m => !blockOf(m).includes('doorStaff()')));
+  check('rules: door staff cannot cancel an entry', /doorStaff\(\) && checkinCreateOk\(request\.resource\.data, checkinId\) && !\('canceledAt' in request\.resource\.data\)/.test(rulesCode)
+    && /function doorCheckinUpdateOk[\s\S]*?hasOnly\(\['entryType', 'terminal'\]\)/.test(rulesCode));
+  check('rules: door staff may not write settings', /allow write: if clubStaff\(\) && settingsWriteOk/.test(rulesCode) && !blockOf('match /settings/').match(/write: if[^\n]*doorStaff/));
+}
+
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll security checks passed');
 process.exit(failed ? 1 : 0);

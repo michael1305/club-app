@@ -18,6 +18,11 @@
         /* ?dash=1 (back office "נרשמים" tile): only the sign-up dashboard */
         .dash-only .top-bar, .dash-only .bottom-nav, .dash-only #page-reports .report-card:not(#signup-dash) { display: none !important; }
         .dash-only #app { padding-top: 0; padding-bottom: 0; }
+        /* "סורק כניסות בלבד": the scan page only (the database rules are what actually limit them) */
+        .door-only .bottom-nav, .door-only .top-bar .icon-btn[onclick*="settings"],
+        .door-only button[onclick*="showAddEntriesFor"], .door-only button[onclick*="showMemberDetails"],
+        .door-only button[onclick*="showPunchCardSwap"], .door-only button[onclick*="cancelCheckin"],
+        .door-only button[onclick*="assignNfc"] { display: none !important; }
     </style>
     <script>if (/[?&]dash=1(&|$)/.test(location.search)) document.documentElement.classList.add('dash-only');</script>
     <script>
@@ -370,9 +375,9 @@
     <script src="qrcode.min.js"></script>
     <script src="ask.js?v=1"></script>
     <script src="keyboard.js?v=2"></script>
-<script src="admin-auth.js?v=16"></script>
+<script src="admin-auth.js?v=17"></script>
     <script src="cities.js?v=5"></script>
-    <script src="app.js?v=179"></script>
+    <script src="app.js?v=180"></script>
     <script src="admin-promos.js?v=2"></script>
     <script src="admin-requests.js?v=3"></script>
     <script src="admin-push.js?v=4"></script>

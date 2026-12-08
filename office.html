@@ -245,7 +245,7 @@
                     <h2>הוספת איש צוות</h2>
                     <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
                     <div class="field"><span>טלפון נייד</span><input type="text" inputmode="tel" id="stf-phone" maxlength="20" dir="ltr" required></div>
-                    <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="team">גישה מלאה + רואה את הצוות</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option></select></div>
+                    <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="team">גישה מלאה + רואה את הצוות</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option><option value="door">סורק כניסות בלבד</option></select></div>
                     <div class="field"><span>עמוד פתיחה</span><select id="stf-landing"><option value="home">נפתח בראשי</option><option value="club">נפתח במועדון</option><option value="guests">נפתח באורחים</option></select></div>
                     <button class="btn red" type="submit">➕ הוספה לצוות</button>
                 </form>
@@ -265,7 +265,7 @@
 
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
-<script src="admin-auth.js?v=16"></script>
+<script src="admin-auth.js?v=17"></script>
 <script src="dance-fill.js?v=3"></script>
 <script>
 (function () {
@@ -280,7 +280,7 @@
     let db = null;
 
     // Sections per permission (admin: everything)
-    const ROLE_SECTIONS = { club: ['home', 'club', 'signups'], content: ['home', 'content', 'dances', 'site', 'contest'] };
+    const ROLE_SECTIONS = { door: ['home', 'club'], club: ['home', 'club', 'signups'], content: ['home', 'content', 'dances', 'site', 'contest'] };
     const may = page => page === 'staff' ? staffTeam : !ROLE_SECTIONS[staffRole] || ROLE_SECTIONS[staffRole].includes(page);
     function applyRole() {
         document.querySelectorAll('[data-page], [data-go]').forEach(el => { el.hidden = !may(el.dataset.page || el.dataset.go); });
@@ -730,7 +730,7 @@
     // ---------- staff list: staff/{phone} (firestore.rules staffOwner() decides who may edit) ----------
     const normPhone = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return /^05\d{8}$/.test(d) ? d : ''; };
     const OWNER_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];   // same as staffOwner() in firestore.rules
-    const ROLES = [['admin', 'גישה מלאה'], ['team', 'גישה מלאה + רואה את הצוות'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד']];
+    const ROLES = [['admin', 'גישה מלאה'], ['team', 'גישה מלאה + רואה את הצוות'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד'], ['door', 'סורק כניסות בלבד']];
     // "team" is saved as role admin + team:true
     const roleOf = r => r.team && (r.role || 'admin') === 'admin' ? 'team' : r.role || 'admin';
     const roleData = v => ({ role: v === 'team' ? 'admin' : v, team: v === 'team' });

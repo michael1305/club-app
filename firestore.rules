@@ -63,7 +63,8 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/staffAuth/$(request.auth.uid)).data.phone;
     }
     // role: 'admin' (everything, the default), 'club' (members, payments, check-ins, guests, promotions, push),
-    // 'content' (app content, dances, dance site, contest) or 'guests' (only what guest.html does)
+    // 'content' (app content, dances, dance site, contest), 'guests' (only what guest.html does)
+    // or 'door' (only the door scan: find a member, take 1-2 entries off the card, record the entry)
     function staffIs(role) {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'password'
@@ -73,6 +74,7 @@ service cloud.firestore {
     }
     function isStaff() { return staffIs('admin'); }
     function guestStaff() { return staffIs('guests'); }
+    function doorStaff() { return staffIs('door'); }
     function clubStaff() { return isAdmin() || staffIs('club'); }
     // Everything except the club (members, payments, check-ins)
     function contentStaff() { return isAdmin() || staffIs('content'); }
@@ -94,7 +96,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'owner', 'role', 'team', 'landing', 'addedAt'])
         && request.resource.data.get('team', false) is bool
         && request.resource.data.get('landing', 'home') in ['home', 'club', 'guests']
-        && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests']
+        && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests', 'door']
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
         && (!('owner' in request.resource.data) || request.resource.data.owner is bool)
         && isDateishBounded(request.resource.data.addedAt, 40);
@@ -198,7 +200,7 @@ service cloud.firestore {
     // team via deletionRequests below). The admin can always delete.
     match /members/{memberId} {
       allow get: if signedIn();
-      allow list: if clubStaff() || guestStaff();   // guest.html marathon picker
+      allow list: if clubStaff() || guestStaff() || doorStaff();   // guest.html marathon picker; door scan finds the member
       allow list: if contestBot() && request.query.limit <= 5;   // Worker: find a member by phone (club/login)
       // a member who leaves: through the Worker (club/leave), which also frees the phone number
       allow delete: if clubStaff() || (contestBot() && resource.data.get('balance', 0) == 0);
@@ -221,12 +223,20 @@ service cloud.firestore {
            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','lastName','email','city','country','danceDays','photo','birthDate','marketingConsent','consentText','consentAt','phoneVerifiedAt','emailVerifiedAt'])
            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['birthDate']) || resource.data.get('birthDate', '') in ['', null])
         || guestStaff() && memberUpdateOk(request.resource.data, resource.data, memberId)
-           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marathonSlots']);
+           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marathonSlots'])
+        // door scan: only takes 1 (single) or 2 (couple) entries off the card, never adds and never below 0
+        || doorStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+           && request.resource.data.balance is number && resource.data.get('balance', 0) is number
+           && request.resource.data.balance >= 0
+           && (request.resource.data.balance == resource.data.get('balance', 0) - 1 || request.resource.data.balance == resource.data.get('balance', 0) - 2);
 
       // A member's own check-in history (copy of top-level checkins, written by the admin app).
       match /checkins/{checkinId} {
         allow read: if signedIn();
         allow create, update: if clubStaff();
+        // door scan: records an entry (never a cancel); a VIP scanned again changes only how many came
+        allow create: if doorStaff() && checkinCreateOk(request.resource.data, checkinId) && !('canceledAt' in request.resource.data);
+        allow update: if doorStaff() && doorCheckinUpdateOk(request.resource.data, resource.data, checkinId);
         // removed together with the member's own account (only when nothing is owed)
         allow delete: if clubStaff() || (signedIn()
           && get(/databases/$(database)/documents/members/$(memberId)).data.get('balance', 0) == 0);
@@ -313,11 +323,21 @@ service cloud.firestore {
         && (!changed.hasAny(['terminal']) || (newData.terminal is string && newData.terminal.size() < 100));
     }
 
+    // door scan: only a VIP entry scanned again, and only how many came (no cancel, no other type)
+    function doorCheckinUpdateOk(newData, oldData, checkinId) {
+      return checkinUpdateOk(newData, oldData, checkinId)
+        && newData.diff(oldData).affectedKeys().hasOnly(['entryType', 'terminal'])
+        && oldData.entryType in ['vip-single','vip-couple','vip-triple']
+        && newData.entryType in ['vip-single','vip-couple','vip-triple'];
+    }
+
     match /checkins/{checkinId} {
-      allow read: if clubStaff();
+      allow read: if clubStaff() || doorStaff();
       allow delete: if staffOwner();
-      allow create: if clubStaff() && checkinCreateOk(request.resource.data, checkinId);
-      allow update: if clubStaff() && checkinUpdateOk(request.resource.data, resource.data, checkinId);
+      allow create: if clubStaff() && checkinCreateOk(request.resource.data, checkinId)
+        || doorStaff() && checkinCreateOk(request.resource.data, checkinId) && !('canceledAt' in request.resource.data);
+      allow update: if clubStaff() && checkinUpdateOk(request.resource.data, resource.data, checkinId)
+        || doorStaff() && doorCheckinUpdateOk(request.resource.data, resource.data, checkinId);
     }
 
     // ---------------- guests (temporary, 48h) ----------------
@@ -367,8 +387,9 @@ service cloud.firestore {
 
     match /guestcheckins/{gcId} {
       allow read, delete: if clubStaff();
-      allow create: if clubStaff() && guestCheckinCreateOk(request.resource.data, gcId);
-      allow update: if clubStaff() && guestCheckinUpdateOk(request.resource.data, resource.data, gcId);
+      allow read: if doorStaff();   // door scan: was this VIP already marked tonight
+      allow create: if (clubStaff() || doorStaff()) && guestCheckinCreateOk(request.resource.data, gcId);
+      allow update: if (clubStaff() || doorStaff()) && guestCheckinUpdateOk(request.resource.data, resource.data, gcId);
     }
 
     // ---------------- memberLog (admin action audit trail) ----------------
@@ -683,7 +704,7 @@ service cloud.firestore {
     }
 
     match /settings/{docId} {
-      allow read: if clubStaff();
+      allow read: if clubStaff() || doorStaff();
       allow write: if clubStaff() && settingsWriteOk(request.resource.data);
     }
   }
