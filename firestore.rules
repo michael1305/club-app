@@ -74,7 +74,12 @@ service cloud.firestore {
     }
     function isStaff() { return staffIs('admin'); }
     function guestStaff() { return staffIs('guests'); }
-    function doorStaff() { return staffIs('door'); }
+    // A scanner works only while switched on in the staff list (activeUntil, at most ~4 hours ahead)
+    function doorStaff() { return staffIs('door') && doorActive(); }
+    function doorActive() {
+      let until = get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('activeUntil', null);
+      return until is timestamp && until > request.time;
+    }
     function clubStaff() { return isAdmin() || staffIs('club'); }
     // Everything except the club (members, payments, check-ins)
     function contentStaff() { return isAdmin() || staffIs('content'); }
@@ -93,7 +98,10 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/staffAuth/$(request.auth.uid))
         && staffPhone() == phone;
       allow create, update: if staffOwner() && phone.matches('^05[0-9]{8}$')
-        && request.resource.data.keys().hasOnly(['name', 'owner', 'role', 'team', 'landing', 'addedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'role', 'team', 'landing', 'addedAt', 'activeUntil'])
+        // scanner switched on: a time at most 4 hours ahead (plus a little for a phone clock that runs fast)
+        && (!('activeUntil' in request.resource.data) || (request.resource.data.activeUntil is timestamp
+            && request.resource.data.activeUntil <= request.time + duration.value(270, 'm')))
         && request.resource.data.get('team', false) is bool
         && request.resource.data.get('landing', 'home') in ['home', 'club', 'guests']
         && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests', 'door']

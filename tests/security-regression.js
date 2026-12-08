@@ -171,6 +171,10 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
     && ['match /payments/', 'match /staff/', 'match /promotions/', 'match /pushMessages/', 'match /memberLog/', 'match /guests/'].every(m => !blockOf(m).includes('doorStaff()')));
   check('rules: door staff cannot cancel an entry', /doorStaff\(\) && checkinCreateOk\(request\.resource\.data, checkinId\) && !\('canceledAt' in request\.resource\.data\)/.test(rulesCode)
     && /function doorCheckinUpdateOk[\s\S]*?hasOnly\(\['entryType', 'terminal'\]\)/.test(rulesCode));
+  check('rules: a scanner works only while switched on (activeUntil in the future)', rulesCode.includes("function doorStaff() { return staffIs('door') && doorActive(); }")
+    && rulesCode.includes('until is timestamp && until > request.time'));
+  check('rules: a scanner can be switched on for at most ~4 hours', rulesCode.includes("request.resource.data.activeUntil <= request.time + duration.value(270, 'm')"));
+  check('sign-in: a switched-off scanner is signed out', read('admin-auth.js').includes("if (left <= 0) { _setAdminDevice(false); await auth.signOut();"));
   check('rules: door staff may not write settings', /allow write: if clubStaff\(\) && settingsWriteOk/.test(rulesCode) && !blockOf('match /settings/').match(/write: if[^\n]*doorStaff/));
 }
 

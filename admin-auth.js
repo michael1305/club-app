@@ -170,7 +170,8 @@ function requireAdmin(onReady) {
                         { headers: { Authorization: 'Bearer ' + await user.getIdToken() } });
                     const f = r.ok ? (await r.json()).fields || {} : {};
                     if (r.ok || r.status === 403 || r.status === 404) st = { name: (f.name || {}).stringValue, role: (f.role || {}).stringValue, landing: (f.landing || {}).stringValue, owner: !!(f.owner || {}).booleanValue,
-                        team: !!((f.team || {}).booleanValue || (f.owner || {}).booleanValue) };
+                        team: !!((f.team || {}).booleanValue || (f.owner || {}).booleanValue),
+                        activeUntil: Date.parse((f.activeUntil || {}).timestampValue || '') || 0 };
                 } catch (e) { /* offline: the rules still protect the data */ }
                 if (auth.currentUser !== user) return;
                 if (st && !st.name) { _setAdminDevice(false); await auth.signOut(); errEl.textContent = 'המספר הזה כבר לא ברשימת הצוות'; return; }
@@ -178,6 +179,12 @@ function requireAdmin(onReady) {
                 staffTeam = !!(st && st.team) && staffRole === 'admin';
                 staffOwner = !!(st && st.owner) && staffRole === 'admin';
                 staffLanding = (st && st.landing) || 'home';
+                // A scanner works only while switched on in the staff list (the rules check the same time)
+                if (staffRole === 'door') {
+                    const left = (st && st.activeUntil || 0) - Date.now();
+                    if (left <= 0) { _setAdminDevice(false); await auth.signOut(); errEl.textContent = 'הגישה לסריקה כבויה כרגע. בקשו מהאחראי לסמן ✓ ברשימת הצוות.'; return; }
+                    setTimeout(() => adminSignOut(), Math.min(left, 2e9));
+                }
                 const pages = _ROLE_PAGES[staffRole];
                 if (pages && !pages.test(location.pathname)) { location.replace(staffRole === 'guests' ? 'guest.html' : 'office.html'); return; }
                 document.documentElement.classList.toggle('guests-only', staffRole === 'guests');

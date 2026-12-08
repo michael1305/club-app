@@ -113,6 +113,8 @@
         .stf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
         .stf > div { flex: 1 1 100%; min-width: 0; } .stf-opts { display: flex; flex-wrap: wrap; gap: 8px; } .stf select { width: auto; flex: 1 1 40%; padding: 8px; }
         .stf small { display: block; color: #2e7d32; } .stf small.no { color: #c8202f; }
+        .stf-on { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; font-weight: 700; padding: 8px 10px; border-radius: 10px; background: #f1f2f6; cursor: pointer; }
+        .stf-on input { width: 26px; height: 26px; margin: 0; } .stf-on.on { background: #e3f6e8; color: #2e7d32; }
         #stf-form { margin-top: 16px; }
         .nav[hidden], .menu [hidden], .side-sep[hidden] { display: none !important; }
         /* restyle the shared login (admin-auth.js) */
@@ -265,7 +267,7 @@
 
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
-<script src="admin-auth.js?v=17"></script>
+<script src="admin-auth.js?v=18"></script>
 <script src="dance-fill.js?v=3"></script>
 <script>
 (function () {
@@ -734,6 +736,12 @@
     // "team" is saved as role admin + team:true
     const roleOf = r => r.team && (r.role || 'admin') === 'admin' ? 'team' : r.role || 'admin';
     const roleData = v => ({ role: v === 'team' ? 'admin' : v, team: v === 'team' });
+    // Scanner (door) switch: on = works for 4 hours (firestore.rules doorStaff()), off = locked out now
+    const DOOR_HOURS = 4;
+    const doorUntil = r => r.activeUntil && typeof r.activeUntil.toMillis === 'function' ? r.activeUntil.toMillis() : 0;
+    const hhmm = ms => new Date(ms).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+    const doorSwitch = r => { const on = doorUntil(r) > Date.now();
+        return '<label class="stf-on' + (on ? ' on' : '') + '"><input type="checkbox" data-door="' + esc(r.phone) + '"' + (on ? ' checked' : '') + '> ' + (on ? 'פעיל לסריקה עד ' + hhmm(doorUntil(r)) : 'כבוי — לסמן כדי לפתוח ל-' + DOOR_HOURS + ' שעות') + '</label>'; };
     const LANDINGS = [['home', 'נפתח בראשי'], ['club', 'נפתח במועדון'], ['guests', 'נפתח באורחים']];
     const pick = (phone, key, opts, v) => '<select data-phone="' + esc(phone) + '" data-key="' + key + '" aria-label="' + (key === 'role' ? 'הרשאה' : 'עמוד פתיחה') + '">' +
         opts.map(o => '<option value="' + o[0] + '"' + ((v || opts[0][0]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
@@ -752,7 +760,7 @@
             $('stf-title').textContent = 'מי בצוות עכשיו (' + rows.length + ')';
             $('stf-list').innerHTML = rows.map(r => '<div class="stf"><div><b>' + esc(r.name) + '</b> <span dir="ltr">' + esc(r.phone) + '</span><small' + (r.member ? '' : ' class="no"') + '>' +
                 (r.owner ? 'גישה מלאה, כולל ניהול הצוות · ' : owner ? '' : (ROLES.find(o => o[0] === roleOf(r)) || ['', ''])[1] + ' · ') + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
-                (owner && !r.owner ? '<div class="stf-opts">' + pick(r.phone, 'role', ROLES, roleOf(r)) + pick(r.phone, 'landing', LANDINGS, r.landing) +
+                (owner && !r.owner ? '<div class="stf-opts">' + (roleOf(r) === 'door' ? doorSwitch(r) : '') + pick(r.phone, 'role', ROLES, roleOf(r)) + pick(r.phone, 'landing', LANDINGS, r.landing) +
                     '<button class="btn light" type="button" data-nm="' + esc(r.phone) + '" aria-label="שינוי שם">✏️</button><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button></div>' : '') + '</div>').join('') || '<p class="hint">עדיין אין אף אחד ברשימה. מוסיפים כאן למעלה.</p>';
         } catch (e) { $('stf-list').innerHTML = '<p class="hint">הרשימה לא נטענה: ' + esc(e.code || e.message) + '</p>'; }
     }
@@ -763,12 +771,19 @@
         try {
             const ref = db.collection('staff').doc(phone);
             if ((await ref.get()).exists) { $('stf-msg').textContent = 'המספר כבר ברשימה'; return; }
-            await ref.set({ name, ...roleData($('stf-role').value), landing: $('stf-landing').value, addedAt: new Date().toISOString() });
+            const isDoor = $('stf-role').value === 'door';   // a scanner added now works right away, for 4 hours
+            await ref.set({ name, ...roleData($('stf-role').value), landing: $('stf-landing').value, addedAt: new Date().toISOString(), ...(isDoor ? { activeUntil: firebase.firestore.Timestamp.fromMillis(Date.now() + DOOR_HOURS * 3600e3) } : {}) });
             $('stf-form').reset(); $('stf-msg').textContent = name + ' נוסף לצוות ✓';
             loadStaff();
         } catch (err) { $('stf-msg').textContent = 'ההוספה נכשלה: ' + (err.code || err.message); }
     });
     $('stf-list').addEventListener('change', async e => {
+        const dr = e.target.closest('[data-door]');
+        if (dr) {
+            try { await db.collection('staff').doc(dr.dataset.door).update({ activeUntil: dr.checked ? firebase.firestore.Timestamp.fromMillis(Date.now() + DOOR_HOURS * 3600e3) : firebase.firestore.FieldValue.delete() }); }
+            catch (err) { $('stf-msg').textContent = 'השמירה נכשלה: ' + (err.code || err.message); }
+            loadStaff(); return;
+        }
         const s = e.target.closest('[data-key]'); if (!s) return;
         try { await db.collection('staff').doc(s.dataset.phone).update(s.dataset.key === 'role' ? roleData(s.value) : { [s.dataset.key]: s.value }); const sm = s.closest('.stf').querySelector('small'); sm.textContent = sm.textContent.replace(' · נשמר ✓', '') + ' · נשמר ✓'; }
         catch (err) { $('stf-msg').textContent = 'השמירה נכשלה: ' + (err.code || err.message); loadStaff(); }
