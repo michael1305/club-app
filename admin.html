@@ -301,6 +301,12 @@
                     <textarea id="push-body" maxlength="300" rows="2" placeholder="שורה או שתיים" style="width:100%;padding:10px;border:1px solid #dfe6e9;border-radius:8px;font-family:inherit;font-size:1rem"></textarea>
                     <label>קישור בלחיצה (לא חובה)</label>
                     <input type="url" id="push-url" maxlength="500" placeholder="https://..." dir="ltr">
+                    <label>תמונה (לא חובה · מופיעה באנדרואיד ובמחשב, לא באייפון)</label>
+                    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+                        <label class="btn btn-secondary" style="margin:0;cursor:pointer">📷 בחירת תמונה<input type="file" id="push-image-file" accept="image/*" style="display:none" onchange="pushPickImage(this)"></label>
+                        <img id="push-image-preview" alt="" style="display:none;width:120px;height:60px;object-fit:cover;border-radius:8px">
+                        <button type="button" class="btn btn-secondary" id="push-image-remove" style="display:none;margin:0" onclick="pushClearImage()">הסרה</button>
+                    </div>
                     <button class="btn btn-primary" id="push-send-btn" onclick="sendPush()">🔔 שליחת התראה</button>
                     <div id="push-history" style="margin-top:12px"></div>
                 </div>
@@ -380,6 +386,6 @@
     <script src="app.js?v=180"></script>
     <script src="admin-promos.js?v=2"></script>
     <script src="admin-requests.js?v=3"></script>
-    <script src="admin-push.js?v=4"></script>
+    <script src="admin-push.js?v=5"></script>
 </body>
 </html>

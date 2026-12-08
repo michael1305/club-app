@@ -1,4 +1,4 @@
-const CACHE_NAME = 'club-v296';
+const CACHE_NAME = 'club-v297';
 const NEVER_CACHE = ['app.js', 'index.html', 'admin.html', 'home.js'];
 const ASSETS = ['./', './admin.html', './office.html', './app.js', './home.js', './i18n.js', './cities.js', './push-client.js', './admin-mobile.css', './style.css', './user.html', './register.html', './guest.html', './admin-auth.js', './keyboard.js', './ask.js', './admin-promos.js', './admin-requests.js', './LOGO.jpg', './jsQR.js', './qrcode.min.js', './manifest.json'];
 
@@ -48,14 +48,15 @@ self.addEventListener('fetch', e => {
 const PUSH_FEED = 'https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/pushMessages?orderBy=createdAt%20desc&pageSize=1';
 self.addEventListener('push', e => {
     e.waitUntil((async () => {
-        let title = 'מחול ישראלי', body = 'יש עדכון חדש באפליקציה', url = './', tag = 'club';
+        let title = 'מחול ישראלי', body = 'יש עדכון חדש באפליקציה', url = './', tag = 'club', image = '';
         try {
             const j = await (await fetch(PUSH_FEED, { cache: 'no-store' })).json();
             const f = (j.documents && j.documents[0] && j.documents[0].fields) || {};
             const s = k => (f[k] && f[k].stringValue) || '';
-            if (s('title')) { title = s('title'); body = s('body'); url = s('url') || './'; tag = s('id') || tag; }
+            if (s('title')) { title = s('title'); body = s('body'); url = s('url') || './'; tag = s('id') || tag;
+                if (/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s('image'))) image = s('image'); }
         } catch (err) { /* offline: generic text */ }
-        await self.registration.showNotification(title, { body, icon: 'icon-192.png', badge: 'icon-192.png', dir: 'rtl', lang: 'he', tag, data: { url } });
+        await self.registration.showNotification(title, { body, icon: 'icon-192.png', badge: 'icon-192.png', dir: 'rtl', lang: 'he', tag, data: { url }, ...(image ? { image } : {}) });
     })());
 });
 self.addEventListener('notificationclick', e => {

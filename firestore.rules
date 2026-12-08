@@ -689,11 +689,15 @@ service cloud.firestore {
     match /pushMessages/{msgId} {
       allow read: if true;
       allow create: if clubStaff() && safeId(msgId)
-        && request.resource.data.keys().hasOnly(['id','title','body','url','createdAt','status'])
+        && request.resource.data.keys().hasOnly(['id','title','body','url','image','createdAt','status'])
         && request.resource.data.id == msgId
         && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
         && (!('body' in request.resource.data) || (request.resource.data.body is string && request.resource.data.body.size() <= 300))
         && (!('url' in request.resource.data) || (request.resource.data.url is string && request.resource.data.url.size() <= 500))
+        // optional picture: only an inline JPEG (never an outside address that would learn who opened it)
+        && (!('image' in request.resource.data) || (request.resource.data.image is string
+              && request.resource.data.image.size() <= 200000
+              && request.resource.data.image.matches('^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$')))
         && request.resource.data.status == 'pending'
         && isDateishBounded(request.resource.data.createdAt, 40);
       allow update: if contestBot()

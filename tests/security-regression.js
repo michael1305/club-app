@@ -60,6 +60,10 @@ check('worker: a member keeps exactly the phone that was verified', !/cleanText\
 check('worker: every code check goes through useCode()', (worker.match(/safeEqual\(otp\.codeHash/g) || []).length === 1);
 check('worker: push goes only to real push services', /push\\\.apple\\\.com/.test(worker));
 check('worker: iPhone pushes go only to a device address at Apple', worker.includes(String.raw`if (!/^https:\/\/api\.push\.apple\.com\/3\/device\/[0-9a-f]{64,200}$/.test(endpoint)) return 410;`));
+// --- 2026-12-08: push pictures are inline JPEGs only (an outside image address would see every member who opens it) ---
+{ const pushBlock = (i => rulesCode.slice(i, rulesCode.indexOf('\n    }', i)))(rulesCode.indexOf('match /pushMessages/'));
+check('rules: a push picture can only be an inline JPEG', pushBlock.includes("image.matches('^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$')")
+  && pushBlock.includes('image.size() <= 200000')); }
 check('no private key in the repo', !/BEGIN (EC |RSA )?PRIVATE KEY/.test(worker + read('push-client.js')));
 check('no staff phone numbers in public code', ['firestore.rules', 'admin-auth.js', 'site-admin.html', 'office.html'].every(f => !/\b05\d{8}\b/.test(read(f))));
 check('every page that loads outside scripts has a CSP', fs.readdirSync(root).filter(f => /\.html$/.test(f) && /<script[^>]+https:/.test(read(f))).every(f => /Content-Security-Policy/.test(read(f))));
