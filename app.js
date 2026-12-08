@@ -1441,6 +1441,7 @@ function _nfcHandleCard(result) {
 }
 
 function toggleNfc() {
+    if (_nfcNeedsTop()) { _openNfcTop('nfc=checkin'); return; }
     if (nfcAbortController) {
         stopNfc();
     } else {
@@ -1460,8 +1461,20 @@ function _setNfcUi(active) {
     if (statusEl) { statusEl.textContent = active ? 'NFC פעיל - קרב כרטיס' : ''; statusEl.style.color = 'var(--success)'; }
 }
 
+// Chrome's Web NFC works only in a page opened directly, never inside the back office frame
+// (office.html): there the NFC buttons open the club screen on its own, at the same spot.
+function _nfcNeedsTop() {
+    if (_nativeNfc() || !('NDEFReader' in window) || window.top === window.self) return false;
+    try { return window.top.location.origin === location.origin; } catch (e) { return false; }
+}
+function _openNfcTop(params) {
+    showToast('NFC עובד רק במסך המלא — עובר אליו…');
+    setTimeout(() => { window.top.location.href = 'admin.html?' + params; }, 600);
+}
+
 function startNfc() {
     const statusEl = document.getElementById('nfc-status');
+    if (_nfcNeedsTop()) return;   // automatic restarts: nothing to do in the frame (the button moves to the full screen)
 
     // Native app: Android scans continuously; iPhone reads one card per tap of the button
     // (iOS shows its own NFC sheet for each scan, so it is never started automatically).
@@ -1730,6 +1743,7 @@ function _assignNfcNative(nfc, memberId, member, url, onDone, wipe) {
 
 // onDone (optional): called after the card was written successfully.
 function assignNfc(memberId, onDone, wipe) {
+    if (_nfcNeedsTop()) { _openNfcTop('nfc=member&id=' + encodeURIComponent(memberId)); return; }
     const nativeNfc = _nativeNfc();
     if (!nativeNfc && !('NDEFReader' in window)) {
         showToast(/iPhone|iPad|iPod/i.test(navigator.userAgent)
@@ -2256,6 +2270,16 @@ function renderReports() {
 
 // ===== Sign-up dashboard: who registered in the app, ages, where they live, how many are VIP =====
 let _signupPeriod = 'all';
+// Opened from the back office for NFC (see _openNfcTop): land on the same screen
+document.addEventListener('DOMContentLoaded', () => {
+    const q = new URLSearchParams(location.search), nfc = q.get('nfc');
+    if (nfc === 'checkin') { showPage('checkin'); if (typeof switchCheckinTab === 'function') switchCheckinTab('nfc'); }
+    if (nfc === 'member') {
+        const id = q.get('id'); let tries = 0;
+        const open = () => getMembers().some(m => m.id === id) ? showMemberDetails(id) : (++tries < 40 && setTimeout(open, 250));
+        if (id) open();
+    }
+});
 let _sdAllPlaces = false;
 let _sdNoAgeIds = [];
 // Who in the dashboard has no usable birth date: tap opens their cards so the team can fill it in
