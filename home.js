@@ -231,7 +231,8 @@
         f.hidden = !getStored() || !(on || isAdminDevice())   // nobody identified in the app: no staff button
             || (role === 'door' && !active);                  // a scanner switched off (staff list ✓): no button
         f.textContent = on && role === 'guests' ? '🎫 הזמנת אורחים' : '⚙️ משרד אחורי';
-        f.href = on && role === 'guests' ? 'guest.html' : 'office.html';
+        // club-only and scanner staff work only in the club screen: straight there, no stop at the back office
+        f.href = on && role === 'guests' ? 'guest.html' : on && (role === 'club' || role === 'door') ? 'admin.html' : 'office.html';
     };
     (async () => {
         const id = getStored(), KEY = 'club_staff_check';

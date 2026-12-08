@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" class="booting">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -128,6 +128,8 @@
         #admin-login-btn { background: var(--red) !important; border-radius: 12px !important; font-weight: 700; }
         /* accessibility (IS 5568 / WCAG AA): clear keyboard focus ring */
         :focus-visible { outline: 3px solid #c8202f !important; outline-offset: 2px; }
+        /* nothing shows until the sign-in decides where this person goes (no flash of "ראשי" before the club screen) */
+        .booting .main, .booting .side { visibility: hidden; }
     </style>
 <link rel="stylesheet" href="admin-mobile.css?v=1">
 </head>
@@ -271,6 +273,7 @@
 
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
+<script>setTimeout(() => document.documentElement.classList.remove('booting'), 6000);   // never stay blank if something fails</script>
 <script src="admin-auth.js?v=19"></script>
 <script src="dance-fill.js?v=3"></script>
 <script>
@@ -297,7 +300,8 @@
         if (!TITLES[page] || !may(page)) page = 'home';
         // The club screen opens on its own, not in a frame: Chrome allows NFC only there.
         // This entry becomes "ראשי", so the phone's Back from the club returns here (no loop).
-        if (page === 'club') { try { history.replaceState({ page: 'home' }, '', '#home'); } catch (e) {} location.assign('admin.html'); return; }
+        if (page === 'club') { try { history.replaceState({ page: 'home' }, '', '#home'); } catch (e) {} if (fromHistory) location.replace('admin.html'); else location.assign('admin.html'); return; }
+        document.documentElement.classList.remove('booting');
         document.querySelectorAll('.nav[data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === page));
         document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== 'page-' + page; });
         $('shell').classList.toggle('at-home', page === 'home');
