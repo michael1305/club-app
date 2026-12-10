@@ -51,8 +51,7 @@ service cloud.firestore {
     // owner's, for an emergency when SMS is down (and for scripts/backup-firestore.js).
     function isAdmin() {
       return hasUid([
-        'EhAQXpFKXgaf9HDeKlyy5BbPgym1',
-        'F7VHcyKWTIZ4snKIOVuWhA4002C2'    // TEMPORARY google-review (store reviewers) - REMOVE right after Google Play production approval (~2026-11-26), then delete that Auth user
+        'EhAQXpFKXgaf9HDeKlyy5BbPgym1'
       ]) || isStaff();
     }
 

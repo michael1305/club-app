@@ -29,8 +29,8 @@ function adminLoginEmail(input) {
 }
 
 // The only password logins still allowed (same UIDs as isAdmin() in firestore.rules): the owner's, for an
-// emergency, and the store reviewers' until they are done. Everyone else signs in with an SMS code.
-const _PASSWORD_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1', 'F7VHcyKWTIZ4snKIOVuWhA4002C2'];
+// emergency. Everyone else signs in with an SMS code.
+const _PASSWORD_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];
 
 // What an SMS staff member may open (firestore.rules enforces the data itself)
 let staffOwner = false;  // may delete sales and entries for good (staffOwner() in firestore.rules)
