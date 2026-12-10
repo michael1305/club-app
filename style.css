@@ -656,3 +656,9 @@ body {
 /* Buttons in two equal columns: long text wraps instead of spilling off a narrow phone */
 .btn-pairs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 10px; }
 .btn-pairs .btn { white-space: normal; padding-left: 8px; padding-right: 8px; }
+
+/* iPhone: the page is drawn under the status bar (black-translucent), so the top bar
+   and full-screen windows keep room for it; otherwise the clock hides the title and the X */
+.top-bar { padding-top: max(16px, env(safe-area-inset-top)); }
+.modal-header { padding-top: max(20px, calc(env(safe-area-inset-top) + 8px)); }
+.top-bar, .modal-header { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
