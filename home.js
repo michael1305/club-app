@@ -332,7 +332,7 @@
     // Built-in copy = fallback. The live details (times, schedule per hall, team, links) are loaded
     // from Firestore sitePages/harkadot + sitePages/beginners — the same data site-admin.html edits
     // for the landing pages — so an edit there shows up here too (loadSitePages below).
-    const DANCE_WA = 'https://chat.whatsapp.com/BCYU5z8vwCcL4H38ai8HNM';
+    const DANCE_WA = 'https://chat.whatsapp.com/FSq4gk3cEp60TDmvuTVd6F';
     const PARTNER = 'https://www.facebook.com/groups/315210246628021';
     const SESSIONS = [
         { dow: 0, day: 'ראשון', time: '19:15', durationMin: 225, short: 'רעננה', photo: 'dance-raanana.jpg', place: 'אולם לב הפארק, יאיר שטרן 3, רעננה', parking: 'חניה בשפע', price: '40 ₪', waze: 'https://waze.com/ul?ll=32.19350049,34.84822512&navigate=yes', whatsapp: DANCE_WA, partner: PARTNER, team: 'גדי ביטון · ורדית חדד · הילה בר · גלית שם טוב', halls: [] },
