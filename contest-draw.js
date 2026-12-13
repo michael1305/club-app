@@ -29,10 +29,12 @@
   @keyframes ds-hit { to { background: rgba(242,199,92,.65); } }
   #dshow .strip { position: absolute; inset: 0 0 auto 0; will-change: transform; }
   #dshow .strip div { height: calc(var(--u) * 15); display: flex; align-items: center; justify-content: center; font-family: 'Secular One', 'Assistant', sans-serif; font-size: calc(var(--u) * 8.6); white-space: nowrap; }
-  #dshow .crown { font-size: calc(var(--u) * 10); line-height: 1.1; }
-  #dshow .wname { font-size: calc(var(--u) * 13); max-width: 94vw; overflow-wrap: anywhere; animation: ds-pop .9s cubic-bezier(.2,1.6,.4,1) both; }
-  #dshow .wname.long { font-size: calc(var(--u) * 9); }
-  #dshow .wcity { font-size: calc(var(--u) * 5); font-weight: 700; margin-top: calc(var(--u) * 1.2); }
+  #dshow .crown { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 2.5); font-size: calc(var(--u) * 8); line-height: 1.1; margin-bottom: calc(var(--u) * .8); }
+  #dshow .crown .logo { width: calc(var(--u) * 15.5); height: calc(var(--u) * 15.5); }
+  #dshow .wname { --fit: 1; font-size: calc(var(--u) * 11.5 * var(--fit)); max-width: 94vw; overflow-wrap: anywhere; animation: ds-pop .9s cubic-bezier(.2,1.6,.4,1) both; }
+  @media (min-aspect-ratio: 1/1) { #dshow .wname { white-space: nowrap; } #dshow .acts { margin-top: calc(var(--u) * 2.2); } }
+  @media (max-aspect-ratio: 1/1) { #dshow .wname.long { font-size: calc(var(--u) * 9); } }
+  #dshow .wcity { font-size: calc(var(--u) * 4.4); font-weight: 700; margin-top: calc(var(--u) * .4); }
   @keyframes ds-pop { from { transform: scale(.2); opacity: 0; } }
   #dshow .tools { position: absolute; z-index: 5; top: max(12px, env(safe-area-inset-top)); left: 12px; display: flex; gap: 8px; opacity: .55; margin: 0; }
   #dshow .tools:hover, #dshow .tools:focus-within { opacity: 1; }
@@ -79,7 +81,8 @@
     const wname = el('h1', 'big wname'), wcity = el('div', 'wcity'), acts = el('div', 'acts');
     const again = el('button', '', 'הגרלה נוספת'), fin = el('button', '', 'סיום'); again.type = fin.type = 'button'; acts.append(again, fin);
     const wt = el('h2', 'big', 'מזל טוב!'); wt.style.fontSize = 'calc(var(--u)*6)';
-    win.append(el('div', 'crown', '🏆'), wt, wname, wcity, acts);
+    const crown = el('div', 'crown'), logo2 = logo.cloneNode(); crown.append(el('span', '', '🏆'), logo2, el('span', '', '🏆'));
+    win.append(crown, wt, wname, wcity, acts);
 
     const tools = el('div', 'tools'), bx = el('button', '', '✕'), bs = el('button', '', '🔊');
     bx.type = bs.type = 'button'; bx.setAttribute('aria-label', 'סגירה'); bs.setAttribute('aria-label', 'השתקת הצליל'); tools.append(bx, bs);
@@ -161,7 +164,10 @@
           if (closed) return;
           left = left.filter(v => v.phone !== winner.phone);
           wname.textContent = winner.name || '—'; wname.classList.toggle('long', String(winner.name || '').length > 14); wcity.textContent = winner.city || '';
-          show('done'); fanfare(); confetti();
+          show('done');
+          wname.style.setProperty('--fit', 1);
+          wname.style.setProperty('--fit', innerWidth > innerHeight ? Math.min(1, root.clientWidth * .92 / wname.scrollWidth) : 1);   // a long name stays on one line
+          fanfare(); confetti();
           onWinner(winner);
         }, HOLD_MS);
       };
