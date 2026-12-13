@@ -22,13 +22,15 @@
     background: linear-gradient(180deg, #fff3c4, #f2c75c 55%, #c98f25); -webkit-background-clip: text; background-clip: text; color: transparent; }
   #dshow .go { font-family: 'Secular One', 'Assistant', sans-serif; font-size: calc(var(--u) * 3.2); margin-top: calc(var(--u) * 3.4); padding: calc(var(--u) * 1.1) calc(var(--u) * 5); min-height: 48px; border: 0; border-radius: 999px; cursor: pointer;
     color: #3a1a08; background: linear-gradient(180deg, #ffe9a6, #f2c75c 50%, #d9a43a); box-shadow: 0 0 calc(var(--u) * 4) rgba(242,199,92,.55); }
-  #dshow .reel { position: relative; width: min(88vw, calc(var(--u) * 84)); height: calc(var(--u) * 45); margin-top: calc(var(--u) * 2); overflow: hidden; border-radius: calc(var(--u) * 2.4); background: rgba(3,7,24,.72); border: calc(var(--u) * .45) solid #f2c75c; box-shadow: 0 0 calc(var(--u) * 7) rgba(242,199,92,.4); }
+  #dshow .head { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 2.5); }
+  #dshow .head .logo { width: calc(var(--u) * 13); height: calc(var(--u) * 13); }
+  #dshow .reel { position: relative; width: min(88vw, calc(var(--u) * 84)); height: calc(var(--u) * 36); margin-top: calc(var(--u) * 1.6); overflow: hidden; border-radius: calc(var(--u) * 2.4); background: rgba(3,7,24,.72); border: calc(var(--u) * .45) solid #f2c75c; box-shadow: 0 0 calc(var(--u) * 7) rgba(242,199,92,.4); }
   #dshow .reel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #050a1f 2%, transparent 36%, transparent 64%, #050a1f 98%); }
-  #dshow .reel .pick { position: absolute; inset: calc(var(--u) * 15) 0 auto 0; height: calc(var(--u) * 15); background: rgba(242,199,92,.17); border-block: calc(var(--u) * .3) solid #f2c75c; }
+  #dshow .reel .pick { position: absolute; inset: calc(var(--u) * 12) 0 auto 0; height: calc(var(--u) * 12); background: rgba(242,199,92,.17); border-block: calc(var(--u) * .3) solid #f2c75c; }
   #dshow .reel.hit .pick { animation: ds-hit .32s ease-in-out 4 alternate; }
   @keyframes ds-hit { to { background: rgba(242,199,92,.65); } }
   #dshow .strip { position: absolute; inset: 0 0 auto 0; will-change: transform; }
-  #dshow .strip div { height: calc(var(--u) * 15); display: flex; align-items: center; justify-content: center; font-family: 'Secular One', 'Assistant', sans-serif; font-size: calc(var(--u) * 8.6); white-space: nowrap; }
+  #dshow .strip div { height: calc(var(--u) * 12); display: flex; align-items: center; justify-content: center; font-family: 'Secular One', 'Assistant', sans-serif; font-size: calc(var(--u) * 7.6); white-space: nowrap; }
   #dshow .crown { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 2.5); font-size: calc(var(--u) * 8); line-height: 1.1; margin-bottom: calc(var(--u) * .8); }
   #dshow .crown .logo { width: calc(var(--u) * 15.5); height: calc(var(--u) * 15.5); }
   #dshow .wname { --fit: 1; font-size: calc(var(--u) * 11.5 * var(--fit)); max-width: 94vw; overflow-wrap: anywhere; animation: ds-pop .9s cubic-bezier(.2,1.6,.4,1) both; }
@@ -76,7 +78,7 @@
     idle.append(logo, title, go);
 
     const spinT = el('h2', 'big', 'ומי הזוכה?'); spinT.style.fontSize = 'calc(var(--u)*6)';
-    const reel = el('div', 'reel'), strip = el('div', 'strip'); reel.append(el('div', 'pick'), strip); spin.append(spinT, reel);
+    const reel = el('div', 'reel'), strip = el('div', 'strip'); reel.append(el('div', 'pick'), strip); const head = el('div', 'head'); head.append(logo.cloneNode(), spinT); spin.append(head, reel);
 
     const wname = el('h1', 'big wname'), wcity = el('div', 'wcity'), acts = el('div', 'acts');
     const again = el('button', '', 'הגרלה נוספת'), fin = el('button', '', 'סיום'); again.type = fin.type = 'button'; acts.append(again, fin);
