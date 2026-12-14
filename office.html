@@ -143,6 +143,7 @@
         <div class="side-sep"></div>
         <button class="nav" data-page="club"><i>👥</i>מועדון</button>
         <button class="nav" data-page="signups"><i>📊</i>נרשמים</button>
+        <button class="nav" data-page="mailing"><i>📣</i>רשימות דיוור</button>
         <button class="nav" data-page="site"><i>🗓️</i>אתר ההרקדות</button>
         <button class="nav" data-page="contest"><i>🏆</i>מצעד הריקודים</button>
         <button class="nav" data-page="staff"><i>🔑</i>צוות</button>
@@ -161,6 +162,7 @@
                 <nav class="menu" aria-label="תפריט ראשי">
                     <button data-go="club"><i>👥</i>מועדון</button>
                     <button data-go="signups"><i>📊</i>נרשמים</button>
+                    <button data-go="mailing"><i>📣</i>רשימות דיוור</button>
                     <button data-go="content"><i>📱</i>תוכן האפליקציה</button>
                     <button data-go="dances"><i>🎵</i>הריקודים שלי</button>
                     <button data-go="site"><i>🗓️</i>אתר ההרקדות</button>
@@ -284,8 +286,8 @@
     // "admin" Firebase app session from admin-auth.js).
     // ?v= forces a fresh copy (an old cached admin.html broke out of the frame)
     const FV = '13';
-    const FRAMES = { signups: 'admin.html?full=1&dash=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
-    const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', signups: 'נרשמים', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
+    const FRAMES = { mailing: 'mailing.html?v=1', signups: 'admin.html?full=1&dash=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
+    const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', signups: 'נרשמים', mailing: 'רשימות דיוור', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
     let db = null;
 
     // Sections per permission (admin: everything)

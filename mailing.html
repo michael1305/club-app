@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <title>רשימות דיוור · משרד אחורי</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="admin-mobile.css?v=1">
+    <style>
+        :root { --ink: #141414; --cream: #f5f1ea; --red: #c8202f; --gold: #c9a24a; --line: #ebe4d8; --muted: #6b655c; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--cream); color: var(--ink); font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; line-height: 1.5; }
+        button, input { font: inherit; }
+        main { max-width: 900px; margin: 0 auto; padding: 24px; }
+        h1 { margin: 0 0 4px; font-size: 1.7rem; } h2 { margin: 0 0 6px; font-size: 1.2rem; }
+        .sub, .hint { color: var(--muted); margin: 0 0 16px; } .hint { font-size: .95rem; margin-bottom: 10px; }
+        .card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-bottom: 16px; }
+        .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .tabs button { background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 12px 8px; cursor: pointer; font-weight: 700; }
+        .tabs button b { display: block; font-size: 1.7rem; line-height: 1.2; } .tabs button small { color: var(--muted); font-weight: 600; }
+        .tabs button[aria-selected=true] { border-color: var(--ink); box-shadow: inset 0 -4px 0 var(--gold); }
+        .btn { border: 1.5px solid var(--line); background: #fff; color: var(--ink); border-radius: 12px; padding: 11px 18px; font-weight: 700; cursor: pointer; }
+        .btn.red { background: var(--red); border-color: var(--red); color: #fff; } .btn:disabled { opacity: .5; cursor: default; }
+        .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+        .warn { background: #fff6dc; border: 1px solid var(--gold); border-radius: 12px; padding: 10px 14px; margin: 12px 0 0; }
+        .msg { min-height: 24px; font-weight: 700; margin: 10px 0 0; }
+        .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+        .groups button { text-align: right; background: #fbf9f5; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 14px; cursor: pointer; }
+        .groups button b { display: block; font-size: 1.4rem; line-height: 1.2; } .groups button[aria-pressed=true] { border-color: var(--ink); background: #fff; }
+        .wrap { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+        table { width: 100%; border-collapse: collapse; } th, td { text-align: right; padding: 8px 12px; border-bottom: 1px solid var(--line); } th { position: sticky; top: 0; background: #fbf9f5; }
+        td.key { direction: ltr; text-align: right; }
+        :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+        [hidden] { display: none !important; }
+        @media (max-width: 760px) { main { padding: 14px; } }
+    </style>
+</head>
+<body>
+<main id="app" hidden>
+    <h1>רשימות דיוור</h1>
+    <p class="sub">מי אישר דיוור מאז הטיפול האחרון, לכל ערוץ בנפרד. המסך לא שולח הודעות.</p>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="card">
+        <h2 id="file-title"></h2>
+        <p class="hint" id="file-hint"></p>
+        <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
+        <div class="actions"><button class="btn" id="pick">📂 בחירת קובץ</button><button class="btn" id="clear" hidden>ביטול ההשוואה</button></div>
+        <p class="msg" id="file-msg" role="status"></p>
+        <p class="warn" id="file-warn" hidden></p>
+    </div>
+    <div class="card">
+        <div class="groups" id="groups"></div>
+        <p class="hint" id="g-hint"></p>
+        <div class="wrap" id="table"></div>
+        <p class="hint" id="nokey" style="margin-top:10px"></p>
+        <div class="actions" style="margin-top:14px"><button class="btn red" id="download">📥 הורדה לאקסל</button><button class="btn" id="done">✓ הרשימה טופלה</button></div>
+        <p class="msg" id="msg" role="status"></p>
+        <p class="hint" id="mark"></p>
+    </div>
+</main>
+<p id="loading" class="sub" style="text-align:center;padding:40px" role="status">טוען…</p>
+<script src="ask.js?v=1"></script>
+<script src="keyboard.js?v=2"></script>
+<script src="admin-auth.js?v=20"></script>
+<script src="mailing-core.js?v=1"></script>
+<script>
+(function () {
+    const C = window.MailingCore, $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    // start: the first time the lists were handled (14.12.2026); after that the time is kept in mailingMarks
+    const CH = {
+        email: { icon: '✉️', name: 'מייל', key: 'אימייל', start: '2026-12-14T14:41:45Z', file: 'קובץ הדיוור העדכני', hint: 'אפשר לבחור את קובץ הדיוור כדי להוריד מהרשימה את מי שכבר נמצא בו.' },
+        sms: { icon: '💬', name: 'SMS', key: 'טלפון', start: '2026-12-14T14:41:45Z', file: 'רשימת המאסטר ממיקרופיי', hint: 'במיקרופיי: ניהול רשימות, צפייה באנשי הקשר, ייצוא כל הרשומות. את הקובץ שירד בוחרים כאן.' },
+        whatsapp: { icon: '🟢', name: 'וואטסאפ', key: 'טלפון', start: '2026-12-14T14:43:22Z', file: 'קהילות הוואטסאפ', hint: 'אנשים מצטרפים לקהילות לבד, ולכן צריך ייצוא מהיום של שלוש הקהילות. בוחרים את שלושת הקבצים יחד.' }
+    };
+    const COMMUNITIES = 3;
+    const GROUPS = {
+        add: ['להוספה', 'אישרו את הערוץ מאז הטיפול האחרון.'],
+        decide: ['להחלטה', 'לא מוסיפים אוטומטית. צריך לבדוק כל אחד.'],
+        remove: ['להסרה', 'ביטלו את הערוץ או ביקשו לצאת מהמועדון.'],
+        old: ['טופלו וחסרים בקובץ', 'נכללו בטיפול קודם, אבל לא נמצאים בקובץ שנבחר.']
+    };
+    let db, members = [], readAt = '', ch = 'email', group = 'add', res = {};
+    const marks = {}, lists = {}, blocked = {};
+    let marksReady = false;
+
+    // Only the fields this screen needs, never the photos or the balance. The rules decide who may read (staff only).
+    async function query(col, fields) {
+        const user = _adminApp().auth().currentUser;
+        const r = await fetch('https://firestore.googleapis.com/v1/projects/' + _ADMIN_FIREBASE_CONFIG.projectId + '/databases/(default)/documents:runQuery', {
+            method: 'POST', cache: 'no-store', headers: { Authorization: 'Bearer ' + await user.getIdToken(), 'Content-Type': 'application/json' },
+            body: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }], select: { fields: fields.map(f => ({ fieldPath: f })) } } })
+        });
+        if (!r.ok) throw new Error(r.status === 403 ? 'אין הרשאה לרשימת החברים' : 'הטעינה נכשלה (' + r.status + ')');
+        const j = await r.json();
+        return { at: (j[0] || {}).readTime || '', rows: j.filter(x => x.document).map(x => {
+            const o = { id: x.document.name.split('/').pop() };
+            for (const [k, v] of Object.entries(x.document.fields || {})) o[k] = Object.values(v)[0];
+            return o;
+        }) };
+    }
+    async function load() {
+        const leaving = new Set((await query('deletionRequests', ['memberId'])).rows.map(d => d.id));
+        const m = await query('members', ['name', 'email', 'phone', 'city', 'country', 'createdAt', 'marketingConsent', 'consentText', 'consentAt', 'mailEmail', 'mailSms', 'mailWhatsapp']);
+        if (!m.rows.length || !m.at) throw new Error('לא התקבלו חברים');
+        members = m.rows.map(x => ({ ...x, leaving: leaving.has(x.id) })); readAt = m.at;
+        try {
+            const s = await db.collection('mailingMarks').get({ source: 'server' });
+            s.forEach(d => { if (CH[d.id] && !isNaN(new Date(d.data().at))) marks[d.id] = d.data().at; });
+            marksReady = true;
+        } catch (e) { marksReady = false; }
+    }
+    const markOf = c => marks[c] || CH[c].start;
+    const when = s => new Date(s).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const shown = p => ch === 'email' ? p.key : C.showPhone(p.key);
+
+    function render() {
+        Object.keys(CH).forEach(c => { res[c] = C.compare(members, c, markOf(c), lists[c] || null); });
+        $('tabs').innerHTML = Object.entries(CH).map(([c, x]) => '<button role="tab" data-ch="' + c + '" aria-selected="' + (c === ch) + '">' + x.icon + ' ' + x.name + '<b>' + res[c].add.length + '</b><small>חדשים</small></button>').join('');
+        const x = CH[ch], r = res[ch], list = lists[ch];
+        $('file-title').textContent = 'השוואה ל' + x.file;
+        $('file-hint').textContent = x.hint + ' הקובץ נשאר במחשב ולא עולה לשום מקום.';
+        $('pick').textContent = ch === 'whatsapp' ? '📂 בחירת שלושת הקבצים' : '📂 בחירת קובץ';
+        $('clear').hidden = !list;
+        $('file-msg').textContent = list ? 'בקובץ ' + list.has.size.toLocaleString('he-IL') + (ch === 'email' ? ' כתובות' : ' מספרים') + '. מתוך המאשרים במועדון, ' + r.inFile + ' כבר נמצאים בו.' : '';
+        $('file-warn').hidden = !blocked[ch]; $('file-warn').textContent = blocked[ch] || '';
+        if (!list && group === 'old') group = 'add';
+        $('groups').innerHTML = Object.entries(GROUPS).filter(([g]) => g !== 'old' || list).map(([g, t]) => '<button data-g="' + g + '" aria-pressed="' + (g === group) + '">' + t[0] + '<b>' + r[g].length + '</b></button>').join('');
+        $('g-hint').textContent = GROUPS[group][1] + (group === 'remove' && !list ? ' בלי קובץ מוצגים כל מי שביטלו, גם אם כבר הוסרו.' : '');
+        const rows = r[group];
+        $('table').innerHTML = rows.length ? '<table><thead><tr><th>שם</th><th>' + x.key + '</th><th>יישוב או מדינה</th><th>הצטרפות</th>' + (group === 'decide' ? '<th>למה</th>' : '') + '</tr></thead><tbody>' +
+            rows.map(p => '<tr><td>' + esc(p.name) + '</td><td class="key">' + esc(shown(p)) + '</td><td>' + esc(p.city) + '</td><td>' + esc(p.joined) + '</td>' + (group === 'decide' ? '<td>' + esc(p.why) + '</td>' : '') + '</tr>').join('') + '</tbody></table>'
+            : '<p class="hint" style="padding:16px;margin:0">אין אף אחד כאן.</p>';
+        $('nokey').textContent = r.noKey ? r.noKey + ' אישרו את הערוץ, אבל אין להם ' + (ch === 'email' ? 'כתובת מייל תקינה' : 'מספר טלפון תקין') + '.' : '';
+        // WhatsApp: without today's communities the list would hold people who already joined
+        const ready = ch !== 'whatsapp' || !!list;
+        $('download').disabled = !ready || !['add', 'decide', 'remove', 'old'].some(g => r[g].length);
+        $('done').disabled = !ready || !marksReady || !(r.add.length + r.decide.length);
+        $('mark').textContent = 'חדש הוא מי שאישר אחרי ' + when(markOf(ch)) + '. הנתונים נקראו ב־' + when(readAt) + '.' + (ready ? '' : ' הורדה וסימון אפשריים רק אחרי השוואה לקהילות.') + (marksReady ? '' : ' סימון טיפול לא זמין כרגע.');
+    }
+    $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) { ch = b.dataset.ch; group = 'add'; $('msg').textContent = ''; render(); } });
+    $('groups').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { group = b.dataset.g; render(); } });
+
+    function loadXlsx() {
+        if (window.XLSX) return Promise.resolve();
+        return new Promise((ok, no) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+            s.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
+            s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => no(new Error('רכיב האקסל לא נטען'));
+            document.head.appendChild(s);
+        });
+    }
+    // Text files (CSV): UTF-8, with or without its mark at the start, or the old Hebrew Windows encoding
+    function readBook(buf) {
+        const b = new Uint8Array(buf), opt = { raw: true, cellFormula: false, cellHTML: false };
+        if ((b[0] === 0x50 && b[1] === 0x4b) || (b[0] === 0xd0 && b[1] === 0xcf)) return XLSX.read(b, { ...opt, type: 'array' });
+        let s;
+        if (b[0] === 0xff && b[1] === 0xfe) s = new TextDecoder('utf-16le').decode(b);
+        else { try { s = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { s = new TextDecoder('windows-1255').decode(b); } }
+        return XLSX.read(s, { ...opt, type: 'string' });
+    }
+    $('pick').addEventListener('click', () => $('file').click());
+    $('clear').addEventListener('click', () => { delete lists[ch]; delete blocked[ch]; render(); });
+    $('file').addEventListener('change', async () => {
+        const files = [...$('file').files], c = ch; $('file').value = ''; if (!files.length) return;
+        delete lists[c]; delete blocked[c]; $('msg').textContent = '';
+        $('pick').disabled = true; $('file-msg').textContent = 'קורא את הקובץ…';
+        try {
+            await loadXlsx();
+            let sheets = [];
+            for (const f of files) {
+                const wb = readBook(await f.arrayBuffer());
+                sheets = sheets.concat(wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) })));
+            }
+            const list = C.readList(sheets, c), today = new Date().toDateString();
+            if (!list.has.size) blocked[c] = 'לא נמצאו בקובץ ' + (c === 'email' ? 'כתובות מייל' : 'מספרי טלפון') + '. אולי נבחר קובץ אחר?';
+            else if (c === 'whatsapp' && list.groups.size !== COMMUNITIES) blocked[c] = 'צריך קבצים של ' + COMMUNITIES + ' קהילות שונות, ונמצאו ' + list.groups.size + '. ההשוואה לא בוצעה.';
+            else if (c === 'whatsapp' && files.some(f => new Date(f.lastModified).toDateString() !== today)) blocked[c] = 'אחד הקבצים לא מהיום. צריך ייצוא חדש של שלוש הקהילות, כי אנשים ממשיכים להצטרף.';
+            else lists[c] = list;
+        } catch (e) { blocked[c] = 'לא הצלחנו לקרוא את הקובץ.'; }
+        finally { $('pick').disabled = false; render(); }
+    });
+
+    $('download').addEventListener('click', async () => {
+        const c = ch, r = res[c]; $('download').disabled = true;
+        try {
+            await loadXlsx();
+            const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
+            for (const [g, t] of Object.entries(GROUPS)) {
+                if (!r[g].length) continue;
+                const ws = XLSX.utils.json_to_sheet(r[g].map(p => {
+                    const o = { [CH[c].key]: C.safeCell(c === 'email' ? p.key : C.showPhone(p.key)), 'שם': C.safeCell(p.name), 'יישוב או מדינה': C.safeCell(p.city), 'תאריך הצטרפות': C.safeCell(p.joined) };
+                    if (c !== 'email') o['ארץ'] = C.isIL(p.key) ? 'ישראל' : 'לבדיקה';
+                    if (p.why) o['הערה'] = p.why;
+                    return o;
+                }));
+                ws['!cols'] = [30, 24, 18, 16, 12, 40].map(w => ({ wch: w })); ws['!autofilter'] = { ref: ws['!ref'] };
+                XLSX.utils.book_append_sheet(wb, ws, t[0]);
+            }
+            const d = new Date(), p = n => String(n).padStart(2, '0');
+            XLSX.writeFile(wb, 'דיוור-' + CH[c].name + '-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xlsx');
+            $('msg').textContent = 'הקובץ ירד ✓';
+        } catch (e) { $('msg').textContent = 'ההורדה נכשלה: ' + (e.message || e); }
+        finally { render(); }
+    });
+
+    $('done').addEventListener('click', async () => {
+        const c = ch, n = res[c].add.length + res[c].decide.length, at = readAt;
+        if (!(await askYes('לסמן ש־' + n + ' האנשים ברשימת ה' + (c === 'whatsapp' ? '' : '־') + CH[c].name + ' טופלו? הם לא יופיעו שוב כחדשים.', 'טופלו'))) return;
+        $('done').disabled = true;
+        try { await db.collection('mailingMarks').doc(c).set({ at }); marks[c] = at; group = 'add'; $('msg').textContent = 'סומן ✓'; }
+        catch (e) { $('msg').textContent = 'הסימון לא נשמר. אפשר לנסות שוב.'; }
+        render();
+    });
+
+    requireAdmin(async d => {
+        db = d;
+        try { await load(); $('loading').hidden = true; $('app').hidden = false; render(); }
+        catch (e) { $('loading').textContent = e.message || 'הטעינה נכשלה'; }
+    });
+})();
+</script>
+</body>
+</html>

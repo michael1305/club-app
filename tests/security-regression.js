@@ -186,5 +186,12 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
   check('rules: door staff may not write settings', /allow write: if clubStaff\(\) && settingsWriteOk/.test(rulesCode) && !blockOf('match /settings/').match(/write: if[^\n]*doorStaff/));
 }
 
+// --- 2026-12-14: mailing lists screen ---
+{ const i = rulesCode.indexOf('match /mailingMarks/'), blk = rulesCode.slice(i, rulesCode.indexOf('\n    }', i)), page = read('mailing.html');
+  check('rules: only full staff read or set the mailing marks, and a mark holds only a time', i > 0 && /allow read: if isAdmin\(\);/.test(blk) && /allow create, update: if isAdmin\(\)/.test(blk) && blk.includes("hasOnly(['at'])") && /allow delete: if false/.test(blk));
+  check('mailing: the chosen file is never sent anywhere (only reads from Firestore, and one mark is saved)', (page.match(/fetch\(/g) || []).length === 1 && page.includes("documents:runQuery'") && (page.match(/\.set\(/g) || []).length === 1 && page.includes('.set({ at })') && !/localStorage|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest/.test(page + read('mailing-core.js')));
+  check('mailing: member text is escaped on screen and in Excel', ['esc(p.name)', 'esc(shown(p))', 'esc(p.city)', 'esc(p.joined)', 'esc(p.why)', 'C.safeCell(p.name)', 'C.safeCell(p.city)', 'C.safeCell(p.joined)'].every(s => page.includes(s)));
+  check('mailing: opens only after the staff sign-in', page.includes('requireAdmin(') && /<main id="app" hidden>/.test(page)); }
+
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll security checks passed');
 process.exit(failed ? 1 : 0);

@@ -377,9 +377,11 @@ function readName(prefix) {
     return { name: (v('-first') + ' ' + lastName).trim(), lastName };
 }
 
+// Email counts only if the wording they agreed to names it (the profile once saved consents without it)
+function mailsEmail(m) { return m.mailEmail !== false && /דוא|מייל/.test(m.consentText || ''); }
 // Where a member agreed to get marketing messages (they change it in their profile)
 function mailChannels(m) {
-    return m.marketingConsent !== true ? '' : [m.mailWhatsapp !== false && 'וואטסאפ', m.mailSms !== false && 'SMS'].filter(Boolean).join(' + ');
+    return m.marketingConsent !== true ? '' : [m.mailWhatsapp !== false && 'וואטסאפ', m.mailSms !== false && 'SMS', mailsEmail(m) && 'מייל'].filter(Boolean).join(' + ');
 }
 
 function avatarHtml(member, size = 44) {
@@ -661,7 +663,7 @@ function showMemberDetails(id) {
                 <p>📅 הצטרף: ${formatDate(new Date(member.createdAt))}${member.registeredSelf ? ' · נרשם באפליקציה' : ''}</p>
                 ${member.termsAt ? `<p>📜 אישר תנאים: ${formatDate(new Date(member.termsAt))}${member.termsVote ? ' (כולל הצבעה)' : ''}</p>` : ''}
                 ${(() => {
-                    const ch = member.marketingConsent === true ? [member.mailSms !== false && 'SMS', member.mailWhatsapp !== false && 'וואטסאפ'].filter(Boolean) : [];
+                    const ch = member.marketingConsent === true ? [member.mailSms !== false && 'SMS', member.mailWhatsapp !== false && 'וואטסאפ', mailsEmail(member) && 'מייל'].filter(Boolean) : [];
                     return `<p>📣 דיוור: ${ch.length ? ch.join(' + ') + (member.consentAt ? ` (אישר ב-${formatDate(new Date(member.consentAt))})` : '') : 'לא אישר'}</p>`;
                 })()}
                 <p>💰 שילם סה"כ: ₪${totalPaid}</p>

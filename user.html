@@ -623,6 +623,7 @@
                                 <p><span>וואטסאפ: יוצאים מהרשימה לבד, בתוך וואטסאפ.</span></p>
                                 <p><span>התראות: מבטלים בפעמון שבדף הבית.</span></p>
                                 <p><span>SMS:</span> <button type="button" id="u-sms" class="u-delete">${mailOn('mailSms') ? 'הסרה מהרשימה' : 'הצטרפות לרשימה'}</button></p>
+                                ${_member.email ? `<p><span>דוא"ל:</span> <button type="button" id="u-email" class="u-delete">${mailOn('mailEmail') ? 'הסרה מהרשימה' : 'הצטרפות לרשימה'}</button></p>` : ''}
                             </details>` : ''}
                             <div style="margin-top:6px"><a class="u-delete" href="privacy.html">פרטיות</a> · <a class="u-delete" href="accessibility.html">הצהרת נגישות</a></div>
                         </div>
@@ -635,6 +636,7 @@
                 document.getElementById('btn-install')?.addEventListener('click', uInstall);
                 document.getElementById('btn-delete-account')?.addEventListener('click', uDeleteAccount);
                 document.getElementById('u-sms')?.addEventListener('click', () => uSetMail({ mailSms: !mailOn('mailSms') }));
+                document.getElementById('u-email')?.addEventListener('click', () => uSetMail({ mailEmail: !mailOn('mailEmail') }));
                 // Just registered (punch-card swap at the door): open the entry QR right away
                 // so staff can scan it. Only once — render runs again on every data update.
                 if (canEnter && params.get('qr') === '1' && !window._uAutoQrShown) {
@@ -645,15 +647,16 @@
             }
 
             // ---------- mailing lists ----------
-            // marketingConsent (registration) covers both channels until the member chooses per channel here.
-            function mailOn(k) { return _member.marketingConsent === true && _member[k] !== false; }
+            // marketingConsent (registration) covers all three channels until the member chooses per channel here.
+            // Email also needs a consent wording that names it: this page once saved consents for SMS and WhatsApp only.
+            function mailOn(k) { return _member.marketingConsent === true && _member[k] !== false && (k !== 'mailEmail' || /דוא|מייל/.test(_member.consentText || '')); }
             async function uSetMail(change) {
-                const next = { mailWhatsapp: mailOn('mailWhatsapp'), mailSms: mailOn('mailSms'), ...change };
-                const data = { ...next, marketingConsent: next.mailWhatsapp || next.mailSms };
+                const next = { mailWhatsapp: mailOn('mailWhatsapp'), mailSms: mailOn('mailSms'), mailEmail: mailOn('mailEmail'), ...change };
+                const data = { ...next, marketingConsent: next.mailWhatsapp || next.mailSms || next.mailEmail };
                 // Turning a channel on is a new consent: keep its wording and time as proof
                 if (Object.values(change).includes(true)) {
                     data.consentText = 'אני מאשר/ת לקבל ממחול ישראלי – גדי ביטון עדכונים, הודעות על הרקדות ואירועים ומבצעים ב' +
-                        [next.mailSms && 'SMS', next.mailWhatsapp && 'וואטסאפ'].filter(Boolean).join(' וב') + '. אפשר לבטל בכל עת. (אושר בפרופיל)';
+                        [next.mailSms && 'SMS', next.mailWhatsapp && 'וואטסאפ', next.mailEmail && 'דוא"ל'].filter(Boolean).join(' וב') + '. אפשר לבטל בכל עת. (אושר בפרופיל)';
                     data.consentAt = new Date().toISOString();
                 }
                 try { await db.collection('members').doc(id).update(data); uToast('נשמר ✓'); }
