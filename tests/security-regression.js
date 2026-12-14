@@ -190,6 +190,20 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
 { const i = rulesCode.indexOf('match /mailingMarks/'), blk = rulesCode.slice(i, rulesCode.indexOf('\n    }', i)), page = read('mailing.html');
   check('rules: only full staff read or set the mailing marks, and a mark holds only a time', i > 0 && /allow read: if isAdmin\(\);/.test(blk) && /allow create, update: if isAdmin\(\)/.test(blk) && blk.includes("hasOnly(['at'])") && /allow delete: if false/.test(blk));
   check('mailing: the chosen file is never sent anywhere (only reads from Firestore, and one mark is saved)', (page.match(/fetch\(/g) || []).length === 1 && page.includes("documents:runQuery'") && (page.match(/\.set\(/g) || []).length === 1 && page.includes('.set({ at })') && !/localStorage|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest/.test(page + read('mailing-core.js')));
+  // 2026-12-14, owner's decision: the last files (phones or emails, no names) are remembered in this browser, only through
+  // mailing-store.js. The check above still forbids storage in the page itself; these checks hold the limits of the exception.
+  { const st = read('mailing-store.js'), off = read('office.html');
+    check('mailing store: one browser key, and nothing is ever sent', (st.match(/localStorage\.setItem\(/g) || []).length === (st.match(/localStorage\.setItem\(KEY, /g) || []).length && !/fetch\(|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest|WebSocket|document\.|firebase/.test(st));
+    const mem = {}; global.localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+    const S = require('../mailing-store.js'), P = (saved, n) => [{ at: 1, saved, file: 'SECRET.xlsx', name: 'SECRET', list: { has: new Set([n]), removed: new Set(), groups: new Set(), names: ['SECRET'] } }], get = u => S.load(u, 'sms', x => x).length;
+    S.save('u1', 'sms', P(Date.now(), '1'));
+    check('mailing store: keeps no names', get('u1') === 1 && !JSON.stringify(mem).includes('SECRET'));
+    check('mailing store: another staff user gets nothing, and the copy is deleted', get('u2') === 0 && !Object.keys(mem).length);
+    S.save('u1', 'sms', P(Date.now(), '1')); mem.club_mailing_files = mem.club_mailing_files.replace(/"saved":\d+/, '"saved":' + (Date.now() - 7 * 864e5 - 1000)); S.tidy();
+    check('mailing store: deleted after 7 days', S.DAYS === 7 && !Object.keys(mem).length);
+    S.save('u1', 'sms', P(Date.now(), '1')); let cb; S.guard({ onAuthStateChanged: f => { cb = f; } }); cb({ uid: 'u1' }); const stays = get('u1') === 1; cb(null);
+    check('mailing store: deleted on sign-out, from the office and from the screen', stays && !Object.keys(mem).length && [page, off].every(p => p.includes('guard(_adminApp().auth())')));
+    delete global.localStorage; }
   check('mailing: member text is escaped on screen and in Excel', ['esc(p.name)', 'esc(shown(p))', 'esc(p.city)', 'esc(p.joined)', 'esc(p.why)', 'C.safeCell(p.name)', 'C.safeCell(p.city)', 'C.safeCell(p.joined)'].every(s => page.includes(s)));
   check('mailing: opens only after the staff sign-in', page.includes('requireAdmin(') && /<main id="app" hidden>/.test(page)); }
 

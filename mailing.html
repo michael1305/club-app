@@ -56,7 +56,7 @@
         <p class="hint" id="file-hint"></p>
         <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
         <div class="drop" id="drop"><b id="drop-title"></b>
-            <div class="actions"><button class="btn" id="pick">📂 בחירת קובץ</button><button class="btn" id="clear" hidden>ביטול ההשוואה</button></div></div>
+            <div class="actions"><button class="btn" id="pick">📂 בחירת קובץ</button><button class="btn" id="clear" hidden>מחיקת הקובץ מהדפדפן</button></div></div>
         <p class="msg" id="file-msg" role="status"></p>
         <p class="warn" id="file-warn" hidden></p>
     </div>
@@ -76,9 +76,10 @@
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=20"></script>
 <script src="mailing-core.js?v=3"></script>
+<script src="mailing-store.js?v=1"></script>
 <script>
 (function () {
-    const C = window.MailingCore, $ = id => document.getElementById(id);
+    const C = window.MailingCore, STORE = window.MailingStore, $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     // start: the first time the lists were handled (14.12.2026); after that the time is kept in mailingMarks
     const CH = {
@@ -98,7 +99,8 @@
     const split = l => 'ישראל ' + l.filter(REGIONS.il[1]).length + ' · חו"ל ' + l.filter(REGIONS.abroad[1]).length;
     const marks = {}, lists = {}, blocked = {};
     let communities = Object.create(null);   // WhatsApp: the files chosen so far, one per community
-    let busy = false;
+    const kept = {};                          // when the remembered files of a channel will be deleted ('' = could not be stored)
+    let busy = false, uid = '';
     let marksReady = false;
 
     // Only the fields this screen needs, never the photos or the balance. The rules decide who may read (staff only).
@@ -136,17 +138,18 @@
         $('tabs').innerHTML = Object.entries(CH).map(([c, x]) => '<button role="tab" data-ch="' + c + '" aria-selected="' + (c === ch) + '">' + x.icon + ' ' + x.name + '<b>' + res[c].add.length + '</b><small>חדשים<br>' + (c === 'sms' ? 'רק ניידים בישראל' : split(res[c].add)) + '</small></button>').join('');
         const x = CH[ch], r = res[ch], list = lists[ch];
         $('file-title').textContent = 'השוואה ל' + x.file;
-        $('file-hint').textContent = x.hint + ' הקובץ נשאר במחשב ולא עולה לשום מקום.';
+        $('file-hint').textContent = x.hint + ' הקובץ לא עולה לשום מקום. ה' + (ch === 'email' ? 'כתובות' : 'מספרים') + ' שבו, בלי שמות, נשמרים בדפדפן הזה לשבוע, או עד היציאה מהמשרד האחורי.';
         $('pick').textContent = ch === 'whatsapp' ? '📂 בחירת קבצים מהמחשב' : '📂 בחירת קובץ מהמחשב';
         $('drop-title').textContent = ch === 'whatsapp' ? 'לגרור לכאן את שלושת הקבצים, יחד או אחד אחד' : 'לגרור לכאן את הקובץ';
         const part = ch === 'whatsapp' && !list ? Object.keys(communities) : [];
         $('clear').hidden = !list && !part.length;
         $('file-msg').textContent = list ? 'בקובץ ' + list.has.size.toLocaleString('he-IL') + (ch === 'email' ? ' כתובות' : ' מספרים') + '. מתוך המאשרים במועדון, ' + r.inFile + ' כבר נמצאים בו.'
             : part.length ? 'התקבלו ' + part.length + ' מתוך ' + COMMUNITIES + ' קהילות: ' + part.join(', ') + '. צריך להוסיף גם את השאר.' : '';
-        // Older community files are allowed, but whoever joined a community since then still looks missing
-        const aged = ch === 'whatsapp' && list && new Date(list.oldest).toDateString() !== new Date().toDateString()
-            ? 'הקובץ הישן מבין השלושה הוא מ־' + when(list.oldest) + '. מי שהצטרף לקהילה אחרי זה עדיין יופיע כאן כחסר.' : '';
-        const warn = blocked[ch] || aged;
+        if (list || part.length) $('file-msg').textContent += kept[ch] ? ' נשמר בדפדפן הזה עד ' + when(kept[ch]) + '.' : ' לא נשמר בדפדפן, ויישכח ברענון.';
+        // Older files are allowed, but whoever joined the list since then still looks missing
+        const aged = list && new Date(list.oldest).toDateString() !== new Date().toDateString()
+            ? (ch === 'whatsapp' ? 'הקובץ הישן מבין השלושה הוא מ־' + when(list.oldest) + '. מי שהצטרף לקהילה' : 'הקובץ הוא מ־' + when(list.oldest) + '. מי שנוסף לרשימה') + ' אחרי זה עדיין יופיע כאן כחסר.' : '';
+        const warn = [blocked[ch], aged].filter(Boolean).join(' ');
         $('file-warn').hidden = !warn; $('file-warn').textContent = warn;
         if (!list && group === 'old') group = 'add';
         $('groups').innerHTML = Object.entries(GROUPS).filter(([g]) => g !== 'old' || list).map(([g, t]) => '<button data-g="' + g + '" aria-pressed="' + (g === group) + '">' + t[0] + '<b>' + r[g].length + '</b></button>').join('');
@@ -190,7 +193,7 @@
         return XLSX.read(s, { ...opt, type: 'string' });
     }
     $('pick').addEventListener('click', () => $('file').click());
-    $('clear').addEventListener('click', () => { delete lists[ch]; delete blocked[ch]; if (ch === 'whatsapp') communities = Object.create(null); render(); });
+    $('clear').addEventListener('click', () => { delete lists[ch]; delete blocked[ch]; if (ch === 'whatsapp') communities = Object.create(null); keep(ch, []); render(); });
     $('file').addEventListener('change', () => { const files = [...$('file').files]; $('file').value = ''; take(files); });
 
     // Dragging: a file dropped beside the area must not open in the browser instead of the screen
@@ -201,7 +204,7 @@
 
     async function take(files) {
         const c = ch; if (!files.length || busy) return;
-        busy = true; delete lists[c]; delete blocked[c]; $('msg').textContent = '';
+        busy = true; delete blocked[c]; $('msg').textContent = '';
         $('pick').disabled = true; $('file-msg').textContent = 'קורא את הקובץ…';
         try {
             await loadXlsx();
@@ -209,17 +212,31 @@
             for (const f of files) {
                 const wb = readBook(await f.arrayBuffer());
                 const list = C.readList(wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) })), c);
-                read.push({ list, at: f.lastModified, file: f.name });
+                read.push({ list, at: f.lastModified, saved: Date.now(), file: f.name });
             }
             const empty = read.find(x => !x.list.has.size), noGroup = c === 'whatsapp' && read.find(x => x.list.groups.size !== 1);
             if (empty) blocked[c] = 'לא נמצאו בקובץ ' + empty.file + ' ' + (c === 'email' ? 'כתובות מייל' : 'מספרי טלפון') + '. אולי נבחר קובץ אחר?';
             else if (noGroup) blocked[c] = 'הקובץ ' + noGroup.file + ' לא נראה כמו ייצוא של קהילה אחת, ולכן לא נוסף.';
-            else if (c !== 'whatsapp') lists[c] = merge(read);
+            else if (c !== 'whatsapp') { lists[c] = merge(read); keep(c, read); }
             else read.forEach(x => { const g = [...x.list.groups][0], had = communities[g]; if (!had || had.at <= x.at) communities[g] = x; });
-            if (c === 'whatsapp' && Object.keys(communities).length > COMMUNITIES) { blocked[c] = 'נמצאו יותר מ־' + COMMUNITIES + ' קהילות: ' + Object.keys(communities).join(', ') + '. צריך להתחיל מחדש עם הקבצים הנכונים.'; communities = Object.create(null); }
+            if (c === 'whatsapp' && Object.keys(communities).length > COMMUNITIES) { blocked[c] = 'נמצאו יותר מ־' + COMMUNITIES + ' קהילות: ' + Object.keys(communities).join(', ') + '. צריך להתחיל מחדש עם הקבצים הנכונים.'; communities = Object.create(null); delete lists[c]; }
             if (c === 'whatsapp' && Object.keys(communities).length === COMMUNITIES) lists[c] = merge(Object.values(communities));
-        } catch (e) { blocked[c] = 'לא הצלחנו לקרוא את הקובץ.'; }
+            if (c === 'whatsapp') keep(c, Object.values(communities));
+            if (blocked[c] && lists[c]) blocked[c] += ' ההשוואה ממשיכה עם הקבצים הקודמים.';
+        } catch (e) { blocked[c] = 'לא הצלחנו לקרוא את הקובץ.' + (lists[c] ? ' ההשוואה ממשיכה עם הקבצים הקודמים.' : ''); }
         finally { busy = false; $('pick').disabled = false; render(); }
+    }
+    // Remember the last files in this browser (mailing-store.js), and bring them back when the screen opens
+    const until = parts => Math.min(...parts.map(x => x.saved)) + STORE.DAYS * 864e5;
+    function keep(c, parts) { kept[c] = STORE.save(uid, c, parts) && parts.length ? until(parts) : ''; }
+    function restore() {
+        Object.keys(CH).forEach(c => {
+            const parts = STORE.load(uid, c, c === 'email' ? C.email : C.phone); if (!parts.length) return;
+            kept[c] = until(parts);
+            if (c !== 'whatsapp') { lists[c] = merge(parts); return; }
+            parts.forEach(x => { const g = [...x.list.groups][0]; if (g) communities[g] = x; });
+            if (Object.keys(communities).length === COMMUNITIES) lists[c] = merge(Object.values(communities));
+        });
     }
     function merge(parts) {
         const has = new Set(), removed = new Set();
@@ -260,9 +277,10 @@
         render();
     });
 
+    STORE.guard(_adminApp().auth());
     requireAdmin(async d => {
-        db = d;
-        try { await load(); $('loading').hidden = true; $('app').hidden = false; render(); }
+        db = d; uid = _adminApp().auth().currentUser.uid;
+        try { await load(); restore(); $('loading').hidden = true; $('app').hidden = false; render(); }
         catch (e) { $('loading').textContent = e.message || 'הטעינה נכשלה'; }
     });
 })();
