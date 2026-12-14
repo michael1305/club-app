@@ -79,7 +79,7 @@
     const CH = {
         email: { icon: '✉️', name: 'מייל', key: 'אימייל', start: '2026-12-14T14:41:45Z', file: 'קובץ הדיוור העדכני', hint: 'אפשר לבחור את קובץ הדיוור כדי להוריד מהרשימה את מי שכבר נמצא בו.' },
         sms: { icon: '💬', name: 'SMS', key: 'טלפון', start: '2026-12-14T14:41:45Z', file: 'רשימת המאסטר ממיקרופיי', hint: 'במיקרופיי: ניהול רשימות, צפייה באנשי הקשר, ייצוא כל הרשומות. את הקובץ שירד בוחרים כאן.' },
-        whatsapp: { icon: '🟢', name: 'וואטסאפ', key: 'טלפון', start: '2026-12-14T14:43:22Z', file: 'קהילות הוואטסאפ', hint: 'אנשים מצטרפים לקהילות לבד, ולכן צריך ייצוא מהיום של שלוש הקהילות. בוחרים את שלושת הקבצים יחד.' }
+        whatsapp: { icon: '🟢', name: 'וואטסאפ', key: 'טלפון', start: '2026-12-14T14:43:22Z', file: 'קהילות הוואטסאפ', hint: 'אנשים מצטרפים לקהילות גם בלי האפליקציה, ולכן משווים לקבצים של שלוש הקהילות. בוחרים יחד את שלושת הקבצים האחרונים.' }
     };
     const COMMUNITIES = 3;
     const GROUPS = {
@@ -133,7 +133,11 @@
         $('pick').textContent = ch === 'whatsapp' ? '📂 בחירת שלושת הקבצים' : '📂 בחירת קובץ';
         $('clear').hidden = !list;
         $('file-msg').textContent = list ? 'בקובץ ' + list.has.size.toLocaleString('he-IL') + (ch === 'email' ? ' כתובות' : ' מספרים') + '. מתוך המאשרים במועדון, ' + r.inFile + ' כבר נמצאים בו.' : '';
-        $('file-warn').hidden = !blocked[ch]; $('file-warn').textContent = blocked[ch] || '';
+        // Older community files are allowed, but whoever joined a community since then still looks missing
+        const aged = ch === 'whatsapp' && list && new Date(list.oldest).toDateString() !== new Date().toDateString()
+            ? 'הקובץ הישן מבין השלושה הוא מ־' + when(list.oldest) + '. מי שהצטרף לקהילה אחרי זה עדיין יופיע כאן כחסר.' : '';
+        const warn = blocked[ch] || aged;
+        $('file-warn').hidden = !warn; $('file-warn').textContent = warn;
         if (!list && group === 'old') group = 'add';
         $('groups').innerHTML = Object.entries(GROUPS).filter(([g]) => g !== 'old' || list).map(([g, t]) => '<button data-g="' + g + '" aria-pressed="' + (g === group) + '">' + t[0] + '<b>' + r[g].length + '</b></button>').join('');
         $('g-hint').textContent = GROUPS[group][1] + (group === 'remove' && !list ? ' בלי קובץ מוצגים כל מי שביטלו, גם אם כבר הוסרו.' : '');
@@ -145,11 +149,11 @@
             : '<p class="hint" style="padding:16px;margin:0">אין אף אחד כאן.</p>';
         $('nokey').textContent = r.noKey ? r.noKey + ' אישרו את הערוץ, אבל אין להם ' + (ch === 'email' ? 'כתובת מייל תקינה' : 'מספר טלפון תקין') + '.' : '';
         if (r.skipped) $('nokey').textContent += ' ' + r.skipped + ' חדשים עם מספר שאינו נייד ישראלי לא נכללים, כי לא שולחים SMS לחו"ל.';
-        // WhatsApp: without today's communities the list would hold people who already joined
+        // WhatsApp: without the communities the list would hold people who already joined
         const ready = ch !== 'whatsapp' || !!list;
         $('download').disabled = !ready || !['add', 'decide', 'remove', 'old'].some(g => r[g].length);
         $('done').disabled = !ready || !marksReady || !(r.add.length + r.decide.length);
-        $('mark').textContent = 'חדש הוא מי שאישר אחרי ' + when(markOf(ch)) + '. הנתונים נקראו ב־' + when(readAt) + '.' + (ready ? '' : ' הורדה וסימון אפשריים רק אחרי השוואה לקהילות.') + (marksReady ? '' : ' סימון טיפול לא זמין כרגע.');
+        $('mark').textContent = 'חדש הוא מי שאישר אחרי ' + when(markOf(ch)) + '. הנתונים נקראו ב־' + when(readAt) + '.' + (ready ? '' : ' כדי להוריד ולסמן צריך קודם לבחור למעלה את שלושת הקבצים של הקהילות.') + (marksReady ? '' : ' סימון טיפול לא זמין כרגע.');
     }
     $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) { ch = b.dataset.ch; group = 'add'; $('msg').textContent = ''; render(); } });
     $('groups').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { group = b.dataset.g; render(); } });
@@ -188,10 +192,10 @@
                 const wb = readBook(await f.arrayBuffer());
                 sheets = sheets.concat(wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) })));
             }
-            const list = C.readList(sheets, c), today = new Date().toDateString();
+            const list = C.readList(sheets, c);
+            list.oldest = Math.min(...files.map(f => f.lastModified));
             if (!list.has.size) blocked[c] = 'לא נמצאו בקובץ ' + (c === 'email' ? 'כתובות מייל' : 'מספרי טלפון') + '. אולי נבחר קובץ אחר?';
             else if (c === 'whatsapp' && list.groups.size !== COMMUNITIES) blocked[c] = 'צריך קבצים של ' + COMMUNITIES + ' קהילות שונות, ונמצאו ' + list.groups.size + '. ההשוואה לא בוצעה.';
-            else if (c === 'whatsapp' && files.some(f => new Date(f.lastModified).toDateString() !== today)) blocked[c] = 'אחד הקבצים לא מהיום. צריך ייצוא חדש של שלוש הקהילות, כי אנשים ממשיכים להצטרף.';
             else lists[c] = list;
         } catch (e) { blocked[c] = 'לא הצלחנו לקרוא את הקובץ.'; }
         finally { $('pick').disabled = false; render(); }
