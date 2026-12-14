@@ -193,5 +193,8 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
   check('mailing: member text is escaped on screen and in Excel', ['esc(p.name)', 'esc(shown(p))', 'esc(p.city)', 'esc(p.joined)', 'esc(p.why)', 'C.safeCell(p.name)', 'C.safeCell(p.city)', 'C.safeCell(p.joined)'].every(s => page.includes(s)));
   check('mailing: opens only after the staff sign-in', page.includes('requireAdmin(') && /<main id="app" hidden>/.test(page)); }
 
+// --- 2026-12-14: a menu button without its section opened an empty screen ---
+{ const o = read('office.html'); check('office: every menu button that opens inside the page has a section', [...o.matchAll(/data-(?:page|go)="([a-z]+)"/g)].every(m => m[1] === 'club' || o.includes('id="page-' + m[1] + '"'))); }
+
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll security checks passed');
 process.exit(failed ? 1 : 0);
