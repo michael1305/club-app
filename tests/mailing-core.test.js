@@ -27,4 +27,9 @@ t('a number abroad saved without its country code still matches', () => { const 
 t('no valid email is counted, not listed', () => { const r = C.compare([m(1, { email: 'none' })], 'email', MARK, null); assert.equal(r.add.length, 0); assert.equal(r.noKey, 1); });
 t('Excel never gets a formula', () => ['=1+1', '+1', '-1', '@x', '\t=1'].forEach(v => assert.ok(C.safeCell(v).startsWith("'"))));
 t('living abroad: the country stands in for the town', () => { const c = o => C.compare([m(1, o)], 'email', MARK, null).add[0].city; assert.equal(c({ country: 'צרפת' }), 'צרפת'); assert.equal(c({ country: 'ישראל' }), ''); assert.equal(c({ country: 'ישראל', city: 'חיפה' }), 'חיפה'); });
+t('Israel or abroad: WhatsApp by the number, email by the country', () => {
+    const a = (o, ch) => C.compare([m(1, o)], ch, MARK, null).add[0].abroad;
+    assert.equal(a({ country: 'צרפת' }, 'whatsapp'), false); assert.equal(a({ phone: '+33 612345678' }, 'whatsapp'), true);
+    assert.equal(a({ country: 'צרפת' }, 'email'), true); assert.equal(a({ country: 'ישראל', phone: '+33 612345678' }, 'email'), false); assert.equal(a({ phone: '+33 612345678' }, 'email'), true); assert.equal(a({}, 'email'), false); });
+t('SMS never lists a number abroad or a landline', () => { const f = C.readList([{ name: 'x', rows: [['טלפון'], ['0500000009']] }], 'sms'); [null, f].forEach(l => { const r = C.compare([m(1), m(2, { phone: '+33 612345678' }), m(3, { phone: '03-5000000' }), m(4, { phone: '+33 612345679', consentAt: OLD })], 'sms', MARK, l); assert.deepEqual(keys(r.add), ['972500000001']); assert.equal(r.skipped, 2); assert.equal(r.old.length, 0); }); });
 console.log(n + ' checks passed');

@@ -32,6 +32,8 @@
         .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
         .groups button { text-align: right; background: #fbf9f5; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 14px; cursor: pointer; }
         .groups button b { display: block; font-size: 1.4rem; line-height: 1.2; } .groups button[aria-pressed=true] { border-color: var(--ink); background: #fff; }
+        .region { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+        .region button { background: #fff; border: 1.5px solid var(--line); border-radius: 999px; padding: 7px 16px; font-weight: 700; cursor: pointer; } .region button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
         .wrap { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
         table { width: 100%; border-collapse: collapse; } th, td { text-align: right; padding: 8px 12px; border-bottom: 1px solid var(--line); } th { position: sticky; top: 0; background: #fbf9f5; }
         td.key { direction: ltr; text-align: right; }
@@ -56,6 +58,7 @@
     <div class="card">
         <div class="groups" id="groups"></div>
         <p class="hint" id="g-hint"></p>
+        <div class="region" id="region" aria-label="ישראל או חוץ לארץ"></div>
         <div class="wrap" id="table"></div>
         <p class="hint" id="nokey" style="margin-top:10px"></p>
         <div class="actions" style="margin-top:14px"><button class="btn red" id="download">📥 הורדה לאקסל</button><button class="btn" id="done">✓ הרשימה טופלה</button></div>
@@ -67,7 +70,7 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=20"></script>
-<script src="mailing-core.js?v=1"></script>
+<script src="mailing-core.js?v=3"></script>
 <script>
 (function () {
     const C = window.MailingCore, $ = id => document.getElementById(id);
@@ -85,7 +88,9 @@
         remove: ['להסרה', 'ביטלו את הערוץ או ביקשו לצאת מהמועדון.'],
         old: ['טופלו וחסרים בקובץ', 'נכללו בטיפול קודם, אבל לא נמצאים בקובץ שנבחר.']
     };
-    let db, members = [], readAt = '', ch = 'email', group = 'add', res = {};
+    let db, members = [], readAt = '', ch = 'email', group = 'add', region = 'all', res = {};
+    const REGIONS = { all: ['הכול', () => true], il: ['ישראל', p => !p.abroad], abroad: ['חו"ל', p => p.abroad] };
+    const split = l => 'ישראל ' + l.filter(REGIONS.il[1]).length + ' · חו"ל ' + l.filter(REGIONS.abroad[1]).length;
     const marks = {}, lists = {}, blocked = {};
     let marksReady = false;
 
@@ -121,7 +126,7 @@
 
     function render() {
         Object.keys(CH).forEach(c => { res[c] = C.compare(members, c, markOf(c), lists[c] || null); });
-        $('tabs').innerHTML = Object.entries(CH).map(([c, x]) => '<button role="tab" data-ch="' + c + '" aria-selected="' + (c === ch) + '">' + x.icon + ' ' + x.name + '<b>' + res[c].add.length + '</b><small>חדשים</small></button>').join('');
+        $('tabs').innerHTML = Object.entries(CH).map(([c, x]) => '<button role="tab" data-ch="' + c + '" aria-selected="' + (c === ch) + '">' + x.icon + ' ' + x.name + '<b>' + res[c].add.length + '</b><small>חדשים<br>' + (c === 'sms' ? 'רק ניידים בישראל' : split(res[c].add)) + '</small></button>').join('');
         const x = CH[ch], r = res[ch], list = lists[ch];
         $('file-title').textContent = 'השוואה ל' + x.file;
         $('file-hint').textContent = x.hint + ' הקובץ נשאר במחשב ולא עולה לשום מקום.';
@@ -132,11 +137,14 @@
         if (!list && group === 'old') group = 'add';
         $('groups').innerHTML = Object.entries(GROUPS).filter(([g]) => g !== 'old' || list).map(([g, t]) => '<button data-g="' + g + '" aria-pressed="' + (g === group) + '">' + t[0] + '<b>' + r[g].length + '</b></button>').join('');
         $('g-hint').textContent = GROUPS[group][1] + (group === 'remove' && !list ? ' בלי קובץ מוצגים כל מי שביטלו, גם אם כבר הוסרו.' : '');
-        const rows = r[group];
+        $('region').hidden = ch === 'sms'; if (ch === 'sms') region = 'all';
+        $('region').innerHTML = Object.entries(REGIONS).map(([k, t]) => '<button data-r="' + k + '" aria-pressed="' + (k === region) + '">' + t[0] + ' ' + r[group].filter(t[1]).length + '</button>').join('');
+        const rows = r[group].filter(REGIONS[region][1]);
         $('table').innerHTML = rows.length ? '<table><thead><tr><th>שם</th><th>' + x.key + '</th><th>יישוב או מדינה</th><th>הצטרפות</th>' + (group === 'decide' ? '<th>למה</th>' : '') + '</tr></thead><tbody>' +
             rows.map(p => '<tr><td>' + esc(p.name) + '</td><td class="key">' + esc(shown(p)) + '</td><td>' + esc(p.city) + '</td><td>' + esc(p.joined) + '</td>' + (group === 'decide' ? '<td>' + esc(p.why) + '</td>' : '') + '</tr>').join('') + '</tbody></table>'
             : '<p class="hint" style="padding:16px;margin:0">אין אף אחד כאן.</p>';
         $('nokey').textContent = r.noKey ? r.noKey + ' אישרו את הערוץ, אבל אין להם ' + (ch === 'email' ? 'כתובת מייל תקינה' : 'מספר טלפון תקין') + '.' : '';
+        if (r.skipped) $('nokey').textContent += ' ' + r.skipped + ' חדשים עם מספר שאינו נייד ישראלי לא נכללים, כי לא שולחים SMS לחו"ל.';
         // WhatsApp: without today's communities the list would hold people who already joined
         const ready = ch !== 'whatsapp' || !!list;
         $('download').disabled = !ready || !['add', 'decide', 'remove', 'old'].some(g => r[g].length);
@@ -145,6 +153,8 @@
     }
     $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) { ch = b.dataset.ch; group = 'add'; $('msg').textContent = ''; render(); } });
     $('groups').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { group = b.dataset.g; render(); } });
+
+    $('region').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { region = b.dataset.r; render(); } });
 
     function loadXlsx() {
         if (window.XLSX) return Promise.resolve();
@@ -192,16 +202,16 @@
         try {
             await loadXlsx();
             const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
-            for (const [g, t] of Object.entries(GROUPS)) {
-                if (!r[g].length) continue;
-                const ws = XLSX.utils.json_to_sheet(r[g].map(p => {
+            // Israel and abroad are always on separate sheets
+            for (const [g, t] of Object.entries(GROUPS)) for (const k of ['il', 'abroad']) {
+                const list = r[g].filter(REGIONS[k][1]); if (!list.length) continue;
+                const ws = XLSX.utils.json_to_sheet(list.map(p => {
                     const o = { [CH[c].key]: C.safeCell(c === 'email' ? p.key : C.showPhone(p.key)), 'שם': C.safeCell(p.name), 'יישוב או מדינה': C.safeCell(p.city), 'תאריך הצטרפות': C.safeCell(p.joined) };
-                    if (c !== 'email') o['ארץ'] = C.isIL(p.key) ? 'ישראל' : 'לבדיקה';
                     if (p.why) o['הערה'] = p.why;
                     return o;
                 }));
-                ws['!cols'] = [30, 24, 18, 16, 12, 40].map(w => ({ wch: w })); ws['!autofilter'] = { ref: ws['!ref'] };
-                XLSX.utils.book_append_sheet(wb, ws, t[0]);
+                ws['!cols'] = [30, 24, 20, 16, 40].map(w => ({ wch: w })); ws['!autofilter'] = { ref: ws['!ref'] };
+                XLSX.utils.book_append_sheet(wb, ws, t[0] + ' ' + (k === 'il' ? 'ישראל' : 'חול'));
             }
             const d = new Date(), p = n => String(n).padStart(2, '0');
             XLSX.writeFile(wb, 'דיוור-' + CH[c].name + '-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xlsx');
@@ -211,8 +221,8 @@
     });
 
     $('done').addEventListener('click', async () => {
-        const c = ch, n = res[c].add.length + res[c].decide.length, at = readAt;
-        if (!(await askYes('לסמן ש־' + n + ' האנשים ברשימת ה' + (c === 'whatsapp' ? '' : '־') + CH[c].name + ' טופלו? הם לא יופיעו שוב כחדשים.', 'טופלו'))) return;
+        const c = ch, all = res[c].add.concat(res[c].decide), n = all.length, at = readAt;
+        if (!(await askYes('לסמן ש־' + n + ' האנשים ברשימת ה' + (c === 'whatsapp' ? '' : '־') + CH[c].name + ' טופלו' + (c === 'sms' ? '' : ' (' + split(all) + ')') + '? הם לא יופיעו שוב כחדשים.', 'טופלו'))) return;
         $('done').disabled = true;
         try { await db.collection('mailingMarks').doc(c).set({ at }); marks[c] = at; group = 'add'; $('msg').textContent = 'סומן ✓'; }
         catch (e) { $('msg').textContent = 'הסימון לא נשמר. אפשר לנסות שוב.'; }

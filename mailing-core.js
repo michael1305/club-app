@@ -19,6 +19,12 @@
     }
     const isIL = p => /^9725\d{8}$/.test(p);
     const showPhone = p => p.startsWith('972') ? '0' + p.slice(3) : p;
+    // Israel or abroad. Messages go by the number, so SMS and WhatsApp follow the phone; email follows the country on the card
+    function abroad(m, ch) {
+        const p = phone(m.phone);
+        if (ch === 'email' && m.country) return m.country !== 'ישראל';
+        return !!p && !p.startsWith('972');
+    }
     const keyOf = (m, ch) => ch === 'email' ? email(m.email) : phone(m.phone);
 
     // 'yes' = agreed to this channel, 'off' = turned it off after agreeing, '' = never agreed to it
@@ -60,12 +66,14 @@
             if (!k) { if (c === 'yes') noKey++; continue; }
             const into = c === 'yes' ? yes : off, at = new Date(m.consentAt || 0).getTime() || 0;
             // the same phone or email on two cards: the latest consent
-            if (!into.has(k) || into.get(k).at < at) into.set(k, { key: k, at, name: m.name || '', city: m.city || (m.country !== 'ישראל' && m.country) || '', joined: String(m.createdAt || '').slice(0, 10) });
+            if (!into.has(k) || into.get(k).at < at) into.set(k, { key: k, at, name: m.name || '', city: m.city || (m.country !== 'ישראל' && m.country) || '', abroad: abroad(m, ch), joined: String(m.createdAt || '').slice(0, 10) });
         }
-        const r = { add: [], decide: [], remove: [], old: [], noKey, inFile: 0 };
+        const r = { add: [], decide: [], remove: [], old: [], noKey, inFile: 0, skipped: 0 };
         for (const [k, p] of yes) {
             if (off.has(k)) { r.decide.push({ ...p, why: 'יש כרטיס נוסף עם אותו פרט, שביטל' }); off.delete(k); continue; }
             if (inFile(k)) { r.inFile++; continue; }
+            // SMS costs money and goes only to Israeli mobiles
+            if (ch === 'sms' && !isIL(k)) { if (p.at > until) r.skipped++; continue; }
             if (p.at <= until) { if (list) r.old.push(p); continue; }
             if (list && list.removed.has(k)) r.decide.push({ ...p, why: 'הוסר בעבר מהרשימה, ואישר מחדש במועדון' });
             else r.add.push(p);
@@ -79,6 +87,6 @@
     // Excel must never run a member's text as a formula
     const safeCell = v => { const s = String(v == null ? '' : v).replace(/[\x00-\x1f]/g, ''); return /^[=+\-@]/.test(s) ? "'" + s : s; };
 
-    const api = { consent, phone, email, isIL, showPhone, readList, compare, safeCell };
+    const api = { consent, abroad, phone, email, isIL, showPhone, readList, compare, safeCell };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MailingCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
