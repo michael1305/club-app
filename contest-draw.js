@@ -7,7 +7,7 @@
   const SPIN_MS = 10000, HOLD_MS = 1300, ROWS = 70;
   const CSS = `
   #dshow { position: fixed; inset: 0; z-index: 1000; overflow: hidden; direction: rtl; color: #fff; text-align: center; user-select: none; -webkit-user-select: none;
-    font-family: 'Assistant', Arial, sans-serif; background: radial-gradient(ellipse at 50% 42%, #1c2f6e 0%, #0b1436 48%, #04081a 100%); --u: min(1vw, 1.78vh); }
+    font-family: 'Assistant', Arial, sans-serif; background: radial-gradient(ellipse at 50% 42%, #1c2f6e 0%, #0b1436 48%, #04081a 100%); --u: min(1vw, 1.45vh); }   /* the content fills about 3/4 of the height: projectors and LED walls cut the edges */
   @media (max-aspect-ratio: 1/1) { #dshow { --u: min(1.9vw, 1.1vh); } }
   #dshow .beams { position: absolute; left: 50%; top: 45%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax; opacity: .16;
     background: repeating-conic-gradient(#f2c75c 0 6deg, transparent 6deg 24deg); -webkit-mask: radial-gradient(circle, #000 0, transparent 46%); mask: radial-gradient(circle, #000 0, transparent 46%); animation: ds-turn 90s linear infinite; }
