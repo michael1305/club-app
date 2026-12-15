@@ -188,7 +188,7 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
 
 // --- 2026-12-14: mailing lists screen ---
 { const i = rulesCode.indexOf('match /mailingMarks/'), blk = rulesCode.slice(i, rulesCode.indexOf('\n    }', i)), page = read('mailing.html');
-  check('rules: only full staff read or set the mailing marks, and a mark holds only a time', i > 0 && /allow read: if isAdmin\(\);/.test(blk) && /allow create, update: if isAdmin\(\)/.test(blk) && blk.includes("hasOnly(['at'])") && /allow delete: if false/.test(blk));
+  check('rules: only full staff, or content staff marked by the owner, read or set the mailing marks, and a mark holds only a time', i > 0 && /allow read: if isAdmin\(\) \|\| mailingStaff\(\);/.test(blk) && /allow create, update: if \(isAdmin\(\) \|\| mailingStaff\(\)\) &&/.test(blk) && blk.includes("hasOnly(['at'])") && /allow delete: if false/.test(blk));
   check('mailing: the chosen file is never sent anywhere (only reads from Firestore, and one mark is saved)', (page.match(/fetch\(/g) || []).length === 1 && page.includes("documents:runQuery'") && (page.match(/\.set\(/g) || []).length === 1 && page.includes('.set({ at })') && !/localStorage|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest/.test(page + read('mailing-core.js')));
   // 2026-12-14, owner's decision: the last files (phones or emails, no names) are remembered in this browser, only through
   // mailing-store.js. The check above still forbids storage in the page itself; these checks hold the limits of the exception.
@@ -206,6 +206,12 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
     delete global.localStorage; }
   check('mailing: member text is escaped on screen and in Excel', ['esc(p.name)', 'esc(shown(p))', 'esc(p.city)', 'esc(p.joined)', 'esc(p.why)', 'C.safeCell(p.name)', 'C.safeCell(p.city)', 'C.safeCell(p.joined)'].every(s => page.includes(s)));
   check('mailing: opens only after the staff sign-in', page.includes('requireAdmin(') && /<main id="app" hidden>/.test(page)); }
+
+// --- 2026-12-15, owner's request: content staff marked one by one (mailing:true) open the mailing lists ---
+{ check('rules: the mailing extra needs the content role AND the owner\'s mark, and is off by default', /function mailingStaff\(\) \{\s*return staffIs\('content'\) && get\([^;]*\)\.data\.get\('mailing', false\) == true;/.test(rulesCode));
+  check('rules: the mailing extra only lists members and leave requests and handles the marks, never writes a member', (rulesCode.match(/mailingStaff\(\)/g) || []).length === 5 && (rulesCode.match(/allow list: if mailingStaff\(\);/g) || []).length === 2);
+  check('rules: only the owner may set the mailing mark on a staff entry', /allow create, update: if staffOwner\(\) && phone\.matches/.test(rulesCode) && rulesCode.includes("request.resource.data.get('mailing', false) is bool"));
+  check('office: changing a permission turns the mailing extra off', read('office.html').includes('{ ...roleData(s.value), mailing: false }')); }
 
 // --- 2026-12-14: a menu button without its section opened an empty screen ---
 { const o = read('office.html'); check('office: every menu button that opens inside the page has a section', [...o.matchAll(/data-(?:page|go)="([a-z]+)"/g)].every(m => m[1] === 'club' || o.includes('id="page-' + m[1] + '"'))); }

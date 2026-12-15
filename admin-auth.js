@@ -34,6 +34,7 @@ const _PASSWORD_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];
 
 // What an SMS staff member may open (firestore.rules enforces the data itself)
 let staffOwner = false;  // may delete sales and entries for good (staffOwner() in firestore.rules)
+let staffMailing = false;   // content staff who may also open the mailing lists (mailingStaff() in firestore.rules)
 let staffTeam = false;   // may see the staff list (staffViewer() in firestore.rules)
 const _TEAM_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];
 let staffRole = 'admin', staffLanding = 'home';   // landing: the page office.html opens on
@@ -169,7 +170,7 @@ function requireAdmin(onReady) {
                     const r = await fetch('https://firestore.googleapis.com/v1/projects/' + _ADMIN_FIREBASE_CONFIG.projectId + '/databases/(default)/documents/staff/' + adminWho(user),
                         { headers: { Authorization: 'Bearer ' + await user.getIdToken() } });
                     const f = r.ok ? (await r.json()).fields || {} : {};
-                    if (r.ok || r.status === 403 || r.status === 404) st = { name: (f.name || {}).stringValue, role: (f.role || {}).stringValue, landing: (f.landing || {}).stringValue, owner: !!(f.owner || {}).booleanValue,
+                    if (r.ok || r.status === 403 || r.status === 404) st = { name: (f.name || {}).stringValue, role: (f.role || {}).stringValue, landing: (f.landing || {}).stringValue, owner: !!(f.owner || {}).booleanValue, mailing: !!(f.mailing || {}).booleanValue,
                         team: !!((f.team || {}).booleanValue || (f.owner || {}).booleanValue),
                         activeUntil: Date.parse((f.activeUntil || {}).timestampValue || '') || 0 };
                 } catch (e) { /* offline: the rules still protect the data */ }
@@ -178,6 +179,7 @@ function requireAdmin(onReady) {
                 staffRole = (st && st.role) || 'admin';
                 staffTeam = !!(st && st.team) && staffRole === 'admin';
                 staffOwner = !!(st && st.owner) && staffRole === 'admin';
+                staffMailing = !!(st && st.mailing) && staffRole === 'content';
                 staffLanding = (st && st.landing) || 'home';
                 // A scanner works only while switched on in the staff list (the rules check the same time)
                 if (staffRole === 'door') {
@@ -199,7 +201,7 @@ function requireAdmin(onReady) {
                     setTimeout(() => location.reload(), Math.min(left + 1000, 2e9));   // time is up: back to the screen above
                 }
                 const pages = _ROLE_PAGES[staffRole];
-                if (pages && !pages.test(location.pathname)) { location.replace(staffRole === 'guests' ? 'guest.html' : 'office.html'); return; }
+                if (pages && !pages.test(location.pathname) && !(staffMailing && /\/mailing\.html$/.test(location.pathname))) { location.replace(staffRole === 'guests' ? 'guest.html' : 'office.html'); return; }
                 document.documentElement.classList.toggle('guests-only', staffRole === 'guests');
                 document.documentElement.classList.toggle('door-only', staffRole === 'door');
             }
