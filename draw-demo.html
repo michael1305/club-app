@@ -20,7 +20,7 @@
 <h1>הדגמה של מסך ההגרלה</h1>
 <p>כל השמות כאן מומצאים.</p>
 <button id="open" type="button">פתיחת מסך ההגרלה</button>
-<script src="contest-draw.js?v=4"></script>
+<script src="contest-draw.js?v=5"></script>
 <script>
 const F = ['דנה','יוסי','רונית','אבי','מיכל','שרה','עמוס','טלי','גיא','נורית'], L = ['לדוגמה','בדיקה','ישראלי','אלמוני','פלוני'], C = ['חולון','באר שבע','חיפה','רעננה','ראשון לציון'];
 const pool = F.flatMap((f, i) => L.map((l, j) => ({ name: f + ' ' + l, city: C[(i + j) % 5], phone: 'demo-' + i + '-' + j })));

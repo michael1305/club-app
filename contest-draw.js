@@ -34,15 +34,13 @@
   #dshow .crown { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 2.5); font-size: calc(var(--u) * 8); line-height: 1.1; margin-bottom: calc(var(--u) * .8); }
   #dshow .crown .logo { width: calc(var(--u) * 15.5); height: calc(var(--u) * 15.5); }
   #dshow .wname { --fit: 1; font-size: calc(var(--u) * 11.5 * var(--fit)); max-width: 94vw; overflow-wrap: anywhere; animation: ds-pop .9s cubic-bezier(.2,1.6,.4,1) both; }
-  @media (min-aspect-ratio: 1/1) { #dshow .wname { white-space: nowrap; } #dshow .acts { margin-top: calc(var(--u) * 2.2); } }
+  @media (min-aspect-ratio: 1/1) { #dshow .wname { white-space: nowrap; } }
   @media (max-aspect-ratio: 1/1) { #dshow .wname.long { font-size: calc(var(--u) * 9); } }
   #dshow .wcity { font-size: calc(var(--u) * 4.4); font-weight: 700; margin-top: calc(var(--u) * .4); }
   @keyframes ds-pop { from { transform: scale(.2); opacity: 0; } }
   #dshow .tools { position: absolute; z-index: 5; top: max(12px, env(safe-area-inset-top)); left: 12px; display: flex; gap: 8px; opacity: .55; margin: 0; }
   #dshow .tools:hover, #dshow .tools:focus-within { opacity: 1; }
   #dshow .tools button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.4); background: rgba(5,9,22,.6); color: #fff; font-size: 18px; cursor: pointer; padding: 0; }
-  #dshow .acts { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: calc(var(--u) * 4); }
-  #dshow .acts button { font: 700 17px 'Assistant', Arial, sans-serif; min-height: 44px; padding: 8px 22px; border-radius: 999px; border: 1px solid #f2c75c; background: rgba(5,9,22,.5); color: #ffe9a6; cursor: pointer; }
   #dshow .badge { position: absolute; z-index: 5; top: 14px; right: 14px; padding: 6px 14px; border-radius: 999px; background: #a15c00; font-weight: 700; font-size: 15px; }
   #dshow button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) { #dshow .beams, #dshow .wname, #dshow .reel.hit .pick { animation: none; } }`;
@@ -80,11 +78,10 @@
     const spinT = el('h2', 'big', 'ומי הזוכה?'); spinT.style.fontSize = 'calc(var(--u)*6)';
     const reel = el('div', 'reel'), strip = el('div', 'strip'); reel.append(el('div', 'pick'), strip); const head = el('div', 'head'); head.append(logo.cloneNode(), spinT); spin.append(head, reel);
 
-    const wname = el('h1', 'big wname'), wcity = el('div', 'wcity'), acts = el('div', 'acts');
-    const again = el('button', '', 'הגרלה נוספת'), fin = el('button', '', 'סיום'); again.type = fin.type = 'button'; acts.append(again, fin);
+    const wname = el('h1', 'big wname'), wcity = el('div', 'wcity');
     const wt = el('h2', 'big', 'מזל טוב!'); wt.style.fontSize = 'calc(var(--u)*6)';
     const crown = el('div', 'crown'), logo2 = logo.cloneNode(); crown.append(el('span', '', '🏆'), logo2, el('span', '', '🏆'));
-    win.append(crown, wt, wname, wcity, acts);
+    win.append(crown, wt, wname, wcity);
 
     const tools = el('div', 'tools'), bx = el('button', '', '✕'), bs = el('button', '', '🔊');
     bx.type = bs.type = 'button'; bx.setAttribute('aria-label', 'סגירה'); bs.setAttribute('aria-label', 'השתקת הצליל'); tools.append(bx, bs);
@@ -96,7 +93,6 @@
     const full = () => { if (!document.fullscreenElement && root.requestFullscreen) root.requestFullscreen().catch(() => {}); };
     const show = p => {
       phase = p; root.className = p; idle.hidden = p !== 'idle'; spin.hidden = p !== 'spin'; win.hidden = p !== 'done';
-      again.hidden = !left.length;
       if (p === 'idle') go.focus();
     };
 
@@ -191,8 +187,8 @@
       if ((e.key === ' ' || e.key === 'Enter') && phase === 'idle' && !tools.contains(document.activeElement)) { e.preventDefault(); if (!e.repeat) start(); }
     }
     document.addEventListener('keydown', keys, true);
-    go.onclick = start; bx.onclick = fin.onclick = close;
-    again.onclick = () => { confettiOn = false; show('idle'); };
+    go.onclick = start; bx.onclick = close;
+    logo2.onclick = () => { if (phase !== 'done' || !left.length) return; confettiOn = false; show('idle'); };   // another draw: on purpose nothing on the screen hints at it
     bs.onclick = () => { muted = !muted; bs.textContent = muted ? '🔇' : '🔊'; bs.setAttribute('aria-label', muted ? 'הפעלת הצליל' : 'השתקת הצליל'); };
     show('idle'); full();
   };
