@@ -679,7 +679,7 @@
     ];
     // Holidays by Hebrew date (Intl's Hebrew calendar): month, first day, name, number of days (1 if missing), note.
     // Every eve has its own line, so the calendar shows exactly which day is the eve and which days are the holiday.
-    const PURIM = m => [[m, 13, 'ערב פורים'], [m, 14, 'פורים'], [m, 15, 'שושן פורים', 1, 'בירושלים']];
+    const PURIM = m => [[m, 13, 'ערב פורים'], [m, 14, 'פורים']];
     const HOLIDAYS = [
         ['Elul', 29, 'ערב ראש השנה'], ['Tishri', 1, 'ראש השנה', 2, 'יומיים'],
         ['Tishri', 9, 'ערב יום כיפור'], ['Tishri', 10, 'יום כיפור'],
@@ -768,7 +768,7 @@
                 else if (is(t, th)) mo.items.push({ k: 'hol', day: new Date(d), title: 'ערב ' + name });
             });
             if (atzmautShift(t, th)) mo.items.push({ k: 'hol', day: new Date(d), title: 'ערב יום העצמאות' });
-            CAL_EVENTS.forEach(ev => { if (ev.from === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: ev.title, note: ev.note + ' · ' + Number(ev.from.slice(8)) + '-' + Number(ev.to.slice(8)) + '.' + Number(ev.to.slice(5, 7)) + '.' + ev.to.slice(0, 4), screen: ev.screen,
+            CAL_EVENTS.forEach(ev => { if (ev.from === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), until: new Date(ev.to + 'T00:00:00'), title: ev.title, note: ev.note + ' · ' + Number(ev.from.slice(8)) + '-' + Number(ev.to.slice(8)) + '.' + Number(ev.to.slice(5, 7)) + '.' + ev.to.slice(0, 4), screen: ev.screen,
                 cal: { title: ev.title, from: ev.from, to: ev.to, place: ev.note } }); });
             SPECIALS.forEach(x => {
                 if (x.date !== ymd(d)) return;
@@ -777,6 +777,9 @@
                     cal: s ? { title: x.title, date: x.date, time: s.time, mins: s.durationMin, place: s.place } : { title: x.title, from: x.date, to: x.date, place: x.place } });
             });
         }
+        // only from today on: a day that has passed comes off; something of several days stays until its last day
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        months.forEach(mo => { mo.items = mo.items.filter(it => (it.until || it.last || it.day) >= today); });
         const dayText = d => WD[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1);
         const sNames = SESSIONS.map(s => s.day + ' ' + s.short).join(' · ');
         $('cal-list').innerHTML = '<div class="cal-box" style="margin-top:12px"><div class="cal-ev"><span class="cd"><i class="k-dance"></i>כל שבוע</span><span><b>הרקדות קבועות</b><small>' + esc(sNames) + '</small></span></div></div>' + months.map(mo => {
