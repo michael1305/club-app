@@ -79,6 +79,11 @@
     <div class="row" style="margin-top:8px">
       <button id="draw" class="bigbtn gold">🎁 הגרלה על המסך הגדול</button>
     </div>
+    <details class="box" style="margin-top:8px">
+      <summary>משתתפים בהגרלה: <span id="dr-in">0</span> · לא משתתפים: <span id="dr-out">0</span></summary>
+      <p class="muted" style="margin:6px 0">מרקידים ומי שנרשם מחוץ לארץ לא משתתפים בהגרלה. הקולות שלהם נספרים כרגיל.</p>
+      <table><thead><tr><th>שם</th><th>יישוב</th><th>למה לא</th></tr></thead><tbody id="dr-rows"></tbody></table>
+    </details>
     <div id="winner"></div>
 
     <details class="box" style="margin-top:12px">
@@ -287,6 +292,29 @@ $('vl-rows').addEventListener('click', async e => {
   renderVote();
 });
 const setVoters = snap => { allVoters = snap.docs.map(x => ({ phone: x.id, ...x.data() })); };
+// The prize draw is for dancers in Israel: no instructors (the contestInstructors list, also the ones not counted in stage 1)
+// and nobody who registered abroad (a number that is not an Israeli mobile, or a country where the town should be).
+const sameText = s => String(s || '').toLowerCase().replace(/[^\u05d0-\u05eaa-z0-9]+/g, ' ').trim();
+const COUNTRIES = (() => {
+  const set = new Set(['ארהב', 'ארה ב', 'אנגליה', 'הולנד', 'usa', 'us', 'uk', 'england', 'אחר'].map(sameText)), AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  try {
+    ['he', 'en'].forEach(l => { const n = new Intl.DisplayNames([l], { type: 'region', fallback: 'none' });
+      for (const a of AZ) for (const b of AZ) { const x = a + b !== 'IL' && n.of(a + b); if (x) set.add(sameText(x)); } });
+  } catch (e) { /* old browser: the phone number still tells */ }
+  return set;
+})();
+function drawSkip(v) {
+  if (!/^05\d{8}$/.test(v.phone) || COUNTRIES.has(sameText(v.city))) return 'נרשם מחוץ לארץ';
+  if (instructors.some(i => i.phone === v.phone)) return 'מרקיד';
+  const n = sameText(v.name);   // an instructor who voted from another number: the same full name
+  return n.includes(' ') && instructors.some(i => sameText(i.name) === n) ? 'מרקיד (לפי השם)' : '';
+}
+function renderDrawPool() {
+  const all = voters.filter(v => v.votedAt), out = all.map(v => [v, drawSkip(v)]).filter(x => x[1]);
+  $('dr-in').textContent = all.length - out.length;
+  $('dr-out').textContent = out.length;
+  $('dr-rows').innerHTML = out.map(([v, why]) => `<tr><td>${esc(v.name || '')}</td><td>${esc(v.city || '')}</td><td>${esc(why)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">אין</td></tr>';
+}
 const voteStage = () => !voteCfg.open ? 'closed' : voteCfg.testing ? 'testing' : 'open';
 let voteFilter = '';   // results: all / one dance form
 $('vote-f').addEventListener('click', e => {
@@ -308,6 +336,7 @@ function renderVote() {
   $('v-verified').textContent = voters.length;
   $('v-voted').textContent = voters.filter(v => v.votedAt).length;
   renderWinners();
+  renderDrawPool();
   const ds = stageDances().slice().sort((a, b) => a.style.localeCompare(b.style, 'he') || a.name.localeCompare(b.name, 'he'));
   const clips = voteCfg.clips || {};
   $('clips-of').textContent = ds.length;
@@ -484,7 +513,7 @@ const setWinners = list => { winnersMem[winKey()] = list; try { localStorage.set
 function renderWinners() {
   const list = getWinners();
   $('winner').innerHTML = !list.length ? '' : '<div class="winner"><b>' + (voteCfg.testing ? 'זוכים בהגרלת ניסיון' : 'הזוכים') + '</b>' + list.map((w, i) =>
-    `<div style="margin-top:6px">${i + 1}. <b>${esc(w.name)}</b> · ${esc(w.city)} · <span dir="ltr">${esc(w.phone)}</span>${w.email ? ' · <span dir="ltr">' + esc(w.email) + '</span>' : ''}<div class="muted">הוגרל מתוך ${esc(w.of)} מצביעים, ${esc(new Date(w.at).toLocaleString('he-IL'))}</div></div>`).join('')
+    `<div style="margin-top:6px">${i + 1}. <b>${esc(w.name)}</b> · ${esc(w.city)} · <span dir="ltr">${esc(w.phone)}</span>${w.email ? ' · <span dir="ltr">' + esc(w.email) + '</span>' : ''}<div class="muted">הוגרל מתוך ${esc(w.of)} משתתפים, ${esc(new Date(w.at).toLocaleString('he-IL'))}</div></div>`).join('')
     + '<button type="button" id="win-clear" class="switch" style="margin-top:10px">ניקוי רשימת הזוכים</button></div>';
 }
 $('winner').addEventListener('click', async e => {
@@ -494,13 +523,15 @@ $('winner').addEventListener('click', async e => {
 $('draw').onclick = async () => {
   status('טוען את המצביעים…');
   try {   // always draw from the votes as they are right now
-    const [vts, vcfg] = await Promise.all([db.collection('contestVoters').get({ source: 'server' }), db.collection('contestConfig').doc('vote').get({ source: 'server' })]);
+    const [vts, vcfg, inst] = await Promise.all([db.collection('contestVoters').get({ source: 'server' }), db.collection('contestConfig').doc('vote').get({ source: 'server' }), db.collection('contestInstructors').get({ source: 'server' })]);
+    if (inst.empty) throw new Error('רשימת המרקידים לא נטענה');
+    instructors = inst.docs.map(x => ({ phone: x.id, ...x.data() })).sort((a, b) => a.name.localeCompare(b.name, 'he'));
     if (vcfg.exists) voteCfg = { open: false, clips: {}, ...vcfg.data() };
     setVoters(vts); renderVote(); status('');
   } catch (e) { status('שגיאה: ' + e.message); return; }
   if (voteStage() === 'open' && !(await askYes('ההצבעה עדיין פתוחה לקהל. מי שיצביע אחר כך לא ישתתף בהגרלה. להמשיך בכל זאת?', 'להמשיך'))) return;
-  const won = new Set(getWinners().map(w => w.phone)), all = voters.filter(v => v.votedAt), pool = all.filter(v => !won.has(v.phone));
-  if (!pool.length) { tellUser(all.length ? 'כל המצביעים כבר זכו. אפשר לנקות את רשימת הזוכים ולהגריל שוב.' : 'עדיין אין מצביעים.'); return; }
+  const won = new Set(getWinners().map(w => w.phone)), all = voters.filter(v => v.votedAt && !drawSkip(v)), pool = all.filter(v => !won.has(v.phone));
+  if (!pool.length) { tellUser(all.length ? 'כל המשתתפים כבר זכו. אפשר לנקות את רשימת הזוכים ולהגריל שוב.' : 'עדיין אין מצביעים שמשתתפים בהגרלה.'); return; }
   let of = pool.length;
   openDrawShow({ pool, test: !!voteCfg.testing, onWinner: w => {
     setWinners([...getWinners(), { name: w.name || '', city: w.city || '', phone: w.phone, email: w.email || '', of: of--, at: new Date().toISOString() }]);
