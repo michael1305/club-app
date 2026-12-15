@@ -11,7 +11,7 @@
     <link rel="manifest" href="manifest.json">
     <title>מחול ישראלי - גדי ביטון</title>
     <meta property="og:title" content="מחול ישראלי - גדי ביטון">
-    <script src="i18n.js?v=51"></script>
+    <script src="i18n.js?v=52"></script>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <style>
@@ -341,17 +341,16 @@
         .dn-more a.alt { background: #f1ece3; color: var(--ink); }
         .dn-more p { width: 100%; margin: 4px 0 0; color: var(--muted); font-size: .85rem; }
         .cal-legend { display: flex; gap: 14px; margin: 10px 4px 2px; color: var(--muted); font-size: .88rem; }
-        .cal-legend i, .cal-ev i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-left: 6px; }
+        .cal-legend i, .cal-ev i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-end: 6px; }
         .k-dance { background: var(--ink); } .k-event { background: var(--red); } .k-hol { background: var(--gold); }
         .cal-month { margin-top: 18px; }
         .cal-month h2 { font-size: 1.2rem; margin: 0 4px 8px; }
         .cal-box { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 4px 14px; }
         .cal-ev { display: flex; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
         .cal-ev:last-child { border-bottom: none; }
-        .cal-ev .cd { flex: none; width: 70px; color: var(--muted); font-size: .9rem; }
+        .cal-ev .cd { flex: none; width: 82px; white-space: nowrap; color: var(--muted); font-size: .9rem; } .cal-ev .cd2 { display: block; margin-inline-start: 16px; }
         .cal-ev b { font-weight: 700; }
         .cal-ev small { display: block; color: var(--muted); font-weight: 400; }
-        .cal-ev.warn small { color: var(--red); }
         .cal-ev { align-items: center; } .cal-txt { flex: 1; min-width: 0; }
         .cal-link { cursor: pointer; } .cal-more { color: var(--red); font-weight: 800; }
         .cal-add { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 10px; font: inherit; font-size: .82rem; font-weight: 700; color: var(--ink); cursor: pointer; white-space: nowrap; }
@@ -750,6 +749,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="push-client.js?v=3"></script>
     <script src="keyboard.js?v=3"></script>
-    <script src="home.js?v=94"></script>
+    <script src="home.js?v=95"></script>
 </body>
 </html>

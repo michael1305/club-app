@@ -112,8 +112,11 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         '🎤 מילות השיר': '🎤 Lyrics', 'להמשך המילים ⌄': 'Show all lyrics ⌄', 'לא נמצאו ריקודים': 'No dances found', 'לקטלוג באתר': 'Catalog on the website',
         // calendar
         'לוח שנתי': 'Yearly calendar', 'הרקדות, אירועים וחגים': 'Dance nights, events and holidays', 'הרקדות': 'Dance nights', 'אירועים': 'Events', 'חגים': 'Holidays', 'כל שבוע': 'Every week', 'הרקדות קבועות': 'Regular dance nights',
-        'ייתכן שינוי בהרקדה — נעדכן': 'The dance night may change — we will update', 'חנוכה (נר ראשון)': 'Hanukkah (first candle)', 'ט״ו בשבט': "Tu BiShvat", 'פורים': 'Purim', 'פסח': 'Passover', 'שביעי של פסח': 'Last day of Passover',
-        'חנוכה — נר ראשון בערב': 'Hanukkah — first candle in the evening', 'ערב ראש השנה': 'Rosh Hashanah eve', 'ערב יום כיפור': 'Yom Kippur eve', 'ערב סוכות': 'Sukkot eve',
+        'חנוכה (נר ראשון)': 'Hanukkah (first candle)', 'ט״ו בשבט': "Tu BiShvat", 'פורים': 'Purim', 'פסח': 'Passover', 'שביעי של פסח': 'Last day of Passover',
+        'יומיים': '2 days', '5 ימים': '5 days', '6 ימים': '6 days', '8 ימים': '8 days', 'חול המועד סוכות': 'Sukkot intermediate days', 'חול המועד פסח': 'Passover intermediate days',
+        'ערב חנוכה': 'Hanukkah eve', 'נר ראשון': 'First candle', 'ערב פורים': 'Purim eve', 'שושן פורים': 'Shushan Purim', 'בירושלים': 'In Jerusalem', 'ליל הסדר': 'Seder night',
+        'ערב ל״ג בעומר': 'Lag BaOmer eve', 'ערב יום העצמאות': 'Independence Day eve',
+        'ערב ראש השנה': 'Rosh Hashanah eve', 'ערב יום כיפור': 'Yom Kippur eve', 'ערב סוכות': 'Sukkot eve',
         'ערב שמחת תורה': 'Simchat Torah eve', 'ערב פסח': 'Passover eve', 'ערב שביעי של פסח': 'Eve of the 7th day of Passover', 'ערב שבועות': 'Shavuot eve', 'ריקוד אחד': '1 dance', 'מיוחד': 'Special',
         'הכרטיס לא נמצא': 'Card not found', 'אפשר להתחבר עם מספר הטלפון, או להירשם למועדון.': 'You can sign in with your phone number, or join the club.', 'לדף הבית': 'Home page',
         'הכניסות שלי': 'My entries', 'כניסה נותרה': 'entry left',

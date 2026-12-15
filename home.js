@@ -677,16 +677,20 @@
         { from: '2027-07-06', to: '2027-07-08', title: 'פסטיבל כרמיאל 2027', note: 'כרמיאל', screen: 'karmiel' },
         { from: '2027-09-22', to: '2027-09-25', title: 'קמפ בתנועה 2027', note: 'קלאב הוטל אילת', screen: 'camp' }
     ];
-    // Holidays by Hebrew date (Intl's Hebrew calendar). yt = a festival day (dance night may change).
+    // Holidays by Hebrew date (Intl's Hebrew calendar): month, first day, name, number of days (1 if missing), note.
+    // Every eve has its own line, so the calendar shows exactly which day is the eve and which days are the holiday.
+    const PURIM = m => [[m, 13, 'ערב פורים'], [m, 14, 'פורים'], [m, 15, 'שושן פורים', 1, 'בירושלים']];
     const HOLIDAYS = [
-        ['Tishri', 1, 'ראש השנה', 1], ['Tishri', 2, 'ראש השנה (יום ב׳)', 1], ['Tishri', 10, 'יום כיפור', 1],
-        ['Tishri', 15, 'סוכות', 1], ['Tishri', 22, 'שמחת תורה', 1], ['Kislev', 24, 'חנוכה — נר ראשון בערב', 0],
-        ['Shevat', 15, 'ט״ו בשבט', 0], ['Adar', 14, 'פורים', 0], ['Adar II', 14, 'פורים', 0],
-        ['Nisan', 15, 'פסח', 1], ['Nisan', 21, 'שביעי של פסח', 1], ['Iyar', 18, 'ל״ג בעומר', 0], ['Sivan', 6, 'שבועות', 1],
-        ['Av', 15, 'ט״ו באב — חג האהבה', 0], ['Iyar', 28, 'יום ירושלים', 0],
-        // holiday eves (2): shown only when they fall on a dance night
-        ['Elul', 29, 'ערב ראש השנה', 2], ['Tishri', 9, 'ערב יום כיפור', 2], ['Tishri', 14, 'ערב סוכות', 2], ['Tishri', 21, 'ערב שמחת תורה', 2],
-        ['Nisan', 14, 'ערב פסח', 2], ['Nisan', 20, 'ערב שביעי של פסח', 2], ['Sivan', 5, 'ערב שבועות', 2]
+        ['Elul', 29, 'ערב ראש השנה'], ['Tishri', 1, 'ראש השנה', 2, 'יומיים'],
+        ['Tishri', 9, 'ערב יום כיפור'], ['Tishri', 10, 'יום כיפור'],
+        ['Tishri', 14, 'ערב סוכות'], ['Tishri', 15, 'סוכות'], ['Tishri', 16, 'חול המועד סוכות', 6, '6 ימים'],
+        ['Tishri', 21, 'ערב שמחת תורה'], ['Tishri', 22, 'שמחת תורה'],
+        ['Kislev', 24, 'ערב חנוכה', 1, 'נר ראשון'], ['Kislev', 25, 'חנוכה', 8, '8 ימים'],
+        ['Shevat', 15, 'ט״ו בשבט'], ...PURIM('Adar'), ...PURIM('Adar II'),
+        ['Nisan', 14, 'ערב פסח', 1, 'ליל הסדר'], ['Nisan', 15, 'פסח'], ['Nisan', 16, 'חול המועד פסח', 5, '5 ימים'],
+        ['Nisan', 20, 'ערב שביעי של פסח'], ['Nisan', 21, 'שביעי של פסח'],
+        ['Iyar', 17, 'ערב ל״ג בעומר'], ['Iyar', 18, 'ל״ג בעומר'], ['Iyar', 28, 'יום ירושלים'],
+        ['Sivan', 5, 'ערב שבועות'], ['Sivan', 6, 'שבועות'], ['Av', 15, 'ט״ו באב — חג האהבה']
     ];
     const hebFmt = (() => { try { return new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long' }); } catch (e) { return null; } })();
     function hebDate(d) {
@@ -737,23 +741,33 @@
     function renderCalendar() {
         CAL_ADD = [];
         const now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), 1);
-        const danceDays = SESSIONS.map(s => s.dow);
         const months = [];
         for (let i = 0; i < 12; i++) months.push({ y: start.getFullYear(), m: (start.getMonth() + i) % 12, yy: start.getFullYear() + Math.floor((start.getMonth() + i) / 12), items: [] });
         const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
         const end = new Date(start.getFullYear(), start.getMonth() + 12, 1);
+        const addHoliday = (mo, d, title, days, note) => {
+            const last = new Date(d); last.setDate(last.getDate() + days - 1);
+            mo.items.push({ k: 'hol', day: new Date(d), last: days > 1 ? last : null, title, note });
+        };
+        // a holiday that began last month and is still on (Hanukkah) opens the first month
+        for (let back = 7; back > 0; back--) {
+            const d = new Date(start); d.setDate(d.getDate() - back);
+            const h = hebDate(d);
+            HOLIDAYS.forEach(([hm, hd, name, days, note]) => { if (h && h.m === hm && h.d === hd && days > back) addHoliday(months[0], d, name, days, note); });
+        }
         for (let d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
             const mo = months.find(x => x.yy === d.getFullYear() && x.m === d.getMonth());
             const h = hebDate(d);
-            HOLIDAYS.forEach(([hm, hd, name, yt]) => {
-                if (h && h.m === hm && h.d === hd && (yt !== 2 || danceDays.includes(d.getDay()))) mo.items.push({ k: 'hol', day: new Date(d), title: name, warn: yt && danceDays.includes(d.getDay()) });
+            HOLIDAYS.forEach(([hm, hd, name, days, note]) => {
+                if (h && h.m === hm && h.d === hd) addHoliday(mo, d, name, days || 1, note);
             });
-            if (atzmautShift(d, h)) mo.items.push({ k: 'hol', day: new Date(d), title: 'יום העצמאות', warn: false });
-            const t = nextDay(d), th = hebDate(t), dance = danceDays.includes(d.getDay());
+            if (atzmautShift(d, h)) mo.items.push({ k: 'hol', day: new Date(d), title: 'יום העצמאות' });
+            const t = nextDay(d), th = hebDate(t);
             MEMORIAL.forEach(([is, name]) => {
-                if (is(d, h)) mo.items.push({ k: 'hol', day: new Date(d), title: name, warn: dance });
-                else if (dance && is(t, th)) mo.items.push({ k: 'hol', day: new Date(d), title: 'ערב ' + name, warn: true });   // the evening before, on a dance night
+                if (is(d, h)) mo.items.push({ k: 'hol', day: new Date(d), title: name });
+                else if (is(t, th)) mo.items.push({ k: 'hol', day: new Date(d), title: 'ערב ' + name });
             });
+            if (atzmautShift(t, th)) mo.items.push({ k: 'hol', day: new Date(d), title: 'ערב יום העצמאות' });
             CAL_EVENTS.forEach(ev => { if (ev.from === ymd(d)) mo.items.push({ k: 'event', day: new Date(d), title: ev.title, note: ev.note + ' · ' + Number(ev.from.slice(8)) + '-' + Number(ev.to.slice(8)) + '.' + Number(ev.to.slice(5, 7)) + '.' + ev.to.slice(0, 4), screen: ev.screen,
                 cal: { title: ev.title, from: ev.from, to: ev.to, place: ev.note } }); });
             SPECIALS.forEach(x => {
@@ -763,14 +777,15 @@
                     cal: s ? { title: x.title, date: x.date, time: s.time, mins: s.durationMin, place: s.place } : { title: x.title, from: x.date, to: x.date, place: x.place } });
             });
         }
+        const dayText = d => WD[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1);
         const sNames = SESSIONS.map(s => s.day + ' ' + s.short).join(' · ');
         $('cal-list').innerHTML = '<div class="cal-box" style="margin-top:12px"><div class="cal-ev"><span class="cd"><i class="k-dance"></i>כל שבוע</span><span><b>הרקדות קבועות</b><small>' + esc(sNames) + '</small></span></div></div>' + months.map(mo => {
             mo.items.sort((a, b) => a.day - b.day);
             if (!mo.items.length) return '';
             return '<section class="cal-month"><h2>' + MONTHS[mo.m] + ' ' + mo.yy + '</h2><div class="cal-box">' +
-                mo.items.map(it => { if (it.cal) CAL_ADD.push(it.cal); return '<div class="cal-ev' + (it.warn ? ' warn' : '') + ((it.screen || it.url || it.pic) ? ' cal-link' : '') + '"' + (it.screen ? ' data-cal-screen="' + it.screen + '"' : '') + (it.url ? ' data-cal-url="' + esc(it.url) + '"' : '') + (it.pic ? ' data-cal-pic="' + it.pic + '"' : '') + '>' +
-                    '<span class="cd"><i class="k-' + it.k + '"></i>' + WD[it.day.getDay()] + ' ' + it.day.getDate() + '.' + (it.day.getMonth() + 1) + '</span>' +
-                    '<span class="cal-txt"><b>' + esc(it.title) + ((it.screen || it.url || it.pic) ? ' <span class="cal-more">←</span>' : '') + '</b>' + (it.note ? '<small>' + esc(it.note) + '</small>' : '') + (it.warn ? '<small>ייתכן שינוי בהרקדה — נעדכן</small>' : '') + '</span>' +
+                mo.items.map(it => { if (it.cal) CAL_ADD.push(it.cal); return '<div class="cal-ev' + ((it.screen || it.url || it.pic) ? ' cal-link' : '') + '"' + (it.screen ? ' data-cal-screen="' + it.screen + '"' : '') + (it.url ? ' data-cal-url="' + esc(it.url) + '"' : '') + (it.pic ? ' data-cal-pic="' + it.pic + '"' : '') + '>' +
+                    '<span class="cd"><i class="k-' + it.k + '"></i>' + dayText(it.day) + (it.last ? ' –<span class="cd2">' + dayText(it.last) + '</span>' : '') + '</span>' +
+                    '<span class="cal-txt"><b>' + esc(it.title) + ((it.screen || it.url || it.pic) ? ' <span class="cal-more">←</span>' : '') + '</b>' + (it.note ? '<small>' + esc(it.note) + '</small>' : '') + '</span>' +
                     (it.cal ? '<button type="button" class="cal-add" data-cal-add="' + (CAL_ADD.length - 1) + '" aria-label="הוספה ליומן: ' + esc(it.title) + '">📅 ליומן</button>' : '') + '</div>'; }).join('') +
                 '</div></section>';
         }).join('');
