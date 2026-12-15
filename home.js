@@ -786,7 +786,7 @@
             mo.items.sort((a, b) => a.day - b.day);
             if (!mo.items.length) return '';
             return '<section class="cal-month"><h2>' + MONTHS[mo.m] + ' ' + mo.yy + '</h2><div class="cal-box">' +
-                mo.items.map(it => { if (it.cal) CAL_ADD.push(it.cal); return '<div class="cal-ev' + ((it.screen || it.url || it.pic) ? ' cal-link' : '') + '"' + (it.screen ? ' data-cal-screen="' + it.screen + '"' : '') + (it.url ? ' data-cal-url="' + esc(it.url) + '"' : '') + (it.pic ? ' data-cal-pic="' + it.pic + '"' : '') + '>' +
+                mo.items.map(it => { if (it.cal) CAL_ADD.push(it.cal); return '<div class="cal-ev' + (it.k === 'event' ? ' cal-gold' : '') + ((it.screen || it.url || it.pic) ? ' cal-link' : '') + '"' + (it.screen ? ' data-cal-screen="' + it.screen + '"' : '') + (it.url ? ' data-cal-url="' + esc(it.url) + '"' : '') + (it.pic ? ' data-cal-pic="' + it.pic + '"' : '') + '>' +
                     '<span class="cd"><i class="k-' + it.k + '"></i>' + dayText(it.day) + (it.last ? ' –<span class="cd2">' + dayText(it.last) + '</span>' : '') + '</span>' +
                     '<span class="cal-txt"><b>' + esc(it.title) + ((it.screen || it.url || it.pic) ? ' <span class="cal-more">←</span>' : '') + '</b>' + (it.note ? '<small>' + esc(it.note) + '</small>' : '') + '</span>' +
                     (it.cal ? '<button type="button" class="cal-add" data-cal-add="' + (CAL_ADD.length - 1) + '" aria-label="הוספה ליומן: ' + esc(it.title) + '">📅 ליומן</button>' : '') + '</div>'; }).join('') +
