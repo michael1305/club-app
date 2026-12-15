@@ -1089,7 +1089,20 @@
         const c = window.Capacitor;
         const app = c && c.Plugins && c.Plugins.App;
         if (!app || typeof app.addListener !== 'function') return;
-        const handle = u => { const id = idFromText(u); if (id) acceptId(id); };
+        // The Android app catches every club link, so a link to one of these pages must open that page
+        // and not the home page. Only this fixed list, and only on our own address.
+        const PAGES = ['vote.html', 'contest.html', 'contest-rules.html', 'draw-demo.html', 'register.html', 'beginners.html', 'harkadot.html', 'join.html', 'privacy.html', 'accessibility.html'];
+        function pageFromLink(text) {
+            let u; try { u = new URL(String(text || '')); } catch (e) { return null; }
+            if (u.protocol !== 'https:' || u.host !== 'club.gadibitton.co.il') return null;
+            const name = u.pathname.slice(1).replace(/\.html$/, '') + '.html';
+            return PAGES.includes(name) ? name + u.search + u.hash : null;
+        }
+        const handle = u => {
+            const page = pageFromLink(u);
+            if (page) { location.href = page; return; }
+            const id = idFromText(u); if (id) acceptId(id);
+        };
         try { app.addListener('appUrlOpen', e => handle(e && e.url)); } catch (e) { /* ignore */ }
         // The launch link stays the same for the app's whole run, so handle it only once —
         // otherwise every return to this page jumps back to the card that opened the app
