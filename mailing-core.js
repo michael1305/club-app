@@ -99,7 +99,7 @@
             if (!k) { if (c === 'yes') noKey++; continue; }
             const into = c === 'yes' ? yes : off, at = new Date(m.consentAt || 0).getTime() || 0;
             // the same phone or email on two cards: the latest consent
-            if (!into.has(k) || into.get(k).at < at) into.set(k, { key: k, at, name: m.name || '', city: m.city || (m.country !== 'ישראל' && m.country) || '', abroad: abroad(m, ch), joined: String(m.createdAt || '').slice(0, 10) });
+            if (!into.has(k) || into.get(k).at < at) into.set(k, { id: m.id, key: k, at, name: m.name || '', city: m.city || (m.country !== 'ישראל' && m.country) || '', abroad: abroad(m, ch), joined: String(m.createdAt || '').slice(0, 10) });
         }
         const r = { add: [], decide: [], remove: [], old: [], noKey, inFile: 0, skipped: 0 };
         for (const [k, p] of yes) {

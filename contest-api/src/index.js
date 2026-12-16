@@ -20,6 +20,7 @@
 //   POST /api/staff/check    {memberId}              → {staff, phone?, role?}: is this club member on the staff list
 //   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
 //   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
+//   POST /api/mailing/micropay (Bearer Firebase sign-in of staff) {add, off: member ids} → updates the SMS list in Micropay
 //   POST /api/vote/member   {memberId}               → the member's club details {name, phone, email, city} (SMS still required)
 //   POST /api/vote/submit   (Bearer vote token) {picks:{circle:[],couple:[],line:[]}} → final, once
 // Voters live in contestVoters/{phone}. Open/closed = contestConfig/vote.open (admin page);
@@ -38,6 +39,7 @@
 //
 // Secrets (wrangler secret put, never in git):
 //   MICROPAY_TOKEN, MICROPAY_FROM  — same Micropay account as camp2026 / dance-lock (sender must be pre-approved)
+//   MICROPAY_LIST_TOKEN            — a separate Micropay token that may only edit lists (רשימות תפוצה), not send
 //   CONTEST_BOT_PASSWORD           — password of the bot Firebase user
 //   SESSION_SECRET                 — HMAC key for session tokens + OTP hashes
 //   MAIL_URL, MAIL_KEY             — the script that sends email codes (google-mail.gs), and the key it expects
@@ -94,6 +96,7 @@ export default {
       if (path === '/api/fb-login' && req.method === 'POST') return json(200, await fbLogin(ctx, req));
       if (path === '/api/picks' && req.method === 'POST') return json(200, await savePicks(ctx, req, await body(req)));
       if (path === '/api/push/send' && req.method === 'POST') return json(200, await pushSend(ctx, await body(req)));
+      if (path === '/api/mailing/micropay' && req.method === 'POST') return json(200, await mailingMicropay(ctx, req, await body(req)));
       return json(404, { error: 'not found' });
     } catch (e) {
       if (e instanceof HttpError) return json(e.status, { error: e.message });
@@ -750,6 +753,62 @@ async function pushSend(ctx, b) {
     ? { ...total, cursor: '', status: 'sent', sentAt: new Date().toISOString() }
     : { ...total, cursor: list.next, status: 'sending' });
   return { done, next: list.next || '', ...total };
+}
+
+// ---------------- the SMS list in Micropay (button in mailing.html) ----------------
+// Who may: whoever firestore.rules lets read smsBlocked (full staff, or content staff the owner marked). Firestore is asked
+// with the caller's own sign-in, never the bot's. The page sends only member ids: phones and consent are read here.
+const MICROPAY_LIST = '1353242', MAILING_PART = 300;
+async function mailingMicropay(ctx, req, b) {
+  const jwt = (/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(req.headers.get('Authorization') || '') || [])[1];
+  if (!jwt) throw new HttpError(401, 'צריך להתחבר מחדש');
+  const ask = async q => {
+    const r = await fetch(`${FS_BASE}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: q }) });
+    if (r.status === 401) throw new HttpError(401, 'צריך להתחבר מחדש');
+    if (r.status === 403) throw new HttpError(403, 'אין הרשאה לעדכן את הרשימה');
+    if (!r.ok) throw new Error('mailing query: ' + r.status);
+    return (await r.json()).filter(x => x.document).map(x => ({ ...docData(x.document), id: x.document.name.split('/').pop() }));
+  };
+  // First, because it is also the permission check
+  const stop = new Set((await ask({ select: { fields: [{ fieldPath: '__name__' }] }, from: [{ collectionId: 'smsBlocked' }] })).map(d => normalizePhone(d.id)).filter(Boolean));
+  if (!ctx.env.MICROPAY_LIST_TOKEN) throw new HttpError(503, 'החיבור למיקרופיי עוד לא הוגדר');
+  const ids = l => {
+    if (!Array.isArray(l) || l.length > MAILING_PART || l.some(x => typeof x !== 'string' || !/^[\w.-]{1,100}$/.test(x) || /^(__|\.\.?$)/.test(x))) throw new HttpError(400, 'בקשה לא תקינה');
+    return [...new Set(l)];
+  };
+  const add = ids(b.add), off = ids(b.off);
+  await hit(ctx, 'mailing-micropay', 60, 3600e3, 'יותר מדי עדכונים, נא לנסות שוב בעוד שעה');
+  const members = async l => {
+    const out = [], base = FS_BASE.split('/v1/')[1] + '/members/';
+    for (let i = 0; i < l.length; i += 30) out.push(...await ask({
+      select: { fields: ['phone', 'marketingConsent', 'consentText', 'consentAt', 'mailSms'].map(f => ({ fieldPath: f })) }, from: [{ collectionId: 'members' }],
+      where: { fieldFilter: { field: { fieldPath: '__name__' }, op: 'IN', value: { arrayValue: { values: l.slice(i, i + 30).map(x => ({ referenceValue: base + x })) } } } }
+    }));
+    return out;
+  };
+  const leaving = new Set((await ask({ select: { fields: [{ fieldPath: '__name__' }] }, from: [{ collectionId: 'deletionRequests' }] })).map(d => d.id));
+  // The same rules as consent() in mailing-core.js: 'yes' and 'off'. Nobody is removed just because the page asked.
+  const agreed = m => !leaving.has(m.id) && m.marketingConsent === true && m.mailSms !== false && /SMS/i.test(m.consentText || '');
+  const left = m => leaving.has(m.id) || m.mailSms === false || (m.marketingConsent !== true && !!m.consentAt);
+  const plus = new Set((await members(add)).filter(agreed).map(m => normalizePhone(m.phone)).filter(p => p && !stop.has(p)));
+  const minus = new Set([...stop, ...(await members(off)).filter(left).map(m => normalizePhone(m.phone)).filter(p => p && !plus.has(p))]);
+  const gone = await micropayList(ctx, 'del', [...minus]), came = await micropayList(ctx, 'add', [...plus]);
+  return { added: came.done, already: came.ALREADY_REG, removed: gone.done, refused: add.length - came.done - came.ALREADY_REG };
+}
+// → how many were done, and how many Micropay left out and why. Running it again does no harm.
+async function micropayList(ctx, act, phones) {
+  const out = { done: 0, ALREADY_REG: 0, NOT_REG: 0, BLOCKED: 0 };
+  if (!phones.length) return out;
+  let j;
+  try {
+    const r = await fetch('https://www.micropay.co.il/extApi/poolMembers.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: ctx.env.MICROPAY_LIST_TOKEN, pid: MICROPAY_LIST, act, list: phones.join(',') }) });
+    j = await r.json();
+  } catch (e) { console.error('micropay list', act, e && e.name); throw new HttpError(504, 'מיקרופיי לא ענה. אפשר לנסות שוב בעוד רגע.'); }
+  const d = (j && j.data) || {}, n = k => Array.isArray(d[k]) ? d[k].length : 0;
+  if (!j || j.status !== 1 || j.message !== 'OK' || n('ACTION_ERROR')) { console.error('micropay list', act, j && j.message, d.description, n('ACTION_ERROR')); throw new HttpError(502, 'מיקרופיי לא השלים את העדכון. אפשר לנסות שוב.'); }
+  for (const k of ['ALREADY_REG', 'NOT_REG', 'BLOCKED']) out[k] = n(k);
+  out.done = phones.length - out.ALREADY_REG - out.NOT_REG - out.BLOCKED;
+  return out;
 }
 
 // The iPhone app: Apple's own service (APNs), and the text goes with the push. Secret APNS_KEY = the .p8 key file.

@@ -86,7 +86,7 @@
         <div class="region" id="region" aria-label="ישראל או חוץ לארץ"></div>
         <div class="wrap" id="table"></div>
         <p class="hint" id="nokey" style="margin-top:10px"></p>
-        <div class="actions" style="margin-top:14px"><button class="btn red" id="download">📥 הורדה לאקסל</button><button class="btn" id="done">✓ הרשימה טופלה</button></div>
+        <div class="actions" style="margin-top:14px"><button class="btn red" id="micropay" hidden>🔄 עדכון במיקרופיי</button><button class="btn" id="download">📥 הורדה לאקסל</button><button class="btn" id="done">✓ הרשימה טופלה</button></div>
         <p class="msg" id="msg" role="status"></p>
         <p class="hint" id="mark"></p>
     </div>
@@ -95,12 +95,13 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=21"></script>
-<script src="mailing-core.js?v=4"></script>
+<script src="mailing-core.js?v=5"></script>
 <script src="mailing-store.js?v=1"></script>
 <script src="mailing-block.js?v=1"></script>
+<script src="mailing-micropay.js?v=1"></script>
 <script>
 (function () {
-    const C = window.MailingCore, STORE = window.MailingStore, BLOCK = window.MailingBlock, $ = id => document.getElementById(id);
+    const C = window.MailingCore, STORE = window.MailingStore, BLOCK = window.MailingBlock, MICROPAY = window.MailingMicropay, $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     // start: the first time the lists were handled (14.12.2026); after that the time is kept in mailingMarks
     const CH = {
@@ -191,6 +192,7 @@
         const ready = ch !== 'whatsapp' || !!list;
         $('download').disabled = !ready || (ch === 'sms' && !stopReady) || !['add', 'decide', 'remove', 'old'].some(g => r[g].length);
         $('done').disabled = !ready || !marksReady || (ch === 'sms' && !stopReady) || !(r.add.length + r.decide.length);
+        $('micropay').hidden = ch !== 'sms'; $('micropay').disabled = busy || !marksReady || !stopReady;
         $('mark').textContent = 'חדש הוא מי שאישר אחרי ' + when(markOf(ch)) + '. הנתונים נקראו ב־' + when(readAt) + '.' + (ready ? '' : ' כדי להוריד ולסמן צריך קודם להוסיף למעלה את שלושת הקבצים של הקהילות.') + (marksReady ? '' : ' סימון טיפול לא זמין כרגע.');
     }
     $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) { ch = b.dataset.ch; group = 'add'; $('msg').textContent = ''; render(); } });
@@ -368,9 +370,29 @@
         const c = ch, all = res[c].add.concat(res[c].decide), n = all.length, at = readAt;
         if (!(await askYes('לסמן ש־' + n + ' האנשים ברשימת ה' + (c === 'whatsapp' ? '' : '־') + CH[c].name + ' טופלו' + (c === 'sms' ? '' : ' (' + split(all) + ')') + '? הם לא יופיעו שוב כחדשים.', 'טופלו'))) return;
         $('done').disabled = true;
-        try { await db.collection('mailingMarks').doc(c).set({ at }); marks[c] = at; group = 'add'; $('msg').textContent = 'סומן ✓'; }
-        catch (e) { $('msg').textContent = 'הסימון לא נשמר. אפשר לנסות שוב.'; }
+        $('msg').textContent = await handled(c, at) ? 'סומן ✓' : 'הסימון לא נשמר. אפשר לנסות שוב.';
         render();
+    });
+    async function handled(c, at) {
+        try { await db.collection('mailingMarks').doc(c).set({ at }); marks[c] = at; group = 'add'; return true; } catch (e) { return false; }
+    }
+
+    // ---- update the list in Micropay ----
+    $('micropay').addEventListener('click', async () => {
+        if (busy) return;
+        const r = res.sms, at = readAt, n = r.add.length, many = (k, one, more) => k === 1 ? one : num(k) + ' ' + more;
+        if (!(await askYes('לעדכן את רשימת המאסטר במיקרופיי? ' + (n ? many(n, 'חבר חדש אחד יתווסף', 'חברים חדשים יתווספו') + ', ומי' : 'אין חדשים להוסיף. מי') + ' שב"לא לשלוח" (' + num(stop.size) + ') או ביטל SMS יוסר משם. לא נשלחות הודעות.' +
+            (r.decide.length ? ' ' + many(r.decide.length, 'אחד שב"להחלטה" לא יתווסף', 'שב"להחלטה" לא יתווספו') + ' ולא יופיע שוב, כדאי לבדוק קודם.' : ''), 'עדכון'))) return;
+        if (busy) return; busy = true; $('micropay').disabled = true; $('msg').textContent = 'מעדכן במיקרופיי…';
+        let t = '';
+        try {
+            // whoever turned SMS off: from all the members, also when a file was chosen (it may be older than they are)
+            const x = await MICROPAY.update(_adminApp().auth().currentUser, r.add, C.compare(members, 'sms', markOf('sms'), null, stop).remove);
+            t = 'מיקרופיי עודכן ✓ נוספו ' + num(x.added) + (x.already ? ' (עוד ' + num(x.already) + ' כבר היו שם)' : '') + ', הוסרו ' + num(x.removed) + '.' + (x.refused ? ' ' + num(x.refused) + ' לא נוספו, כי הם חסומים במיקרופיי או שהאישור שלהם השתנה.' : '');
+            if (!(await handled('sms', at))) t += ' הסימון שהרשימה טופלה לא נשמר, אפשר ללחוץ "הרשימה טופלה".';
+            delete lists.sms; delete blocked.sms; keep('sms', []);   // the chosen file is from before the update
+        } catch (e) { t = e.message || 'העדכון נכשל. אפשר לנסות שוב.'; }
+        busy = false; render(); $('msg').textContent = t;
     });
 
     STORE.guard(_adminApp().auth());
