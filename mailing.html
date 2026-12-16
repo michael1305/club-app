@@ -42,6 +42,12 @@
         .drop.over { border-color: var(--red); background: #fff1ef; }
         .drop b { display: block; font-size: 17px; margin-bottom: 10px; }
         .drop .actions { justify-content: center; }
+        textarea { width: 100%; font: inherit; font-size: 16px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; min-height: 84px; resize: vertical; margin-bottom: 10px; }
+        .find { width: 100%; font-size: 16px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+        .kinds { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 12px; background: #fbf9f5; }
+        .kinds label { display: flex; gap: 10px; align-items: center; min-height: 40px; } .kinds input { width: 20px; height: 20px; }
+        .wrap .del { padding: 4px 12px; font-weight: 600; }
+        details summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
         [hidden] { display: none !important; }
         @media (max-width: 760px) { main { padding: 14px; } }
     </style>
@@ -60,6 +66,20 @@
         <p class="msg" id="file-msg" role="status"></p>
         <p class="warn" id="file-warn" hidden></p>
     </div>
+    <div class="card" id="block-card" hidden>
+        <h2 id="b-title">🚫 לא לשלוח SMS</h2>
+        <p class="hint">מי שכאן לא יופיע ב"להוספה", ואם הוא עדיין בקובץ של מיקרופיי הוא יופיע ב"להסרה". קודי כניסה ב-SMS ממשיכים להגיע אליו כרגיל.</p>
+        <div id="b-form">
+            <textarea id="b-text" dir="auto" aria-label="מספרים שלא לשלוח אליהם" placeholder="מספר אחד או כמה, כל מספר בשורה. אפשר גם להדביק מאקסל"></textarea>
+            <div class="actions"><button class="btn red" id="b-add">הוספה לרשימה</button><button class="btn" id="b-pick">📂 הוספה מקובץ של מיקרופיי</button></div>
+            <input type="file" id="b-file" accept=".xlsx,.xls,.csv,.txt" hidden>
+            <div class="kinds" id="b-kinds" hidden></div>
+        </div>
+        <p class="msg" id="b-msg" role="status"></p>
+        <details id="b-all"><summary>הצגת הרשימה</summary>
+            <input class="find" id="b-find" type="search" aria-label="חיפוש ברשימה" placeholder="חיפוש לפי מספר או שם">
+            <div class="wrap" id="b-table"></div></details>
+    </div>
     <div class="card">
         <div class="groups" id="groups"></div>
         <p class="hint" id="g-hint"></p>
@@ -75,11 +95,12 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=21"></script>
-<script src="mailing-core.js?v=3"></script>
+<script src="mailing-core.js?v=4"></script>
 <script src="mailing-store.js?v=1"></script>
+<script src="mailing-block.js?v=1"></script>
 <script>
 (function () {
-    const C = window.MailingCore, STORE = window.MailingStore, $ = id => document.getElementById(id);
+    const C = window.MailingCore, STORE = window.MailingStore, BLOCK = window.MailingBlock, $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     // start: the first time the lists were handled (14.12.2026); after that the time is kept in mailingMarks
     const CH = {
@@ -91,7 +112,7 @@
     const GROUPS = {
         add: ['להוספה', 'אישרו את הערוץ מאז הטיפול האחרון.'],
         decide: ['להחלטה', 'לא מוסיפים אוטומטית. צריך לבדוק כל אחד.'],
-        remove: ['להסרה', 'ביטלו את הערוץ או ביקשו לצאת מהמועדון.'],
+        remove: ['להסרה', 'ביטלו את הערוץ, ביקשו לצאת מהמועדון, או נמצאים ב"לא לשלוח".'],
         old: ['טופלו וחסרים בקובץ', 'נכללו בטיפול קודם, אבל לא נמצאים בקובץ שנבחר.']
     };
     let db, members = [], readAt = '', ch = 'email', group = 'add', region = 'all', res = {};
@@ -102,6 +123,7 @@
     const kept = {};                          // when the remembered files of a channel will be deleted ('' = could not be stored)
     let busy = false, uid = '';
     let marksReady = false;
+    let stop = new Map(), stopReady = false, kinds = null, refused = null;   // "do not send SMS", and the numbers of a file waiting for a choice
 
     // Only the fields this screen needs, never the photos or the balance. The rules decide who may read (staff only).
     async function query(col, fields) {
@@ -128,13 +150,15 @@
             s.forEach(d => { if (CH[d.id] && !isNaN(new Date(d.data().at))) marks[d.id] = d.data().at; });
             marksReady = true;
         } catch (e) { marksReady = false; }
+        await loadStop();
     }
+    async function loadStop() { try { stop = await BLOCK.load(db); stopReady = true; } catch (e) { stopReady = false; } }
     const markOf = c => marks[c] || CH[c].start;
     const when = s => new Date(s).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     const shown = p => ch === 'email' ? p.key : C.showPhone(p.key);
 
     function render() {
-        Object.keys(CH).forEach(c => { res[c] = C.compare(members, c, markOf(c), lists[c] || null); });
+        Object.keys(CH).forEach(c => { res[c] = C.compare(members, c, markOf(c), lists[c] || null, stop); });
         $('tabs').innerHTML = Object.entries(CH).map(([c, x]) => '<button role="tab" data-ch="' + c + '" aria-selected="' + (c === ch) + '">' + x.icon + ' ' + x.name + '<b>' + res[c].add.length + '</b><small>חדשים<br>' + (c === 'sms' ? 'רק ניידים בישראל' : split(res[c].add)) + '</small></button>').join('');
         const x = CH[ch], r = res[ch], list = lists[ch];
         $('file-title').textContent = 'השוואה ל' + x.file;
@@ -149,6 +173,7 @@
         // Older files are allowed, but whoever joined the list since then still looks missing
         const aged = list && new Date(list.oldest).toDateString() !== new Date().toDateString()
             ? (ch === 'whatsapp' ? 'הקובץ הישן מבין השלושה הוא מ־' + when(list.oldest) + '. מי שהצטרף לקהילה' : 'הקובץ הוא מ־' + when(list.oldest) + '. מי שנוסף לרשימה') + ' אחרי זה עדיין יופיע כאן כחסר.' : '';
+        renderStop();
         const warn = [blocked[ch], aged].filter(Boolean).join(' ');
         $('file-warn').hidden = !warn; $('file-warn').textContent = warn;
         if (!list && group === 'old') group = 'add';
@@ -156,22 +181,93 @@
         $('g-hint').textContent = GROUPS[group][1] + (group === 'remove' && !list ? ' בלי קובץ מוצגים כל מי שביטלו, גם אם כבר הוסרו.' : '');
         $('region').hidden = ch === 'sms'; if (ch === 'sms') region = 'all';
         $('region').innerHTML = Object.entries(REGIONS).map(([k, t]) => '<button data-r="' + k + '" aria-pressed="' + (k === region) + '">' + t[0] + ' ' + r[group].filter(t[1]).length + '</button>').join('');
-        const rows = r[group].filter(REGIONS[region][1]);
-        $('table').innerHTML = rows.length ? '<table><thead><tr><th>שם</th><th>' + x.key + '</th><th>יישוב או מדינה</th><th>הצטרפות</th>' + (group === 'decide' ? '<th>למה</th>' : '') + '</tr></thead><tbody>' +
-            rows.map(p => '<tr><td>' + esc(p.name) + '</td><td class="key">' + esc(shown(p)) + '</td><td>' + esc(p.city) + '</td><td>' + esc(p.joined) + '</td>' + (group === 'decide' ? '<td>' + esc(p.why) + '</td>' : '') + '</tr>').join('') + '</tbody></table>'
+        const rows = r[group].filter(REGIONS[region][1]), why = rows.some(p => p.why);
+        $('table').innerHTML = rows.length ? '<table><thead><tr><th>שם</th><th>' + x.key + '</th><th>יישוב או מדינה</th><th>הצטרפות</th>' + (why ? '<th>למה</th>' : '') + '</tr></thead><tbody>' +
+            rows.map(p => '<tr><td>' + esc(p.name) + '</td><td class="key">' + esc(shown(p)) + '</td><td>' + esc(p.city) + '</td><td>' + esc(p.joined) + '</td>' + (why ? '<td>' + esc(p.why) + '</td>' : '') + '</tr>').join('') + '</tbody></table>'
             : '<p class="hint" style="padding:16px;margin:0">אין אף אחד כאן.</p>';
         $('nokey').textContent = r.noKey ? r.noKey + ' אישרו את הערוץ, אבל אין להם ' + (ch === 'email' ? 'כתובת מייל תקינה' : 'מספר טלפון תקין') + '.' : '';
         if (r.skipped) $('nokey').textContent += ' ' + r.skipped + ' חדשים עם מספר שאינו נייד ישראלי לא נכללים, כי לא שולחים SMS לחו"ל.';
         // WhatsApp: without the communities the list would hold people who already joined
         const ready = ch !== 'whatsapp' || !!list;
-        $('download').disabled = !ready || !['add', 'decide', 'remove', 'old'].some(g => r[g].length);
-        $('done').disabled = !ready || !marksReady || !(r.add.length + r.decide.length);
+        $('download').disabled = !ready || (ch === 'sms' && !stopReady) || !['add', 'decide', 'remove', 'old'].some(g => r[g].length);
+        $('done').disabled = !ready || !marksReady || (ch === 'sms' && !stopReady) || !(r.add.length + r.decide.length);
         $('mark').textContent = 'חדש הוא מי שאישר אחרי ' + when(markOf(ch)) + '. הנתונים נקראו ב־' + when(readAt) + '.' + (ready ? '' : ' כדי להוריד ולסמן צריך קודם להוסיף למעלה את שלושת הקבצים של הקהילות.') + (marksReady ? '' : ' סימון טיפול לא זמין כרגע.');
     }
     $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) { ch = b.dataset.ch; group = 'add'; $('msg').textContent = ''; render(); } });
     $('groups').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { group = b.dataset.g; render(); } });
 
     $('region').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { region = b.dataset.r; render(); } });
+
+    // ---- do not send SMS ----
+    // Without this list a person who refused could be added again, so the SMS list cannot be downloaded or marked until it loads
+    const num = n => n.toLocaleString('he-IL');
+    function renderStop() {
+        $('block-card').hidden = ch !== 'sms'; if (ch !== 'sms') return;
+        $('b-title').textContent = '🚫 לא לשלוח SMS' + (stopReady ? ' (' + num(stop.size) + ')' : '');
+        $('b-form').hidden = $('b-all').hidden = !stopReady;
+        if (!stopReady) { $('b-msg').textContent = 'הרשימה לא נטענה, ולכן אי אפשר להוריד או לסמן את רשימת ה-SMS. כדאי לרענן.'; return; }
+        if (!kinds && lists.sms && refused !== lists.sms) offer(new Map([['הוסרו או לא קיימים, לפי הקובץ שנבחר למעלה', lists.sms.removed]]), true);
+        renderKinds();
+        const q = $('b-find').value.trim().toLowerCase(), digits = q.replace(/\D/g, '').replace(/^0/, '');
+        const who = new Map(members.map(m => [C.phone(m.phone), m.name || '']));
+        const all = [...stop].sort((a, b) => b[1].at - a[1].at).filter(([p]) => !q || (digits && p.includes(digits)) || (who.get(p) || '').toLowerCase().includes(q));
+        $('b-table').innerHTML = all.length ? '<table><thead><tr><th>טלפון</th><th>שם במועדון</th><th></th></tr></thead><tbody>' + all.slice(0, 200).map(([p, x]) =>
+            '<tr><td><bdi dir="ltr">' + esc(C.showPhone(p)) + '</bdi><br><small>' + esc(new Date(x.at).toLocaleDateString('he-IL')) + (x.why === 'file' ? ' · מקובץ' : '') + '</small></td><td>' + esc(who.get(p) || '') + '</td><td><button class="btn del" data-del="' + esc(p) + '">מחיקה</button></td></tr>').join('') + '</tbody></table>' +
+            (all.length > 200 ? '<p class="hint" style="padding:12px;margin:0">מוצגים 200 מתוך ' + num(all.length) + '. אפשר לחפש מספר.</p>' : '') : '<p class="hint" style="padding:16px;margin:0">אין אף אחד כאן.</p>';
+    }
+    // The numbers of a file by status. Only what clearly means "stop" is ticked in advance
+    function offer(map, auto) {
+        const l = [...map].map(([name, set]) => ({ name, phones: [...set].filter(p => C.isIL(p) && !stop.has(p)), on: auto || C.DEAD.test(name) })).filter(x => x.phones.length);
+        kinds = l.length ? l : null;
+    }
+    const chosen = () => [...new Set((kinds || []).filter(x => x.on).flatMap(x => x.phones))];
+    function renderKinds() {
+        $('b-kinds').hidden = !kinds; if (!kinds) { $('b-kinds').innerHTML = ''; return; }
+        $('b-kinds').innerHTML = '<b>את מי להוסיף ל"לא לשלוח"?</b>' + kinds.map((x, i) => '<label><input type="checkbox" data-kind="' + i + '"' + (x.on ? ' checked' : '') + '> ' + esc(x.name || 'כל המספרים בקובץ') + ': ' + num(x.phones.length) + '</label>').join('') +
+            '<div class="actions"><button class="btn red" data-kadd' + (chosen().length ? '' : ' disabled') + '>' + (chosen().length === 1 ? 'הוספת מספר אחד' : 'הוספת ' + num(chosen().length) + ' מספרים') + '</button><button class="btn" data-kno>לא להוסיף</button></div>';
+    }
+    async function block(phones, why) {
+        if (busy) return false; busy = true; $('b-msg').textContent = 'שומר…';
+        let n = -1;
+        try { n = await BLOCK.add(db, firebase.firestore.FieldValue.serverTimestamp, phones, why); } catch (e) { /* told below */ }
+        await loadStop(); busy = false;   // also after a failure: part of a long list may have been saved
+        $('b-msg').textContent = n < 0 ? 'השמירה לא הושלמה. אפשר לנסות שוב.' : n ? 'נוספו ' + num(n) + ' ✓' + (n < phones.length ? ' השאר כבר היו ברשימה.' : '') : 'כל המספרים כבר ברשימה.';
+        return n >= 0;
+    }
+    $('b-add').addEventListener('click', async () => {
+        const r = C.phonesIn($('b-text').value);
+        if (!r.phones.length) { $('b-msg').textContent = 'לא נמצא מספר נייד ישראלי תקין.'; return; }
+        if (r.phones.length > 1 && !(await askYes('להוסיף ' + num(r.phones.length) + ' מספרים ל"לא לשלוח"?', 'הוספה'))) return;
+        if (await block(r.phones, 'manual')) { $('b-text').value = r.bad.join('\n'); if (r.bad.length) $('b-msg').textContent += ' ' + (r.bad.length === 1 ? 'שורה אחת לא תקינה נשארה' : r.bad.length + ' שורות לא תקינות נשארו') + ' בתיבה.'; }
+        render();
+    });
+    $('b-pick').addEventListener('click', () => $('b-file').click());
+    $('b-file').addEventListener('change', async () => {
+        const f = $('b-file').files[0]; $('b-file').value = ''; if (!f || busy) return;
+        $('b-msg').textContent = 'קורא את הקובץ…';
+        try {
+            await loadXlsx();
+            const wb = readBook(await f.arrayBuffer()), map = C.byStatus(wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) })));
+            offer(map, false);
+            $('b-msg').textContent = !map.size ? 'לא נמצאו בקובץ מספרי נייד.' : !kinds ? 'כל המספרים בקובץ כבר ברשימה.' : '';
+        } catch (e) { $('b-msg').textContent = 'לא הצלחנו לקרוא את הקובץ.'; }
+        renderKinds();
+    });
+    $('b-kinds').addEventListener('change', e => { const i = e.target.dataset.kind; if (i !== undefined) { kinds[i].on = e.target.checked; renderKinds(); } });
+    $('b-kinds').addEventListener('click', async e => {
+        if (e.target.closest('[data-kno]')) { kinds = null; refused = lists.sms || null; $('b-msg').textContent = ''; renderKinds(); return; }
+        if (!e.target.closest('[data-kadd]')) return;
+        const l = chosen(); if (!l.length || !(await askYes('להוסיף ' + num(l.length) + (l.length === 1 ? ' מספר' : ' מספרים') + ' ל"לא לשלוח"? לא יישלח לשם יותר SMS של דיוור.', 'הוספה'))) return;
+        if (await block(l, 'file')) kinds = null;
+        render();
+    });
+    $('b-find').addEventListener('input', renderStop);
+    $('b-table').addEventListener('click', async e => {
+        const b = e.target.closest('[data-del]'); if (!b || busy) return;
+        if (!(await askYes('למחוק את ' + C.showPhone(b.dataset.del) + ' מ"לא לשלוח"? מותר לשלוח לו SMS רק אם ביקש לחזור.', 'מחיקה'))) return;
+        let ok = true; try { await BLOCK.remove(db, b.dataset.del); } catch (x) { ok = false; }
+        await loadStop(); $('b-msg').textContent = ok ? 'נמחק ✓' : 'לא נמחק. מחיקה פתוחה רק למי שיש לו גישה מלאה.'; render();
+    });
 
     function loadXlsx() {
         if (window.XLSX) return Promise.resolve();
@@ -217,7 +313,7 @@
             const empty = read.find(x => !x.list.has.size), noGroup = c === 'whatsapp' && read.find(x => x.list.groups.size !== 1);
             if (empty) blocked[c] = 'לא נמצאו בקובץ ' + empty.file + ' ' + (c === 'email' ? 'כתובות מייל' : 'מספרי טלפון') + '. אולי נבחר קובץ אחר?';
             else if (noGroup) blocked[c] = 'הקובץ ' + noGroup.file + ' לא נראה כמו ייצוא של קהילה אחת, ולכן לא נוסף.';
-            else if (c !== 'whatsapp') { lists[c] = merge(read); keep(c, read); }
+            else if (c !== 'whatsapp') { lists[c] = merge(read); if (c === 'sms') kinds = null; keep(c, read); }
             else read.forEach(x => { const g = [...x.list.groups][0], had = communities[g]; if (!had || had.at <= x.at) communities[g] = x; });
             if (c === 'whatsapp' && Object.keys(communities).length > COMMUNITIES) { blocked[c] = 'נמצאו יותר מ־' + COMMUNITIES + ' קהילות: ' + Object.keys(communities).join(', ') + '. צריך להתחיל מחדש עם הקבצים הנכונים.'; communities = Object.create(null); delete lists[c]; }
             if (c === 'whatsapp' && Object.keys(communities).length === COMMUNITIES) lists[c] = merge(Object.values(communities));

@@ -207,9 +207,17 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
   check('mailing: member text is escaped on screen and in Excel', ['esc(p.name)', 'esc(shown(p))', 'esc(p.city)', 'esc(p.joined)', 'esc(p.why)', 'C.safeCell(p.name)', 'C.safeCell(p.city)', 'C.safeCell(p.joined)'].every(s => page.includes(s)));
   check('mailing: opens only after the staff sign-in', page.includes('requireAdmin(') && /<main id="app" hidden>/.test(page)); }
 
+// --- 2026-12-16, owner's request: the "do not send SMS" list, the one place the mailing screen saves numbers ---
+{ const i = rulesCode.indexOf('match /smsBlocked/'), blk = rulesCode.slice(i, rulesCode.indexOf('\n    }', i)), js = read('mailing-block.js'), page = read('mailing.html');
+  check('rules: smsBlocked is closed to the public, holds only a number, a time and how it was added, and only full staff delete', i > 0 && /allow read: if isAdmin\(\) \|\| mailingStaff\(\);/.test(blk) && /allow create: if \(isAdmin\(\) \|\| mailingStaff\(\)\) && phone\.matches\('\^9725\[0-9\]\{8\}\$'\)/.test(blk) && blk.includes("hasOnly(['at', 'why'])") && blk.includes('.at == request.time') && blk.includes(".why in ['manual', 'file']") && /allow update: if false;/.test(blk) && /allow delete: if isAdmin\(\);/.test(blk) && (blk.match(/allow /g) || []).length === 4);
+  check('mailing block: writes only to smsBlocked, only a time and how it was added, and sends nothing elsewhere', js.includes("COL = 'smsBlocked'") && (js.match(/collection\(/g) || []).length === (js.match(/collection\(COL\)/g) || []).length && (js.match(/\.set\(/g) || []).length === 2 && js.includes('b.set(db.collection(COL).doc(p), { at: now(), why })') && !/fetch\(|localStorage|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest|WebSocket/.test(js));
+  check('mailing block: numbers of a file are saved only after a staff member confirms', (page.match(/block\(l, 'file'\)/g) || []).length === 1 && (page.match(/BLOCK\.add\(/g) || []).length === 1 && /!\(await askYes\('להוסיף ' \+ num\(l\.length\)/.test(page));
+  check('mailing block: the SMS list cannot be downloaded or marked while the block list is not loaded', (page.match(/\(ch === 'sms' && !stopReady\)/g) || []).length === 2);
+  check('mailing block: names, numbers and file statuses are escaped', ["esc(who.get(p) || '')", 'esc(C.showPhone(p))', 'esc(x.name ||'].every(s => page.includes(s))); }
+
 // --- 2026-12-15, owner's request: content staff marked one by one (mailing:true) open the mailing lists ---
 { check('rules: the mailing extra needs the content role AND the owner\'s mark, and is off by default', /function mailingStaff\(\) \{\s*return staffIs\('content'\) && get\([^;]*\)\.data\.get\('mailing', false\) == true;/.test(rulesCode));
-  check('rules: the mailing extra only lists members and leave requests and handles the marks, never writes a member', (rulesCode.match(/mailingStaff\(\)/g) || []).length === 5 && (rulesCode.match(/allow list: if mailingStaff\(\);/g) || []).length === 2);
+  check('rules: the mailing extra only lists members and leave requests and handles the marks, never writes a member', (rulesCode.match(/mailingStaff\(\)/g) || []).length === 7 && (rulesCode.match(/allow list: if mailingStaff\(\);/g) || []).length === 2);
   check('rules: only the owner may set the mailing mark on a staff entry', /allow create, update: if staffOwner\(\) && phone\.matches/.test(rulesCode) && rulesCode.includes("request.resource.data.get('mailing', false) is bool"));
   check('office: changing a permission turns the mailing extra off', read('office.html').includes('{ ...roleData(s.value), mailing: false }')); }
 

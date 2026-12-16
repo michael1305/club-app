@@ -725,6 +725,18 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Numbers that must never get a marketing SMS (mailing.html). The number is the document id; no name is kept.
+    // An entry is never changed. Deleting one lets messages out again, so only full staff may do it.
+    match /smsBlocked/{phone} {
+      allow read: if isAdmin() || mailingStaff();
+      allow create: if (isAdmin() || mailingStaff()) && phone.matches('^9725[0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['at', 'why'])
+        && request.resource.data.at == request.time
+        && request.resource.data.why in ['manual', 'file'];
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
     // ---------------- settings (single 'main' doc: prices, days, terminals) ----------------
     function settingsWriteOk(d) {
       return d.keys().hasOnly(['eventName','singlePrice','couplePrice','activeDays','knownTerminals'])
