@@ -487,8 +487,12 @@ async function seen(ctx, req, b) {
   await hitIp(ctx, req, 'seen-ip', SEEN_IP_PER_HOUR);
   const now = Date.now(), day = israelDay(now), fresh = d => !!d && now - Date.parse(d.data.last) < SEEN_GAP;
   let member = /^[A-Za-z0-9_.-]{4,100}$/.test(id) && !/^\.+$/.test(id), me = member ? await ctx.fsRaw('usageMembers/' + id) : null;
-  if (member && !me && !(await ctx.fsGet('members/' + id + '?mask.fieldPaths=createdAt'))) member = false;   // no such card: counted as a device
   const guest = await ctx.fsRaw('usageDevices/' + device);
+  if (fresh(me) && !guest) return ok;
+  const card = member ? await ctx.fsGet('members/' + id + '?mask.fieldPaths=phone') : null, phone = card && normalizePhone(card.phone);
+  // Staff are not part of the statistics: not counted, and what was counted before they joined the staff is removed
+  if (phone && await ctx.fsGet('staff/' + phone)) { await ctx.fsUnseen([['usageMembers/' + id, me, 'members'], ['usageDevices/' + device, guest, 'guests']], day); return ok; }
+  if (!card) member = false;   // no such card: counted as a device
   if (!member) me = guest;
   const path = member ? 'usageMembers/' + id : 'usageDevices/' + device;
   const moved = member && guest;   // signed in on a device that was counted without a name: not two people
@@ -1045,6 +1049,23 @@ class Ctx {
     const r = await fetch(FS_BASE.replace(/\/documents$/, '/documents:commit'), { method: 'POST',
       headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) });
     if (!r.ok && ![400, 404, 409].includes(r.status)) throw new Error('fsSeen: ' + r.status + ' ' + await r.text());
+  }
+  // Takes visitors out of the statistics (staff), together with their share of today's numbers
+  async fsUnseen(list, day) {
+    const name = p => FS_BASE.split('/v1/')[1] + '/' + p, add = {}, writes = [];
+    for (const [path, d, kind] of list) {
+      if (!d) continue;
+      writes.push({ delete: name(path), currentDocument: { updateTime: d.time } });
+      if (d.data.day !== day) continue;
+      add[kind] = -1;
+      if (d.data.days === 1) add.opens = (add.opens || 0) - d.data.n;   // all their openings were today
+    }
+    if (!writes.length) return;
+    if (Object.keys(add).length) writes.push({ update: { name: name('usageDays/' + day), fields: {} }, updateMask: { fieldPaths: [] },
+      updateTransforms: Object.entries(add).map(([fieldPath, v]) => ({ fieldPath, increment: toFs(v) })) });
+    const r = await fetch(FS_BASE.replace(/\/documents$/, '/documents:commit'), { method: 'POST',
+      headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) });
+    if (!r.ok && ![400, 404, 409].includes(r.status)) throw new Error('fsUnseen: ' + r.status + ' ' + await r.text());
   }
   // Adds 1 to the doc's count in one step → the new count
   async fsCount(path) {

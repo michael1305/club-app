@@ -239,6 +239,7 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
   check('worker: counting is limited per address, checks the device id and always answers the same', i > 0 && fn.indexOf('[0-9a-f]{32}') < fn.indexOf('hitIp(') && fn.indexOf('hitIp(') < fn.indexOf('fsRaw(') && !/return (?!ok;)/.test(fn));
   const js = read('seen.js'), page = read('usage-stats.js');
   check('app: an opening sends only the device id and the card id', js.includes('JSON.stringify({ device, memberId })') && (js.match(/fetch\(/g) || []).length === 1 && !/userAgent|referrer|location\.href/.test(js));
+  check('worker: staff are not in the statistics, and the answer does not tell who is staff', /await ctx\.fsGet\('staff\/' \+ phone\)\) \{[^}]*return ok; \}/.test(fn));
   check('usage screen: names are escaped, and only names are read', page.includes('esc(d.id in who') && page.includes("mask: { fieldPaths: ['name'] }") && !/\.(set|update|delete|add)\(/.test(page));
   check('a member who is deleted takes the opening record along', worker.includes("base + '/usageMembers/' + id") && appJs.includes("collection('usageMembers').doc(id).delete()")); }
 

@@ -47,7 +47,7 @@ window.UsageStats = (function () {
                 '<div class="card"><h2>לפי ימים</h2>' + list.map(d => '<div class="us-day"><span>' + esc(shortDay(d.day)) + '</span><i><u style="width:' + Math.round((d.members + d.guests) / top * 100) + '%"></u></i><span><b>' +
                     num(d.members + d.guests) + '</b> אנשים · ' + num(d.opens) + ' כניסות</span></div>').join('') + '</div>' +
                 '<div class="card"><h2>כמה נכנס כל חבר</h2><div id="us-list"></div><button class="btn light" id="us-more" type="button">עוד חברים</button></div>' +
-                '<p class="hint">כניסה = פתיחה של האפליקציה. חזרה תוך חצי שעה נחשבת לאותה כניסה. מי שלא מחובר נספר לפי מכשיר, בלי שם.</p>';
+                '<p class="hint">כניסה = פתיחה של האפליקציה. חזרה תוך חצי שעה נחשבת לאותה כניסה. מי שלא מחובר נספר לפי מכשיר, בלי שם. אנשי צוות לא נספרים.</p>';
             const more = box.querySelector('#us-more'), out = box.querySelector('#us-list');
             let after = null;
             const next = async () => {

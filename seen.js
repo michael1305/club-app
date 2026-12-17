@@ -14,6 +14,8 @@
                 localStorage.setItem('club_device', device);
             }
             memberId = localStorage.getItem('club_member_id') || '';
+            // a phone that was used for the back office: staff are not counted (with a card, the Worker checks the staff list)
+            if (!memberId && localStorage.getItem('club_admin_device') === '1') return;
             last = JSON.parse(localStorage.getItem('club_seen') || '{}');
             const who = memberId ? 'm' : 'd', ago = Date.now() - (last.t || 0);
             if (last.who === who && ago >= 0 && ago < GAP) return;
