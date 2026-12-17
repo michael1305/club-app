@@ -121,6 +121,12 @@
         .stf-on input { width: 26px; height: 26px; margin: 0; } .stf-on.on { background: #e3f6e8; color: #2e7d32; }
         #stf-form { margin-top: 16px; }
         .nav[hidden], .menu [hidden], .side-sep[hidden] { display: none !important; }
+        .us-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+        .us-tile { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px; } .us-tile b { display: block; font-size: 2rem; line-height: 1.2; } .us-tile small { display: block; color: var(--muted); }
+        @media (max-width: 560px) { .us-tile:last-child { grid-column: 1 / -1; } }
+        .us-day { display: grid; grid-template-columns: 62px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; font-size: .92rem; } .us-day i { background: #f1ece3; border-radius: 6px; height: 12px; overflow: hidden; } .us-day u { display: block; height: 100%; background: var(--gold); border-radius: 6px; }
+        .us-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); } .us-row small { display: block; color: var(--muted); } .us-row > span:last-child { flex: none; text-align: left; }
+        #us-more { margin-top: 12px; } #us-more[hidden] { display: none; }
         /* restyle the shared login (admin-auth.js) */
         #admin-login-form { border-radius: 22px !important; font-family: "Assistant", Arial, sans-serif; }
         #admin-login-form h2 { color: var(--ink) !important; font-size: 1.5rem; }
@@ -143,6 +149,7 @@
         <div class="side-sep"></div>
         <button class="nav" data-page="club"><i>👥</i>מועדון</button>
         <button class="nav" data-page="signups"><i>📊</i>נרשמים</button>
+        <button class="nav" data-page="usage"><i>📈</i>שימוש באפליקציה</button>
         <button class="nav" data-page="mailing"><i>📣</i>רשימות דיוור</button>
         <button class="nav" data-page="site"><i>🗓️</i>אתר ההרקדות</button>
         <button class="nav" data-page="contest"><i>🏆</i>מצעד הריקודים</button>
@@ -162,6 +169,7 @@
                 <nav class="menu" aria-label="תפריט ראשי">
                     <button data-go="club"><i>👥</i>מועדון</button>
                     <button data-go="signups"><i>📊</i>נרשמים</button>
+                    <button data-go="usage"><i>📈</i>שימוש באפליקציה</button>
                     <button data-go="mailing"><i>📣</i>רשימות דיוור</button>
                     <button data-go="content"><i>📱</i>תוכן האפליקציה</button>
                     <button data-go="dances"><i>🎵</i>הריקודים שלי</button>
@@ -266,6 +274,12 @@
             </div>
         </section>
 
+        <section class="page" id="page-usage" hidden>
+            <h1>שימוש באפליקציה</h1>
+            <p class="sub">כמה אנשים פתחו את האפליקציה, וכמה פעמים</p>
+            <div id="us-box"></div>
+        </section>
+
         <section class="page frame" id="page-club" hidden></section>
         <section class="page frame" id="page-signups" hidden></section>
         <section class="page frame" id="page-mailing" hidden></section>
@@ -281,6 +295,7 @@
 <script src="mailing-store.js?v=1"></script>
 <script>MailingStore.guard(_adminApp().auth());   // remembered mailing files: deleted after a week and on sign-out</script>
 <script src="dance-fill.js?v=3"></script>
+<script src="usage-stats.js?v=1"></script>
 <script>
 (function () {
     const $ = id => document.getElementById(id);
@@ -290,7 +305,7 @@
     // ?v= forces a fresh copy (an old cached admin.html broke out of the frame)
     const FV = '17';
     const FRAMES = { mailing: 'mailing.html?v=6', signups: 'admin.html?full=1&dash=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
-    const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', signups: 'נרשמים', mailing: 'רשימות דיוור', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
+    const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', signups: 'נרשמים', usage: 'שימוש באפליקציה', mailing: 'רשימות דיוור', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
     let db = null;
 
     // Sections per permission (admin: everything)
@@ -314,6 +329,7 @@
         const holder = $('page-' + page);
         if (page === 'dances' && db) loadDancesAdmin();
         if (page === 'staff' && db) loadStaff();
+        if (page === 'usage' && db) UsageStats.load(db, firebase.app('admin').auth().currentUser, $('us-box'));
         if (FRAMES[page] && !holder.querySelector('iframe')) holder.innerHTML = '<iframe src="' + FRAMES[page] + '" title="' + TITLES[page] + '" allow="fullscreen"></iframe>';
         $('side').classList.remove('open');
         // Each section is a history entry, so the phone's Back returns to the previous section (and to "ראשי")

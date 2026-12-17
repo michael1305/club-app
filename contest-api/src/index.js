@@ -21,6 +21,7 @@
 //   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
 //   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
 //   POST /api/mailing/micropay (Bearer Firebase sign-in of staff) {add, off: member ids} → updates the SMS list in Micropay
+//   POST /api/seen {device, memberId?}             → counts one opening of the app (usage statistics); always {ok}
 //   POST /api/vote/member   {memberId}               → the member's club details {name, phone, email, city} (SMS still required)
 //   POST /api/vote/submit   (Bearer vote token) {picks:{circle:[],couple:[],line:[]}} → final, once
 // Voters live in contestVoters/{phone}. Open/closed = contestConfig/vote.open (admin page);
@@ -97,6 +98,7 @@ export default {
       if (path === '/api/picks' && req.method === 'POST') return json(200, await savePicks(ctx, req, await body(req)));
       if (path === '/api/push/send' && req.method === 'POST') return json(200, await pushSend(ctx, await body(req)));
       if (path === '/api/mailing/micropay' && req.method === 'POST') return json(200, await mailingMicropay(ctx, req, await body(req)));
+      if (path === '/api/seen' && req.method === 'POST') return json(200, await seen(ctx, req, await body(req)));
       return json(404, { error: 'not found' });
     } catch (e) {
       if (e instanceof HttpError) return json(e.status, { error: e.message });
@@ -469,8 +471,35 @@ async function clubLeave(ctx, b) {
   // Two cards with one number: the number stays taken as long as one of them is left
   if (normalizePhone(key) && ((await memberByPhone(ctx, key)) || {}).shared) key = '';
   const base = FS_BASE.split('/v1/')[1];
-  if (!(await ctx.fsDeleteMany([base + '/members/' + id, ...(key && key.length <= 20 ? [base + '/phones/' + key] : [])]))) throw new HttpError(500, 'המחיקה נכשלה');
+  if (!(await ctx.fsDeleteMany([base + '/members/' + id, base + '/usageMembers/' + id, ...(key && key.length <= 20 ? [base + '/phones/' + key] : [])]))) throw new HttpError(500, 'המחיקה נכשלה');
   return { ok: true };
+}
+
+// ---------------- usage statistics (office.html → שימוש באפליקציה) ----------------
+// One small doc per member (usageMembers/{card id}) or per signed-out device (usageDevices/{random id}), and one per day
+// with numbers only (usageDays). No address, phone type or page is kept. The answer is always the same, so it cannot
+// be used to ask whether a card exists.
+const SEEN_GAP = 30 * 60e3, SEEN_IP_PER_HOUR = 1000;   // a whole dance hall may share one address
+const israelDay = ms => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Asia/Jerusalem' });
+async function seen(ctx, req, b) {
+  const device = String(b.device || ''), id = String(b.memberId || ''), ok = { ok: true };
+  if (!/^[0-9a-f]{32}$/.test(device)) throw new HttpError(400, 'bad request');
+  await hitIp(ctx, req, 'seen-ip', SEEN_IP_PER_HOUR);
+  const now = Date.now(), day = israelDay(now), fresh = d => !!d && now - Date.parse(d.data.last) < SEEN_GAP;
+  let member = /^[A-Za-z0-9_.-]{4,100}$/.test(id) && !/^\.+$/.test(id), me = member ? await ctx.fsRaw('usageMembers/' + id) : null;
+  if (member && !me && !(await ctx.fsGet('members/' + id + '?mask.fieldPaths=createdAt'))) member = false;   // no such card: counted as a device
+  const guest = await ctx.fsRaw('usageDevices/' + device);
+  if (!member) me = guest;
+  const path = member ? 'usageMembers/' + id : 'usageDevices/' + device;
+  const moved = member && guest;   // signed in on a device that was counted without a name: not two people
+  if (fresh(me) && !moved) return ok;
+  const prev = me ? me.data : {}, newDay = prev.day !== day, at = new Date(now).toISOString(), add = {};
+  const data = { n: (prev.n || 0) + (fresh(me) ? 0 : 1), days: (prev.days || 0) + (newDay ? 1 : 0), day, first: prev.first || (moved ? guest.data.first : at), last: at };
+  if (!fresh(me) && !(moved && fresh(guest))) add.opens = 1;
+  if (newDay) add[member ? 'members' : 'guests'] = 1;
+  if (moved && guest.data.day === day) add.guests = -1;
+  await ctx.fsSeen(path, data, me, 'usageDays/' + day, add, moved ? 'usageDevices/' + device : '');
+  return ok;
 }
 
 // ---------------- the dance catalog, kept in memory for 10 minutes ----------------
@@ -996,6 +1025,26 @@ class Ctx {
     if (w.status === 400 || w.status === 409) throw new HttpError(429, 'נא לנסות שוב בעוד רגע');
     if (!w.ok) throw new Error(`fsTake ${path}: ${w.status}`);
     return data;
+  }
+  // A doc with its update time → {data, time}, or null
+  async fsRaw(path) {
+    const r = await fetch(`${FS_BASE}/${path}`, { headers: { Authorization: 'Bearer ' + await this.botToken() } });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`fsRaw ${path}: ${r.status}`);
+    const d = await r.json();
+    return { data: docData(d), time: d.updateTime };
+  }
+  // Usage statistics: the visitor, the day's numbers and (after signing in) the old device doc, all or nothing.
+  // Two requests at the same moment: the second one is refused and not counted.
+  async fsSeen(path, data, prev, dayPath, add, drop) {
+    const name = p => FS_BASE.split('/v1/')[1] + '/' + p;
+    const writes = [{ update: { name: name(path), fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFs(v)])) }, currentDocument: prev ? { updateTime: prev.time } : { exists: false } }];
+    if (Object.keys(add).length) writes.push({ update: { name: name(dayPath), fields: {} }, updateMask: { fieldPaths: [] },
+      updateTransforms: Object.entries(add).map(([fieldPath, v]) => ({ fieldPath, increment: toFs(v) })) });
+    if (drop) writes.push({ delete: name(drop), currentDocument: { exists: true } });
+    const r = await fetch(FS_BASE.replace(/\/documents$/, '/documents:commit'), { method: 'POST',
+      headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) });
+    if (!r.ok && ![400, 404, 409].includes(r.status)) throw new Error('fsSeen: ' + r.status + ' ' + await r.text());
   }
   // Adds 1 to the doc's count in one step → the new count
   async fsCount(path) {

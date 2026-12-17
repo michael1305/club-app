@@ -231,5 +231,16 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
 // --- 2026-12-14: a menu button without its section opened an empty screen ---
 { const o = read('office.html'); check('office: every menu button that opens inside the page has a section', [...o.matchAll(/data-(?:page|go)="([a-z]+)"/g)].every(m => m[1] === 'club' || o.includes('id="page-' + m[1] + '"'))); }
 
+// --- 2026-12-17, owner's request: usage statistics (who opened the app and how often) ---
+{ const b = n => { const i = rulesCode.indexOf('match /' + n + '/'); return i < 0 ? '' : rulesCode.slice(i, rulesCode.indexOf('\n    }', i)); }, m = b('usageMembers'), d = b('usageDevices'), y = b('usageDays');
+  check('rules: only the Worker counts openings, and only full staff read them', [m, d, y].every(x => x && /allow read: if (contestBot\(\) \|\| )?isAdmin\(\);/.test(x) && /allow create, update: if contestBot\(\) && /.test(x) && !/signedIn|if true|allow write/.test(x)));
+  check('rules: an opening record holds only numbers and times', m.includes('usageOk(') && d.includes('usageOk(') && rulesCode.includes("d.keys().hasOnly(['n','days','day','first','last'])"));
+  const i = worker.indexOf('async function seen('), fn = worker.slice(i, worker.indexOf('\n}', i));
+  check('worker: counting is limited per address, checks the device id and always answers the same', i > 0 && fn.indexOf('[0-9a-f]{32}') < fn.indexOf('hitIp(') && fn.indexOf('hitIp(') < fn.indexOf('fsRaw(') && !/return (?!ok;)/.test(fn));
+  const js = read('seen.js'), page = read('usage-stats.js');
+  check('app: an opening sends only the device id and the card id', js.includes('JSON.stringify({ device, memberId })') && (js.match(/fetch\(/g) || []).length === 1 && !/userAgent|referrer|location\.href/.test(js));
+  check('usage screen: names are escaped, and only names are read', page.includes('esc(d.id in who') && page.includes("mask: { fieldPaths: ['name'] }") && !/\.(set|update|delete|add)\(/.test(page));
+  check('a member who is deleted takes the opening record along', worker.includes("base + '/usageMembers/' + id") && appJs.includes("collection('usageMembers').doc(id).delete()")); }
+
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll security checks passed');
 process.exit(failed ? 1 : 0);

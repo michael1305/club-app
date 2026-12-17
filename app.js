@@ -222,6 +222,7 @@ function _deleteMemberDoc(id) {
     if (old && !findMemberByPhone(old.phone, id)) _clearPhoneIndex(old.phone, id);   // a second card with this number keeps it
     _db.collection('members').doc(id).collection('checkins').get()
         .then(snap => Promise.all(snap.docs.map(d => d.ref.delete()))).catch(() => {});
+    _db.collection('usageMembers').doc(id).delete().catch(() => {});   // how often they opened the app
     _db.collection('members').doc(id).delete();
 }
 function _saveCheckin(checkin) {
