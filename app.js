@@ -948,16 +948,22 @@ function saveEditedBalance(id) {
     showToast('יתרה עודכנה ✓');
 }
 
-// The card link by SMS: opens this phone's messages app with the text ready (sent from the staff member's own phone, like WhatsApp)
-function sendMemberSms(id) {
+// The card link by SMS from the club's Micropay sender (the Worker reads the phone; the staff member's own number never shows)
+async function sendMemberSms(id) {
     const member = getMembers().find(m => m.id === id);
     if (!member) return;
-    const digits = (member.phone || '').replace(/[^\d+]/g, '');
-    if (!digits) { showToast('לא קיים מספר טלפון למשתתף זה'); return; }
-    const text = 'שלום ' + member.name + ', הנה הקישור לכרטיסייה האישית שלך במועדון:\n' + getUserUrl(id);
-    const a = document.createElement('a');
-    a.href = 'sms:' + digits + '?body=' + encodeURIComponent(text);
-    document.body.appendChild(a); a.click(); a.remove();
+    if (!member.phone) { showToast('לא קיים מספר טלפון למשתתף זה'); return; }
+    if (!(await askYes('לשלוח ל' + member.name + ' SMS עם הקישור לכרטיסייה?\n\nההודעה יוצאת ממיקרופיי בשם המועדון, בלי המספר שלך.', 'שליחה'))) return;
+    try {
+        const user = _adminApp().auth().currentUser;
+        if (!user) throw new Error('צריך להתחבר מחדש');
+        const r = await fetch('https://club-contest-api.contest-api.workers.dev/api/club/card-sms', { method: 'POST', cache: 'no-store',
+            headers: { Authorization: 'Bearer ' + await user.getIdToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId: id }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'השליחה נכשלה');
+        _logMemberAction(id, '✉️ נשלח קישור לכרטיסייה ב-SMS');
+        showToast('ה-SMS נשלח ✓');
+    } catch (e) { tellUser('⚠️ ' + (e.message || 'השליחה נכשלה')); }
 }
 
 function sendMemberLink(id) {

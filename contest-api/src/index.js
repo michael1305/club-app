@@ -20,6 +20,7 @@
 //   POST /api/staff/check    {memberId}              → {staff, phone?, role?}: is this club member on the staff list
 //   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
 //   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
+//   POST /api/club/card-sms (Bearer Firebase sign-in of club staff) {memberId} → SMS with the card link to the member, from Micropay
 //   POST /api/mailing/consenters (Bearer MAILING_REPORT_TOKEN) → members who agreed to marketing mail, for the owner's own report
 //   POST /api/mailing/micropay (Bearer Firebase sign-in of staff) {add, off: member ids} → updates the SMS list in Micropay
 //   POST /api/seen {device, memberId?}             → counts one opening of the app (usage statistics); always {ok}
@@ -87,6 +88,7 @@ export default {
       if (path === '/api/club/abroad-otp' && req.method === 'POST') return json(200, await clubAbroadOtp(ctx, req, await body(req)));
       if (path === '/api/club/register-abroad' && req.method === 'POST') return json(200, await clubRegisterAbroad(ctx, await body(req)));
       if (path === '/api/club/leave' && req.method === 'POST') return json(200, await clubLeave(ctx, await body(req)));
+      if (path === '/api/club/card-sms' && req.method === 'POST') return json(200, await clubCardSms(ctx, req, await body(req)));
       if (path === '/api/club/shared' && req.method === 'POST') return json(200, await clubShared(ctx, req, await body(req)));
       if (path === '/api/yt-latest' && req.method === 'GET') return json(200, await ytLatest());
       if (path === '/api/dances' && req.method === 'GET') return new Response(await dancesPage(ctx, new URL(req.url).searchParams.get('page') || ''), { headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
@@ -477,6 +479,28 @@ async function clubLeave(ctx, b) {
   const base = FS_BASE.split('/v1/')[1];
   if (!(await ctx.fsDeleteMany([base + '/members/' + id, base + '/usageMembers/' + id, ...(key && key.length <= 20 ? [base + '/phones/' + key] : [])]))) throw new HttpError(500, 'המחיקה נכשלה');
   await forgetHistory(ctx, id);
+  return { ok: true };
+}
+
+// Club staff send a member the link to their card by SMS from the club's Micropay sender, so no staff phone shows.
+// Staff only: the sign-in must be allowed to read sales (firestore.rules lets only club staff). The phone is read here, never sent by the page.
+async function clubCardSms(ctx, req, b) {
+  const jwt = (/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(req.headers.get('Authorization') || '') || [])[1];
+  if (!jwt) throw new HttpError(401, 'צריך להתחבר מחדש');
+  const id = String(b.memberId || '');
+  if (!/^[A-Za-z0-9_-]{4,100}$/.test(id)) throw new HttpError(400, 'בקשה לא תקינה');
+  const r = await fetch(`${FS_BASE}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'payments' }], select: { fields: [{ fieldPath: '__name__' }] }, limit: 1 } }) });
+  if (r.status === 401) throw new HttpError(401, 'צריך להתחבר מחדש');
+  if (!r.ok) throw new HttpError(403, 'אין הרשאה');
+  const m = await ctx.fsGet('members/' + id);
+  if (!m) throw new HttpError(404, 'הכרטיס לא נמצא');
+  const phone = normalizePhone(m.phone);
+  if (!phone) throw new HttpError(400, 'אפשר לשלוח SMS רק לנייד ישראלי. לחו"ל אפשר בוואטסאפ');
+  await hit(ctx, 'cardsms-' + (await ctx.hmac('cardsms:' + id)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24), 3, 864e5, 'כבר נשלחו לכרטיס הזה 3 הודעות היום');
+  await hitDay(ctx, 'cardsms-day', 300);
+  const first = String(m.name || '').trim().split(/\s+/)[0].slice(0, 30);
+  await sendSms(ctx, phone, `שלום${first ? ' ' + first : ''}, הנה הקישור לכרטיסייה האישית שלך במועדון מחול ישראלי:\nhttps://club.gadibitton.co.il/user.html?id=${id}`, async () => {});
   return { ok: true };
 }
 

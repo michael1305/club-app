@@ -218,6 +218,12 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
 { const r = rulesCode.slice(rulesCode.indexOf('match /mailingKnown/{channel}'), rulesCode.indexOf('match /mailingMarks/{channel}'));
   check('rules: the known-on-list ids are read only by mailing staff and written by no one in the app', r.includes('allow read: if isAdmin() || mailingStaff();') && r.includes('allow write: if false;') && !/allow (create|update|delete)/.test(r)); }
 
+// --- 2026-12-20, owner's request: the card link goes by SMS from Micropay, never from a staff phone ---
+{ const w = read('contest-api/src/index.js'), f = w.slice(w.indexOf('async function clubCardSms('), w.indexOf('// A shared punch card (two members')), app = read('app.js');
+  check('worker card SMS: only a sign-in that may read sales (club staff), the phone read on the server, limits per card and per day', f.includes("from: [{ collectionId: 'payments' }]") && f.includes("if (!r.ok) throw new HttpError(403") && f.includes("const m = await ctx.fsGet('members/' + id)") && f.includes('normalizePhone(m.phone)') && !/b\.(phone|msg|text|to)/.test(f) && f.includes("'cardsms-' + (await ctx.hmac(") && f.includes("hitDay(ctx, 'cardsms-day'") && f.indexOf('hitDay(') < f.indexOf('sendSms(') && f.indexOf('if (!r.ok) throw new HttpError(403') < f.indexOf("ctx.fsGet('members/'"));
+  check('rules: sales are read by club staff only (the card SMS relies on it)', /match \/payments\/\{paymentId\} \{\s*allow read: if clubStaff\(\);/.test(rulesCode));
+  check('app: the card SMS sends only the card id, and no sms: link exposes the staff phone', app.includes("body: JSON.stringify({ memberId: id }) });") && !/'sms:'/.test(app)); }
+
 // --- 2026-12-20, owner's request: one punch card shared by two members ---
 { const upd = rulesCode.slice(rulesCode.indexOf('function memberUpdateOk('), rulesCode.indexOf('\n    }', rulesCode.indexOf('function memberUpdateOk('))), app = read('app.js'), u = read('user.html');
   check('rules: a shared card is a random pair id, never the other card\'s id', upd.includes("(newData.sharedPair is string && safeId(newData.sharedPair))") && upd.includes("newData.sharedHolder == true") && !/shared(With|Card)/.test(rulesCode + app + u + read('home.js')));
