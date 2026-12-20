@@ -697,6 +697,7 @@ function showMemberDetails(id) {
                 <button class="btn btn-secondary" onclick="closeModal();showEditMember('${id}')">✏️ עריכת פרטים</button>
                 <button class="btn btn-secondary" onclick="showMemberQR('${id}')">🔳 QR</button>
                 <button class="btn btn-secondary" onclick="sendMemberLink('${id}')">💬 וואטסאפ</button>
+                <button class="btn btn-secondary" onclick="sendMemberSms('${id}')">✉️ SMS</button>
             </div>
             ${!member.nfcTag ? `<button class="btn btn-secondary btn-block" style="margin-bottom:10px" onclick="assignNfc('${id}', null, true)">📵 מחיקת כרטיס NFC ישן (הצמד לטלפון)</button>` : ''}
             <button class="btn btn-danger btn-block" style="margin-bottom:18px" onclick="deleteMember('${id}')">🗑️ מחיקה</button>
@@ -945,6 +946,18 @@ function saveEditedBalance(id) {
     }
     closeModal();
     showToast('יתרה עודכנה ✓');
+}
+
+// The card link by SMS: opens this phone's messages app with the text ready (sent from the staff member's own phone, like WhatsApp)
+function sendMemberSms(id) {
+    const member = getMembers().find(m => m.id === id);
+    if (!member) return;
+    const digits = (member.phone || '').replace(/[^\d+]/g, '');
+    if (!digits) { showToast('לא קיים מספר טלפון למשתתף זה'); return; }
+    const text = 'שלום ' + member.name + ', הנה הקישור לכרטיסייה האישית שלך במועדון:\n' + getUserUrl(id);
+    const a = document.createElement('a');
+    a.href = 'sms:' + digits + '?body=' + encodeURIComponent(text);
+    document.body.appendChild(a); a.click(); a.remove();
 }
 
 function sendMemberLink(id) {
