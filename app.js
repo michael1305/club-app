@@ -684,23 +684,33 @@ function showMemberDetails(id) {
                 </div>
             </div>
             <button class="btn btn-success btn-block" style="padding:16px;font-size:1.1rem;margin-bottom:10px" onclick="closeModal();doCheckin('${id}')">✓ בצע כניסה (אין כרטיס ביד)</button>
+            <div class="btn-group-title">🎟️ כניסות ויתרה</div>
             <div class="btn-pairs">
                 <button class="btn btn-primary" style="padding:14px" onclick="closeModal();showAddEntriesFor('${id}')">➕ הוספת כניסות</button>
-                <button class="btn btn-primary" style="padding:14px" onclick="assignNfc('${id}', () => { _lastCheckinMemberId = null; doCheckin('${id}'); })">📱 ${member.nfcTag ? 'שיוך כרטיס חדש' : 'שיוך NFC'}</button>
                 <button class="btn btn-secondary" onclick="showEditBalance('${id}')">✏️ עריכת יתרה</button>
-                ${member.nfcTag
-                    ? `<button class="btn btn-secondary" onclick="removeNfc('${id}')">🚫 ביטול שיוך</button>`
-                    : `<button class="btn btn-warning" onclick="showPunchCardSwap('${id}')">🎟️ החלפת כרטיסייה</button>`}
+                ${member.nfcTag ? '' : `<button class="btn btn-warning" onclick="showPunchCardSwap('${id}')">🎟️ החלפת כרטיסייה</button>`}
                 <button class="btn btn-secondary" onclick="showVipSettings('${id}')">⭐ כניסה חופשית</button>
                 ${partner ? `<button class="btn btn-secondary" onclick="unshareCard('${id}')">👫 ביטול שיתוף</button>`
                     : num(member.vipSlots) > 0 ? '' : `<button class="btn btn-secondary" onclick="showShareCard('${id}')">👫 כרטיסייה משותפת</button>`}
-                <button class="btn btn-secondary" onclick="closeModal();showEditMember('${id}')">✏️ עריכת פרטים</button>
+            </div>
+            <div class="btn-group-title">📱 כרטיס NFC</div>
+            <div class="btn-pairs">
+                <button class="btn btn-primary" style="padding:14px" onclick="assignNfc('${id}', () => { _lastCheckinMemberId = null; doCheckin('${id}'); })">📱 ${member.nfcTag ? 'שיוך כרטיס חדש' : 'שיוך NFC'}</button>
+                ${member.nfcTag
+                    ? `<button class="btn btn-secondary" onclick="removeNfc('${id}')">🚫 ביטול שיוך</button>`
+                    : `<button class="btn btn-secondary" onclick="assignNfc('${id}', null, true)">📵 מחיקת כרטיס ישן</button>`}
+            </div>
+            <div class="btn-group-title">📤 שליחת הכרטיס לחבר</div>
+            <div class="btn-pairs btn-threes">
                 <button class="btn btn-secondary" onclick="showMemberQR('${id}')">🔳 QR</button>
                 <button class="btn btn-secondary" onclick="sendMemberLink('${id}')">💬 וואטסאפ</button>
                 <button class="btn btn-secondary" onclick="sendMemberSms('${id}')">✉️ SMS</button>
             </div>
-            ${!member.nfcTag ? `<button class="btn btn-secondary btn-block" style="margin-bottom:10px" onclick="assignNfc('${id}', null, true)">📵 מחיקת כרטיס NFC ישן (הצמד לטלפון)</button>` : ''}
-            <button class="btn btn-danger btn-block" style="margin-bottom:18px" onclick="deleteMember('${id}')">🗑️ מחיקה</button>
+            <div class="btn-group-title">👤 פרטים</div>
+            <div class="btn-pairs" style="margin-bottom:18px">
+                <button class="btn btn-secondary" onclick="closeModal();showEditMember('${id}')">✏️ עריכת פרטים</button>
+                <button class="btn btn-danger" onclick="deleteMember('${id}')">🗑️ מחיקה</button>
+            </div>
             <div style="border-top:1px solid #eee;padding-top:12px;line-height:1.9">
                 ${(() => { const np = nameParts(member); return np.last ? `<p>👤 שם פרטי: ${escHtml(np.first)} · משפחה: ${escHtml(np.last)}</p>` : ''; })()}
                 <p>📞 ${escHtml(member.phone)}${member.phoneVerifiedAt ? ' <span class="badge badge-success">אומת ב-SMS</span>' : ''}</p>

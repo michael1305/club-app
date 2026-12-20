@@ -659,6 +659,8 @@ body {
 /* Buttons in two equal columns: long text wraps instead of spilling off a narrow phone */
 .btn-pairs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 10px; }
 .btn-pairs .btn { white-space: normal; padding-left: 8px; padding-right: 8px; }
+.btn-pairs.btn-threes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.btn-group-title { font-size: 0.85rem; font-weight: 700; color: var(--text-light); margin: 6px 2px 6px; }
 
 /* iPhone: the page is drawn under the status bar (black-translucent), so the top bar
    and full-screen windows keep room for it; otherwise the clock hides the title and the X */
