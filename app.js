@@ -373,10 +373,11 @@ function nameParts(m) {
     return { first: full.slice(0, full.length - last.length).trim(), last };
 }
 // The member form's city: empty, a town abroad as typed, or a town in Israel as it is on the official list (cities.js).
-// null = typed something that is not a town on the list (a toast says so).
+// null = empty in Israel (required), or typed something that is not a town on the list (a toast says so).
 function readCity(inputId, countryId) {
-    const el = document.getElementById(inputId), typed = el.value.trim();
-    if (!typed || document.getElementById(countryId).value !== 'ישראל') return typed.slice(0, 60);
+    const el = document.getElementById(inputId), typed = el.value.trim(), israel = document.getElementById(countryId).value === 'ישראל';
+    if (!typed && israel) { el.classList.add('error'); el.focus(); showToast('נא להזין עיר'); return null; }   // required, as in the registration
+    if (!israel) return typed.slice(0, 60);
     const c = cityName(typed);
     if (!c) { el.classList.add('error'); el.focus(); showToast('לא מצאנו יישוב בשם הזה. הקלידו 2 אותיות ובחרו מהרשימה'); return null; }
     el.value = c;
