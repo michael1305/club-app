@@ -591,6 +591,8 @@ body {
 
 .modal-body {
     padding: 20px;
+    /* room under the last button: the phone's own bar (and the app drawn under it) must not cover "save" */
+    padding-bottom: calc(110px + env(safe-area-inset-bottom));
 }
 
 .form-group {
