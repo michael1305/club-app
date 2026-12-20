@@ -17,6 +17,8 @@
         #page-guestlist .search-bar { margin-bottom: 10px; }
         /* ?dash=1 (back office "נרשמים" tile): only the sign-up dashboard */
         .dash-only .top-bar, .dash-only .bottom-nav, .dash-only #page-reports .report-card:not(#signup-dash) { display: none !important; }
+        /* the club's own reports are entries and sales only: sign-ups have their own screen in the back office */
+        html:not(.dash-only) #signup-dash { display: none !important; }
         .dash-only #app { padding-top: 0; padding-bottom: 0; }
         /* "סורק כניסות בלבד": the scan page only (the database rules are what actually limit them) */
         .door-only .bottom-nav, .door-only .top-bar .icon-btn[onclick*="settings"],
