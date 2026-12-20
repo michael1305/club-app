@@ -1,7 +1,8 @@
 /* Back office on a phone: nothing may spill sideways. Shared by office.html and the pages inside it
    (admin.html, site-admin.html, contest-admin.html). Wide tables scroll inside themselves. */
 @media (max-width: 760px) {
-    html, body { max-width: 100%; overflow-x: hidden; }
+    /* clip, not hidden: hidden turns the page into its own scroll box, and then the top bar stops staying on top */
+    html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
     table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     img, video, iframe, canvas { max-width: 100%; }
     input, select, textarea, button { max-width: 100%; box-sizing: border-box; }

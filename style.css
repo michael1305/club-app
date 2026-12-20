@@ -105,7 +105,8 @@ body {
 .page {
     display: none;
     padding: 16px;
-    padding-bottom: 80px;
+    /* the last row stays above the bottom bar, which also takes the phone's own bar */
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
     min-height: calc(100vh - 60px);
 }
 
