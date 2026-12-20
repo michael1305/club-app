@@ -87,7 +87,8 @@
 
     // mark: everyone who agreed up to this time was already handled. list: null = no file was chosen.
     // blocked: the "do not send" numbers (Map number → { at }), used for SMS only
-    function compare(members, ch, mark, list, blocked) {
+    // known: ids of club cards whose phone or email the owner's last lists already held (mailingKnown), counted as on the list
+    function compare(members, ch, mark, list, blocked, known) {
         const stop = ch === 'sms' && blocked || new Map();
         const until = new Date(mark).getTime(), yes = new Map(), off = new Map();
         const tails = list && ch !== 'email' ? new Set([...list.has].filter(p => !p.startsWith('972')).map(p => p.slice(-10))) : null;
@@ -101,7 +102,7 @@
             // the same phone or email on two cards: the latest consent
             if (!into.has(k) || into.get(k).at < at) into.set(k, { id: m.id, key: k, at, name: m.name || '', city: m.city || (m.country !== 'ישראל' && m.country) || '', abroad: abroad(m, ch), joined: String(m.createdAt || '').slice(0, 10) });
         }
-        const r = { add: [], decide: [], remove: [], old: [], noKey, inFile: 0, skipped: 0 };
+        const r = { add: [], decide: [], remove: [], old: [], noKey, inFile: 0, known: 0, skipped: 0 };
         for (const [k, p] of yes) {
             if (off.has(k)) { r.decide.push({ ...p, why: 'יש כרטיס נוסף עם אותו פרט, שביטל' }); off.delete(k); continue; }
             if (stop.has(k)) {
@@ -110,6 +111,7 @@
                 continue;
             }
             if (inFile(k)) { r.inFile++; continue; }
+            if (!list && known && known.has(p.id)) { r.known++; continue; }   // a file just chosen is newer, and decides alone
             // SMS costs money and goes only to Israeli mobiles
             if (ch === 'sms' && !isIL(k)) { if (p.at > until) r.skipped++; continue; }
             if (p.at <= until) { if (list) r.old.push(p); continue; }

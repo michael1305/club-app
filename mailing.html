@@ -95,7 +95,7 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=21"></script>
-<script src="mailing-core.js?v=5"></script>
+<script src="mailing-core.js?v=6"></script>
 <script src="mailing-store.js?v=1"></script>
 <script src="mailing-block.js?v=1"></script>
 <script src="mailing-micropay.js?v=1"></script>
@@ -119,7 +119,7 @@
     let db, members = [], readAt = '', ch = 'email', group = 'add', region = 'all', res = {};
     const REGIONS = { all: ['הכול', () => true], il: ['ישראל', p => !p.abroad], abroad: ['חו"ל', p => p.abroad] };
     const split = l => 'ישראל ' + l.filter(REGIONS.il[1]).length + ' · חו"ל ' + l.filter(REGIONS.abroad[1]).length;
-    const marks = {}, lists = {}, blocked = {};
+    const marks = {}, lists = {}, blocked = {}, known = {};
     let communities = Object.create(null);   // WhatsApp: the files chosen so far, one per community
     const kept = {};                          // when the remembered files of a channel will be deleted ('' = could not be stored)
     let busy = false, uid = '';
@@ -151,6 +151,11 @@
             s.forEach(d => { if (CH[d.id] && !isNaN(new Date(d.data().at))) marks[d.id] = d.data().at; });
             marksReady = true;
         } catch (e) { marksReady = false; }
+        // who the owner's lists already held when last checked (written from the owner's computer; card ids only)
+        try {
+            const k = await db.collection('mailingKnown').get({ source: 'server' });
+            k.forEach(d => { const x = d.data(); if (CH[d.id] && Array.isArray(x.ids) && !isNaN(new Date(x.at))) known[d.id] = { ids: new Set(x.ids), at: x.at }; });
+        } catch (e) {}
         await loadStop();
     }
     async function loadStop() { try { stop = await BLOCK.load(db); stopReady = true; } catch (e) { stopReady = false; } }
@@ -159,7 +164,7 @@
     const shown = p => ch === 'email' ? p.key : C.showPhone(p.key);
 
     function render() {
-        Object.keys(CH).forEach(c => { res[c] = C.compare(members, c, markOf(c), lists[c] || null, stop); });
+        Object.keys(CH).forEach(c => { res[c] = C.compare(members, c, markOf(c), lists[c] || null, stop, known[c] && known[c].ids); });
         $('tabs').innerHTML = Object.entries(CH).map(([c, x]) => '<button role="tab" data-ch="' + c + '" aria-selected="' + (c === ch) + '">' + x.icon + ' ' + x.name + '<b>' + res[c].add.length + '</b><small>חדשים<br>' + (c === 'sms' ? 'רק ניידים בישראל' : split(res[c].add)) + '</small></button>').join('');
         const x = CH[ch], r = res[ch], list = lists[ch];
         $('file-title').textContent = 'השוואה ל' + x.file;
@@ -170,6 +175,7 @@
         $('clear').hidden = !list && !part.length;
         $('file-msg').textContent = list ? 'בקובץ ' + list.has.size.toLocaleString('he-IL') + (ch === 'email' ? ' כתובות' : ' מספרים') + '. מתוך המאשרים במועדון, ' + r.inFile + ' כבר נמצאים בו.'
             : part.length ? 'התקבלו ' + part.length + ' מתוך ' + COMMUNITIES + ' קהילות: ' + part.join(', ') + '. צריך להוסיף גם את השאר.' : '';
+        if (r.known) $('file-msg').textContent = ($('file-msg').textContent ? $('file-msg').textContent + ' ' : '') + r.known + ' שאישרו כבר נמצאים ברשימה הקיימת (לפי הקבצים מ־' + when(known[ch].at) + '), ולא מוצגים כחדשים.';
         if (list || part.length) $('file-msg').textContent += kept[ch] ? ' נשמר בדפדפן הזה עד ' + when(kept[ch]) + '.' : ' לא נשמר בדפדפן, ויישכח ברענון.';
         // Older files are allowed, but whoever joined the list since then still looks missing
         const aged = list && new Date(list.oldest).toDateString() !== new Date().toDateString()
@@ -387,7 +393,7 @@
         let t = '';
         try {
             // whoever turned SMS off: from all the members, also when a file was chosen (it may be older than they are)
-            const x = await MICROPAY.update(_adminApp().auth().currentUser, r.add, C.compare(members, 'sms', markOf('sms'), null, stop).remove);
+            const x = await MICROPAY.update(_adminApp().auth().currentUser, r.add, C.compare(members, 'sms', markOf('sms'), null, stop, known.sms && known.sms.ids).remove);
             t = 'מיקרופיי עודכן ✓ נוספו ' + num(x.added) + (x.already ? ' (עוד ' + num(x.already) + ' כבר היו שם)' : '') + ', הוסרו ' + num(x.removed) + '.' + (x.refused ? ' ' + num(x.refused) + ' לא נוספו, כי הם חסומים במיקרופיי או שהאישור שלהם השתנה.' : '');
             if (!(await handled('sms', at))) t += ' הסימון שהרשימה טופלה לא נשמר, אפשר ללחוץ "הרשימה טופלה".';
             delete lists.sms; delete blocked.sms; keep('sms', []);   // the chosen file is from before the update

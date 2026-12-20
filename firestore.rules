@@ -745,6 +745,11 @@ service cloud.firestore {
 
     // ---------------- mailing lists (mailing.html) ----------------
     // When each list was last handled. Only a time, never who is on the list.
+    // Club card ids that the owner's own lists already held (the owner's computer writes it with the admin login; no outside numbers)
+    match /mailingKnown/{channel} {
+      allow read: if isAdmin() || mailingStaff();
+      allow write: if false;
+    }
     match /mailingMarks/{channel} {
       allow read: if isAdmin() || mailingStaff();
       allow create, update: if (isAdmin() || mailingStaff()) && channel in ['email', 'sms', 'whatsapp']

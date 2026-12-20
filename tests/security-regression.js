@@ -206,13 +206,17 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
     delete global.localStorage; }
   check('mailing: member text is escaped on screen and in Excel', ['esc(p.name)', 'esc(shown(p))', 'esc(p.city)', 'esc(p.joined)', 'esc(p.why)', 'C.safeCell(p.name)', 'C.safeCell(p.city)', 'C.safeCell(p.joined)'].every(s => page.includes(s)));
   check('mailing: opens only after the staff sign-in', page.includes('requireAdmin(') && /<main id="app" hidden>/.test(page)); }
-
+
 // --- 2026-12-20: the owner's mailing report reads through the Worker with a long secret (no login that expires) ---
 { const w = read('contest-api/src/index.js'), f = w.slice(w.indexOf('async function mailingConsenters('), w.indexOf('async function mailingMicropay('));
   check('worker: the mailing report needs the long secret, compared in constant time, after a per-address limit', f.includes("if (!want || want.length < 32) throw new HttpError(503") && f.indexOf("hitIp(ctx, req, 'mailing-report-ip'") < f.indexOf('safeEqual(got, want)') && f.includes("if (!got || !safeEqual(got, want)) throw new HttpError(401"));
   check('worker: the mailing report gives only those who agreed, and only the report fields', f.includes("op: 'EQUAL', value: { booleanValue: true }") && f.includes("if (m.marketingConsent === true) out.push({ email: m.email || '', name: m.name || '', lastName: m.lastName || '', phone: m.phone || '', city: m.city || '', createdAt: m.createdAt || '' })"));
   check('rules: the bot lists all members only for those who agreed to mail', rulesCode.includes("allow list: if contestBot() && resource.data.marketingConsent == true;") && (rulesCode.slice(rulesCode.indexOf('match /members/{memberId}'), rulesCode.indexOf('match /members/{memberId}') + 1500).match(/allow list: if contestBot\(\)/g) || []).length === 2);
   check('the report secret is never in a tracked file', !/MAILING_REPORT_TOKEN\s*=\s*['"][A-Za-z0-9_-]{20,}/.test(w)); }
+
+// --- 2026-12-20: the mailing page skips cards the owner's lists already hold (mailingKnown, written only with the admin login) ---
+{ const r = rulesCode.slice(rulesCode.indexOf('match /mailingKnown/{channel}'), rulesCode.indexOf('match /mailingMarks/{channel}'));
+  check('rules: the known-on-list ids are read only by mailing staff and written by no one in the app', r.includes('allow read: if isAdmin() || mailingStaff();') && r.includes('allow write: if false;') && !/allow (create|update|delete)/.test(r)); }
 
 // --- 2026-12-20, owner's request: one punch card shared by two members ---
 { const upd = rulesCode.slice(rulesCode.indexOf('function memberUpdateOk('), rulesCode.indexOf('\n    }', rulesCode.indexOf('function memberUpdateOk('))), app = read('app.js'), u = read('user.html');
@@ -249,7 +253,7 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
 
 // --- 2026-12-15, owner's request: content staff marked one by one (mailing:true) open the mailing lists ---
 { check('rules: the mailing extra needs the content role AND the owner\'s mark, and is off by default', /function mailingStaff\(\) \{\s*return staffIs\('content'\) && get\([^;]*\)\.data\.get\('mailing', false\) == true;/.test(rulesCode));
-  check('rules: the mailing extra only lists members and leave requests and handles the marks, never writes a member', (rulesCode.match(/mailingStaff\(\)/g) || []).length === 7 && (rulesCode.match(/allow list: if mailingStaff\(\);/g) || []).length === 2);
+  check('rules: the mailing extra only lists members and leave requests and handles the marks, never writes a member', (rulesCode.match(/mailingStaff\(\)/g) || []).length === 8 && (rulesCode.match(/allow read: if isAdmin\(\) \|\| mailingStaff\(\);/g) || []).length === 3 /* the marks, "do not send", and since 2026-12-20 the read-only mailingKnown */ && (rulesCode.match(/allow list: if mailingStaff\(\);/g) || []).length === 2);
   check('rules: only the owner may set the mailing mark on a staff entry', /allow create, update: if staffOwner\(\) && phone\.matches/.test(rulesCode) && rulesCode.includes("request.resource.data.get('mailing', false) is bool"));
   check('office: changing a permission turns the mailing extra off', read('office.html').includes('{ ...roleData(s.value), mailing: false }')); }
 
