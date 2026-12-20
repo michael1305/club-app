@@ -204,7 +204,10 @@ service cloud.firestore {
         && (!changed.hasAny(['mailWhatsapp']) || newData.mailWhatsapp is bool)
         && (!changed.hasAny(['mailEmail']) || newData.mailEmail is bool)
         && (!changed.hasAny(['consentText']) || (newData.consentText is string && newData.consentText.size() < 600))
-        && (!changed.hasAny(['consentAt']) || isDateishBounded(newData.consentAt, 40));
+        && (!changed.hasAny(['consentAt']) || isDateishBounded(newData.consentAt, 40))
+        // shared punch card: both cards hold the same random sharedPair (never the other's id); the holder has sharedHolder
+        && (!changed.hasAny(['sharedPair']) || !('sharedPair' in newData) || (newData.sharedPair is string && safeId(newData.sharedPair)))
+        && (!changed.hasAny(['sharedHolder']) || !('sharedHolder' in newData) || newData.sharedHolder == true);
     }
 
     // Public (anonymous) visitors can: read ONE member by id (their own card link),
@@ -287,7 +290,8 @@ service cloud.firestore {
 
     // ---------------- payments ----------------
     function paymentCreateOk(d, paymentId) {
-      return d.keys().hasOnly(['id','memberId','quantity','amount','paymentMethod','note','terminal','date','wantsInvoice','canceledAt'])
+      return d.keys().hasOnly(['id','memberId','quantity','amount','paymentMethod','note','terminal','date','wantsInvoice','canceledAt','card'])
+        && (!('card' in d) || (d.card is string && safeId(d.card)))   // a shared punch card: whose entries these are
         && (!('canceledAt' in d) || isDateishBounded(d.canceledAt, 40))
         && d.id is string && d.id == paymentId
         && d.memberId is string
@@ -304,6 +308,7 @@ service cloud.firestore {
       let changed = newData.diff(oldData).affectedKeys();
       // a cancelled sale stays cancelled: a second cancel would take the entries off the card twice
       return (!changed.hasAny(['canceledAt']) || (!('canceledAt' in oldData) && isDateishBounded(newData.canceledAt, 40)))
+        && !changed.hasAny(['card'])   // which card paid is set once, when sold
         && (!changed.hasAny(['id']) || (newData.id is string && newData.id == paymentId))
         && (!changed.hasAny(['memberId']) || newData.memberId is string)
         && (!changed.hasAny(['quantity']) || (newData.quantity is number && newData.quantity > 0 && newData.quantity <= 1000))
@@ -322,7 +327,8 @@ service cloud.firestore {
 
     // ---------------- checkins ----------------
     function checkinCreateOk(d, checkinId) {
-      return d.keys().hasOnly(['id','memberId','entryType','terminal','timestamp','canceledAt'])
+      return d.keys().hasOnly(['id','memberId','entryType','terminal','timestamp','canceledAt','card'])
+        && (!('card' in d) || (d.card is string && safeId(d.card)))   // taken from a shared punch card
         && (!('canceledAt' in d) || isDateishBounded(d.canceledAt, 40))
         && d.id is string && d.id == checkinId
         && d.memberId is string
@@ -334,6 +340,7 @@ service cloud.firestore {
     function checkinUpdateOk(newData, oldData, checkinId) {
       let changed = newData.diff(oldData).affectedKeys();
       return (!changed.hasAny(['canceledAt']) || (!('canceledAt' in oldData) && isDateishBounded(newData.canceledAt, 40)))
+        && !changed.hasAny(['card'])   // which card the entry came from is set once
         && (!changed.hasAny(['id']) || (newData.id is string && newData.id == checkinId))
         && (!changed.hasAny(['memberId']) || newData.memberId is string)
         && (!changed.hasAny(['entryType']) || newData.entryType in ['single','couple','birthday','vip-single','vip-couple','vip-triple'])

@@ -426,6 +426,18 @@
             db.enablePersistence().catch(() => {});
 
             let _member = null;
+            let _shared = null, _sharedAsk = 0;   // a shared punch card: {shared, balance, partner} from our server
+            async function uShared() {
+                if (!_member || !_member.sharedPair) { _shared = null; return; }
+                const n = ++_sharedAsk;
+                try {
+                    const r = await fetch('https://club-contest-api.contest-api.workers.dev/api/club/shared', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId: id }) });
+                    const j = r.ok ? await r.json() : null;
+                    if (n === _sharedAsk && j) { _shared = j; render(); }
+                } catch (e) {}
+            }
+            // the other member may have just used the card: ask again when the page comes back to the screen
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) uShared(); });
             let _deletionPending = false;
             let _memberLoaded = false; // false until the member document has answered once
             let _checkins = [];
@@ -560,8 +572,11 @@
                         return;
                     }
                 }
-                const balance = num(_member.balance);
+                // A shared punch card: the balance and the other member's first name come from our server (uShared)
+                const shared = _member.sharedPair && _shared && _shared.shared ? _shared : null;
+                const balance = num(shared ? shared.balance : _member.balance);
                 const balanceClass = balance <= 2 ? 'low' : '';
+                const sharedName = shared ? String(shared.partner || '') : '';
                 const vip = num(_member.vipSlots);   // free-entry (VIP) members have no paid balance to show
                 const dayNames = { 0: 'ראשון', 1: 'שני', 2: 'שלישי', 3: 'רביעי', 4: 'חמישי', 5: 'שישי', 6: 'שבת' };
                 const vipDays = (Array.isArray(_member.days) && _member.days.length)
@@ -583,6 +598,7 @@
                     : `<div class="balance-card ${balanceClass}">
                             <div class="balance-number">${balance}</div>
                             <div class="balance-label">${balance === 1 ? 'כניסה נותרה' : 'כניסות נותרו'}</div>
+                            ${sharedName ? `<div class="balance-label" style="margin-top:4px">👫 כרטיסייה משותפת עם ${esc(sharedName)}</div>` : ''}
                         </div>`;
                 const sorted = _checkins.slice().sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
                 const historyHtml = sorted.slice(0, 15).map(c => `
@@ -704,7 +720,7 @@
                 const bal = Number(_member.balance) || 0;
                 if (bal > 0) { await uRequestDeletion(bal); return; }
                 const btn = document.getElementById('btn-delete-account');
-                if (!await uAsk('לצאת מהמועדון ולמחוק את הכרטיס?', 'יימחקו השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות, ויתרת הכניסות תאבד. הפעולה אינה הפיכה.', 'כן, לצאת מהמועדון', 'ביטול')) return;
+                if (!await uAsk('לצאת מהמועדון ולמחוק את הכרטיס?', 'יימחקו השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות' + (_shared && _shared.shared && !_member.sharedHolder ? '. הכרטיסייה המשותפת נשארת אצל ' + _shared.partner + '.' : ', ויתרת הכניסות תאבד.') + ' הפעולה אינה הפיכה.', 'כן, לצאת מהמועדון', 'ביטול')) return;
                 if (!await uAsk('למחוק סופית?', 'אי אפשר לשחזר את הכרטיס אחרי המחיקה.', 'כן, למחוק', 'ביטול')) return;
                 if (btn) btn.disabled = true;
                 try {
@@ -742,6 +758,7 @@
                 db.collection('members').doc(id).onSnapshot(doc => {
                     _member = doc.exists ? doc.data() : null;
                     _memberLoaded = true;
+                    uShared();
                     // Remember this member on the device so the app home opens straight to their card.
                     try { if (doc.exists) localStorage.setItem('club_member_id', id); else if (localStorage.getItem('club_member_id') === id) localStorage.removeItem('club_member_id'); } catch (e) {}
                     render();

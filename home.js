@@ -925,7 +925,15 @@
             // member photo (only a real image data URL, like user.html checks)
             if (typeof m.photo === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(m.photo)) { $('greet-photo').src = m.photo; $('greet-photo').hidden = false; }
             if (!CARDS_LIVE) { $('btn-card').hidden = true; return; }   // no punch cards yet: only the greeting with their name
-            const vip = Number(m.vipSlots) || 0, bal = Number(m.balance) || 0;
+            let bal = Number(m.balance) || 0;
+            if (m.sharedPair) {   // a shared punch card: our server gives the shared balance (never the other card's id)
+                try {
+                    const r = await fetch('https://club-contest-api.contest-api.workers.dev/api/club/shared', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId: id }) });
+                    const j = r.ok ? await r.json() : null;
+                    if (j && j.shared) bal = Number(j.balance) || 0;
+                } catch (e) {}
+            }
+            const vip = Number(m.vipSlots) || 0;
             // 'Entry' only for someone who can get in with it (same rule as the card page, user.html)
             const canEnter = bal > 0 || vip > 0 || Number(m.marathonSlots) > 0;
             $('btn-card').hidden = !canEnter;   // no punch card: only the greeting with their name

@@ -85,6 +85,7 @@ export default {
       if (path === '/api/club/abroad-otp' && req.method === 'POST') return json(200, await clubAbroadOtp(ctx, req, await body(req)));
       if (path === '/api/club/register-abroad' && req.method === 'POST') return json(200, await clubRegisterAbroad(ctx, await body(req)));
       if (path === '/api/club/leave' && req.method === 'POST') return json(200, await clubLeave(ctx, await body(req)));
+      if (path === '/api/club/shared' && req.method === 'POST') return json(200, await clubShared(ctx, req, await body(req)));
       if (path === '/api/yt-latest' && req.method === 'GET') return json(200, await ytLatest());
       if (path === '/api/dances' && req.method === 'GET') return new Response(await dancesPage(ctx, new URL(req.url).searchParams.get('page') || ''), { headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
       if (path === '/api/club/login-otp' && req.method === 'POST') return json(200, await clubLoginOtp(ctx, req, await body(req)));
@@ -474,6 +475,22 @@ async function clubLeave(ctx, b) {
   if (!(await ctx.fsDeleteMany([base + '/members/' + id, base + '/usageMembers/' + id, ...(key && key.length <= 20 ? [base + '/phones/' + key] : [])]))) throw new HttpError(500, 'המחיקה נכשלה');
   await forgetHistory(ctx, id);
   return { ok: true };
+}
+
+// A shared punch card (two members, one balance; the team links them in the club screen). The member's own card page asks
+// here for the balance and the other member's first name: the other card's id (which opens that card) never reaches the page.
+// Knowing your own (unguessable) card id is the permission, as for reading the card itself.
+async function clubShared(ctx, req, b) {
+  const id = String(b.memberId || ''), no = { shared: false };
+  if (!/^[A-Za-z0-9_.-]{4,100}$/.test(id) || /^\.+$/.test(id)) return no;
+  await hitIp(ctx, req, 'shared-ip', 300);   // a whole dance hall may share one address
+  const m = await ctx.fsGet('members/' + id);
+  if (!m || typeof m.sharedPair !== 'string' || !m.sharedPair) return no;
+  const both = await ctx.fsFind('members', 'sharedPair', [m.sharedPair], ['balance', 'name', 'sharedHolder']);
+  const other = both.filter(x => x.id !== id);
+  if (both.length !== 2 || other.length !== 1 || !!other[0].sharedHolder === !!m.sharedHolder) return no;
+  const holder = m.sharedHolder ? m : other[0];
+  return { shared: true, balance: Math.max(0, Number(holder.balance) || 0), partner: String(other[0].name || '').trim().split(/\s+/)[0].slice(0, 40) };
 }
 
 // ---------------- usage statistics (office.html → שימוש באפליקציה) ----------------

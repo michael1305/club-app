@@ -206,7 +206,18 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
     delete global.localStorage; }
   check('mailing: member text is escaped on screen and in Excel', ['esc(p.name)', 'esc(shown(p))', 'esc(p.city)', 'esc(p.joined)', 'esc(p.why)', 'C.safeCell(p.name)', 'C.safeCell(p.city)', 'C.safeCell(p.joined)'].every(s => page.includes(s)));
   check('mailing: opens only after the staff sign-in', page.includes('requireAdmin(') && /<main id="app" hidden>/.test(page)); }
-
+
+// --- 2026-12-20, owner's request: one punch card shared by two members ---
+{ const upd = rulesCode.slice(rulesCode.indexOf('function memberUpdateOk('), rulesCode.indexOf('\n    }', rulesCode.indexOf('function memberUpdateOk('))), app = read('app.js'), u = read('user.html');
+  check('rules: a shared card is a random pair id, never the other card\'s id', upd.includes("(newData.sharedPair is string && safeId(newData.sharedPair))") && upd.includes("newData.sharedHolder == true") && !/shared(With|Card)/.test(rulesCode + app + u + read('home.js')));
+  check('rules: members, the bot, the door and guest staff still cannot link cards (their field lists are unchanged)', !/hasOnly\(\[[^\]]*shared(Pair|Holder)/.test(rulesCode) && !/memberCreateOk[\s\S]{0,400}shared(Pair|Holder)/.test(rulesCode));
+  check('app: a card is shared only with exactly one other card and one holder', app.includes("return o.length === 1 && !!o[0].sharedHolder !== !!m.sharedHolder ? o[0] : null;"));
+  check('rules: which card paid for a sale or entry is set once, never changed', (rulesCode.match(/&& !changed\.hasAny\(\['card'\]\)/g) || []).length === 2);
+  { const w = read('contest-api/src/index.js'), f = w.slice(w.indexOf('async function clubShared('), w.indexOf('// ---------------- usage statistics'));
+    check('worker: the shared-card answer gives only the balance and a first name, never an id or phone', /return \{ shared: true, balance: [^}]*partner: String\(other\[0\]\.name[^}]*\.slice\(0, 40\) \};/.test(f) && !/phone|email|\bid:/.test(f.slice(f.indexOf('return { shared: true'))) && f.includes("both.length !== 2") && f.includes("hitIp(ctx, req, 'shared-ip'"));
+    check('card page + home: the other card is never read directly', !/doc\((_member|m)\.shared/.test(u + read('home.js'))); }
+  check('app + card page: names in the shared-card screens are escaped', app.includes("👫 כרטיסייה משותפת עם ${escHtml(partner.name)}") && app.includes("onclick=\"shareCard('${id}', '${escJsAttr(x.id)}')\">${escHtml(x.name)}") && u.includes("👫 כרטיסייה משותפת עם ${esc(sharedName)}")); }
+
 // --- 2026-12-20, owner's request: every change to a member goes into their history (memberLog) ---
 { const b = ruleBlock('memberLog'), u = read('user.html');
   check('rules: the bot writes history only as a re-registration line', /allow create: if contestBot\(\) && memberLogCreateOk\(request\.resource\.data, logId\)\s*&& request\.resource\.data\.terminal == 'הרשמה מחדש' && request\.resource\.data\.label\.matches\('\^👤 החבר עדכן בהרשמה: \.\*'\);/.test(b));

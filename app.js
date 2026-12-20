@@ -194,15 +194,33 @@ function _saved(promise, what) {
 }
 // Balance changes are sent as "+11" / "-1", never as a final number: two phones (or one that was offline)
 // can then update the same member without erasing each other. Everything in one batch is saved together or not at all.
-function _changeBalance(member, delta, fields, what, more) {
+function _changeBalance(member, delta, fields, what, more, cardId) {
     if (!_db) return;
+    // A shared punch card (two members, one balance): the entries are on the holder's card, the rest stays on this member.
+    // cardId: the card a past sale or entry was on (cancelling it after the sharing ended)
+    const card = (cardId && getMembers().find(x => x.id === cardId)) || _cardOf(member), inc = delta ? { balance: firebase.firestore.FieldValue.increment(delta) } : {};
     const b = _db.batch(), ref = _db.collection('members').doc(member.id);
-    if (delta || Object.keys(fields).length) b.update(ref, { ...fields, ...(delta ? { balance: firebase.firestore.FieldValue.increment(delta) } : {}) });
+    if (card.id === member.id) { if (delta || Object.keys(fields).length) b.update(ref, { ...fields, ...inc }); }
+    else {
+        if (Object.keys(fields).length) b.update(ref, fields);
+        if (delta) b.update(_db.collection('members').doc(card.id), inc);
+    }
     if (more) more(b, ref);
     _saved(b.commit(), what);
-    const local = _members.find(m => m.id === member.id);
-    if (local) Object.assign(local, fields, { balance: num(local.balance) + delta });
+    const local = _members.find(m => m.id === member.id), localCard = _members.find(m => m.id === card.id);
+    if (local) Object.assign(local, fields);
+    if (localCard) localCard.balance = num(localCard.balance) + delta;
 }
+// ---- shared punch card: both members hold the same random sharedPair; the one with sharedHolder keeps the entries ----
+// Neither card holds the other's id (a card id opens the card). Exactly two cards, exactly one holder, or it is not shared.
+function _partnerOf(m) {
+    if (!m || !m.sharedPair) return null;
+    const o = getMembers().filter(x => x.id !== m.id && x.sharedPair === m.sharedPair);
+    return o.length === 1 && !!o[0].sharedHolder !== !!m.sharedHolder ? o[0] : null;
+}
+// The card whose balance this member uses
+function _cardOf(m) { const p = _partnerOf(m); return p && p.sharedHolder ? p : m; }
+function _balanceOf(m) { return num((_cardOf(m) || {}).balance); }
 function _updateMember(id, fields) {
     if (!_db) return;
     _saved(_db.collection('members').doc(id).update(fields), 'עדכון פרטי המשתתף');
@@ -218,7 +236,13 @@ function _updateMember(id, fields) {
 }
 function _deleteMemberDoc(id) {
     if (!_db) return;
-    const old = getMembers().find(m => m.id === id);
+    const old = getMembers().find(m => m.id === id), pair = _partnerOf(old);
+    if (pair) {   // the other card goes back to a card of its own (a deleted holder's entries go with the holder)
+        const del = firebase.firestore.FieldValue.delete();
+        _saved(_db.collection('members').doc(pair.id).update({ sharedPair: del, sharedHolder: del }), 'ביטול השיתוף');
+        _logMemberAction(pair.id, '👫 ביטול כרטיסייה משותפת: ' + old.name + ' נמחק/ה');
+        delete pair.sharedPair; delete pair.sharedHolder;
+    }
     if (old && !findMemberByPhone(old.phone, id)) _clearPhoneIndex(old.phone, id);   // a second card with this number keeps it
     _db.collection('members').doc(id).collection('checkins').get()
         .then(snap => Promise.all(snap.docs.map(d => d.ref.delete()))).catch(() => {});
@@ -244,6 +268,12 @@ function memberChanges(before, after) {
     if ((before.photo || null) !== (after.photo || null)) parts.push(after.photo ? (before.photo ? 'תמונה הוחלפה' : 'נוספה תמונה') : 'התמונה הוסרה');
     const line = '✏️ ' + (parts.length ? parts.join(' · ') : 'נשמרו פרטים בלי שינוי');
     return line.length > 290 ? line.slice(0, 289) + '…' : line;
+}
+// A change to a shared balance: on this member's history, and on the other card's with this member's name
+function _logShared(member, label) {
+    _logMemberAction(member.id, label);
+    const p = _partnerOf(member);
+    if (p) _logMemberAction(p.id, label + ' (בכרטיס של ' + member.name + ', יתרה משותפת)');
 }
 function _logMemberAction(memberId, label) {
     if (!_db) return;
@@ -344,7 +374,7 @@ function renderMembers() {
     }
 
     list.innerHTML = filtered.map(m => {
-        const balance = num(m.balance);
+        const balance = _balanceOf(m);
         const vip = num(m.vipSlots);
         let badge;
         if (vip > 0) badge = `<span class="badge badge-warning">⭐ חופשי${vip > 1 ? ' ×2' : ''}</span>`;
@@ -615,15 +645,16 @@ function showMemberDetails(id) {
     if (!member) return;
 
     const payments = getPayments().filter(p => p.memberId === id);
-    const checkins = getCheckins().filter(c => c.memberId === id);
+    const partner = _partnerOf(member);
+    const checkins = getCheckins().filter(c => c.memberId === id || (partner && c.memberId === partner.id && !/^(vip|birthday)/.test(c.entryType)));
     const vipCheckins = getGuestCheckins().filter(gc => gc.type === 'vip' && gc.refId === id);
     const allCheckins = [
-        // free entries are listed from the guest list below
-        ...checkins.filter(c => !/^vip/.test(c.entryType)).map(c => ({ id: c.id, ts: c.timestamp, label: c.entryType === 'birthday' ? '🎂 כניסת יום הולדת (חינם)' : c.entryType === 'couple' ? 'זוגית (-2)' : 'בודדת (-1)' })),
+        // free entries are listed from the guest list below; a shared card also lists the partner's paid entries
+        ...checkins.filter(c => !/^vip/.test(c.entryType)).map(c => ({ id: c.id, ts: c.timestamp, own: c.memberId === id, label: (c.entryType === 'birthday' ? '🎂 כניסת יום הולדת (חינם)' : c.entryType === 'couple' ? 'זוגית (-2)' : 'בודדת (-1)') + (c.memberId !== id ? ' · ' + partner.name : '') })),
         ...vipCheckins.map(c => ({ ts: c.timestamp, label: `⭐ כניסה חופשית (${num(c.count)})` }))
     ].sort((a, b) => new Date(a.ts) - new Date(b.ts));
     const totalPaid = Math.round(payments.reduce((sum, p) => sum + num(p.amount), 0) * 100) / 100;
-    const balance = num(member.balance);
+    const balance = _balanceOf(member);
     const memberLog = getMemberLog().filter(e => e.memberId === id);
 
     const allActivity = [
@@ -649,6 +680,7 @@ function showMemberDetails(id) {
                     <div style="font-size:1.25rem;font-weight:700;margin-bottom:4px">${escHtml(member.name)}</div>
                     <div style="margin-bottom:4px">יתרה: ${balanceBadge}</div>
                     <div style="font-size:0.85rem;color:var(--text-light)">📱 NFC: ${member.nfcTag ? 'משויך ✓' : 'לא משויך'}</div>
+                    ${partner ? `<div style="font-size:0.9rem;font-weight:700;margin-top:4px">👫 כרטיסייה משותפת עם ${escHtml(partner.name)}${partner.sharedHolder ? ' (רשומה עליו/ה)' : ''}</div>` : ''}
                 </div>
             </div>
             <button class="btn btn-success btn-block" style="padding:16px;font-size:1.1rem;margin-bottom:10px" onclick="closeModal();doCheckin('${id}')">✓ בצע כניסה (אין כרטיס ביד)</button>
@@ -660,6 +692,8 @@ function showMemberDetails(id) {
                     ? `<button class="btn btn-secondary" onclick="removeNfc('${id}')">🚫 ביטול שיוך</button>`
                     : `<button class="btn btn-warning" onclick="showPunchCardSwap('${id}')">🎟️ החלפת כרטיסייה</button>`}
                 <button class="btn btn-secondary" onclick="showVipSettings('${id}')">⭐ כניסה חופשית</button>
+                ${partner ? `<button class="btn btn-secondary" onclick="unshareCard('${id}')">👫 ביטול שיתוף</button>`
+                    : num(member.vipSlots) > 0 ? '' : `<button class="btn btn-secondary" onclick="showShareCard('${id}')">👫 כרטיסייה משותפת</button>`}
                 <button class="btn btn-secondary" onclick="closeModal();showEditMember('${id}')">✏️ עריכת פרטים</button>
                 <button class="btn btn-secondary" onclick="showMemberQR('${id}')">🔳 QR</button>
                 <button class="btn btn-secondary" onclick="sendMemberLink('${id}')">💬 וואטסאפ</button>
@@ -680,7 +714,7 @@ function showMemberDetails(id) {
                     return `<p>📣 דיוור: ${ch.length ? ch.join(' + ') + (member.consentAt ? ` (אישר ב-${formatDate(new Date(member.consentAt))})` : '') : 'לא אישר'}</p>`;
                 })()}
                 <p>💰 שילם סה"כ: ₪${totalPaid}</p>
-                <p>🚪 כניסות בפועל: ${allCheckins.length}</p>
+                <p>🚪 כניסות בפועל: ${allCheckins.filter(c => c.own !== false).length}</p>
                 <p>⭐ כניסה חופשית: ${num(member.vipSlots) > 0 ? `<span class="badge badge-warning">${num(member.vipSlots)} ${member.vipSlots>1?'אנשים':'אדם'}</span>` : 'לא'}</p>
             </div>
         </div>
@@ -818,21 +852,81 @@ function updateMember(id) {
 
 async function deleteMember(id) {
     const m = getMembers().find(x => x.id === id);
-    const bal = num(m?.balance);
-    if (!(await askYes('למחוק את ' + (m ? m.name : 'המשתתף') + '?' + (bal > 0 ? '\n\n⚠️ נשארו בכרטיס ' + bal + ' כניסות, והן יימחקו יחד איתו.' : '') + '\n\nהפעולה לא ניתנת לביטול.', 'מחיקה'))) return;
+    const bal = num(m?.balance), pair = _partnerOf(m);
+    if (!(await askYes('למחוק את ' + (m ? m.name : 'המשתתף') + '?' + (bal > 0 ? '\n\n⚠️ נשארו בכרטיס ' + bal + ' כניסות, והן יימחקו יחד איתו.' + (pair ? ' גם ל' + pair.name + ', שמשתף איתו את הכרטיסייה, לא יישארו כניסות.' : '') : '') + (pair && !bal ? '\n\nהכרטיסייה המשותפת עם ' + pair.name + ' תבוטל.' : '') + '\n\nהפעולה לא ניתנת לביטול.', 'מחיקה'))) return;
     _deleteMemberDoc(id);
     closeModal();
     showToast('משתתף נמחק');
+}
+
+// ---- shared punch card (two members, one balance) ----
+// The card opened here keeps the balance; the other member's entries (if any) move onto it.
+function showShareCard(id) {
+    const m = getMembers().find(x => x.id === id);
+    if (!m || _partnerOf(m) || num(m.vipSlots) > 0) return;
+    openModal('👫 כרטיסייה משותפת - ' + m.name, `
+        <p style="color:var(--text-light);margin-bottom:12px">עם מי ${escHtml(m.name)} משתף/ת את הכרטיסייה? היתרה תהיה אחת לשניהם, וכל אחד נכנס עם הכרטיס או האפליקציה שלו.</p>
+        <input type="text" id="share-q" placeholder="🔍 שם או טלפון" oninput="renderSharePick('${id}')" style="width:100%;padding:12px;border-radius:10px;border:1px solid #ddd;font-size:1rem;margin-bottom:10px">
+        <div id="share-list"></div>`);
+    renderSharePick(id);
+    setTimeout(() => document.getElementById('share-q')?.focus(), 300);
+}
+function renderSharePick(id) {
+    const q = (document.getElementById('share-q')?.value || '').trim().toLowerCase(), qd = q.replace(/\D/g, '');
+    const list = document.getElementById('share-list');
+    if (!list) return;
+    if (q.length < 2) { list.innerHTML = '<p style="color:var(--text-light)">הקלידו לפחות 2 אותיות או ספרות</p>'; return; }
+    const found = getMembers().filter(x => x.id !== id && !_partnerOf(x) && !(num(x.vipSlots) > 0)
+        && (String(x.name || '').toLowerCase().includes(q) || (qd.length >= 3 && String(x.phone || '').replace(/\D/g, '').includes(qd)))).slice(0, 15);
+    list.innerHTML = found.length ? found.map(x => `<button class="btn btn-secondary btn-block" style="margin-bottom:6px;text-align:right" onclick="shareCard('${id}', '${escJsAttr(x.id)}')">${escHtml(x.name)} · ${escHtml(x.phone || '')}${num(x.balance) ? ' · ' + entriesText(num(x.balance)) : ''}</button>`).join('')
+        : '<p style="color:var(--text-light)">לא נמצא. חבר שכבר משתף כרטיסייה, או שיש לו כניסה חופשית, לא מופיע כאן.</p>';
+}
+async function shareCard(holderId, partnerId) {
+    const h = getMembers().find(x => x.id === holderId), p = getMembers().find(x => x.id === partnerId);
+    if (!h || !p || h.id === p.id || _partnerOf(h) || _partnerOf(p) || num(h.vipSlots) > 0 || num(p.vipSlots) > 0) { showToast('אי אפשר לשתף את הכרטיסייה הזו'); return; }
+    const moved = num(p.balance);
+    if (!(await askYes(`לשתף את הכרטיסייה של ${h.name} עם ${p.name}?\n\nהיתרה תהיה אחת לשניהם: ${entriesText(num(h.balance) + moved)}.` + (moved ? `\n${entriesText(moved)} של ${p.name} יעברו לכרטיסייה המשותפת.` : ''), 'שיתוף'))) return;
+    const pair = generateId(), hRef = _db.collection('members').doc(h.id), pRef = _db.collection('members').doc(p.id);
+    let took = moved;
+    try {
+        await _db.runTransaction(async tx => {   // the partner's entries as they are now (a door scan may have just taken one)
+            const pd = await tx.get(pRef);
+            took = Math.max(0, num(pd.exists && pd.data().balance));
+            tx.update(hRef, { sharedPair: pair, sharedHolder: true, ...(took ? { balance: firebase.firestore.FieldValue.increment(took) } : {}) });
+            tx.update(pRef, { sharedPair: pair, sharedHolder: firebase.firestore.FieldValue.delete(), balance: 0 });
+        });
+    } catch (e) { console.error('share', e && e.code); tellUser('⚠️ השיתוף לא נשמר. אפשר לנסות שוב.'); return; }
+    Object.assign(h, { sharedPair: pair, sharedHolder: true, balance: num(h.balance) + took });
+    Object.assign(p, { sharedPair: pair, balance: 0 }); delete p.sharedHolder;
+    _logMemberAction(h.id, `👫 כרטיסייה משותפת עם ${p.name}` + (took ? ` (עברו אליה ${entriesText(took)} שלו/ה)` : ''));
+    _logMemberAction(p.id, `👫 כרטיסייה משותפת עם ${h.name}, רשומה עליו/ה` + (took ? ` (${entriesText(took)} עברו אליה)` : ''));
+    showToast('הכרטיסייה משותפת ✓');
+    showMemberDetails(holderId);
+}
+async function unshareCard(id) {
+    const m = getMembers().find(x => x.id === id), p = _partnerOf(m);
+    if (!m || !p) return;
+    const h = m.sharedHolder ? m : p, o = h === m ? p : m;
+    if (!(await askYes(`לבטל את הכרטיסייה המשותפת של ${h.name} ו${o.name}?\n\nהיתרה (${entriesText(num(h.balance))}) נשארת אצל ${h.name}, ול${o.name} לא תהיה יתרה.`, 'ביטול השיתוף', 'חזרה'))) return;
+    const del = firebase.firestore.FieldValue.delete(), b = _db.batch();
+    b.update(_db.collection('members').doc(h.id), { sharedPair: del, sharedHolder: del });
+    b.update(_db.collection('members').doc(o.id), { sharedPair: del, sharedHolder: del });
+    _saved(b.commit(), 'ביטול השיתוף');
+    for (const x of [h, o]) { delete x.sharedPair; delete x.sharedHolder; }
+    _logMemberAction(h.id, `👫 ביטול כרטיסייה משותפת עם ${o.name} (היתרה נשארה כאן)`);
+    _logMemberAction(o.id, `👫 ביטול כרטיסייה משותפת עם ${h.name} (היתרה נשארה אצלו/ה)`);
+    showToast('השיתוף בוטל ✓');
+    showMemberDetails(id);
 }
 
 function showEditBalance(id) {
     const member = getMembers().find(m => m.id === id);
     if (!member) return;
     openModal('עריכת יתרת כניסות - ' + member.name, `
-        <p style="color:var(--text-light);margin-bottom:16px">יתרה נוכחית: <strong>${num(member.balance)} כניסות</strong></p>
+        <p style="color:var(--text-light);margin-bottom:16px">יתרה נוכחית: <strong>${_balanceOf(member)} כניסות</strong>${_partnerOf(member) ? ' (משותפת עם ' + escHtml(_partnerOf(member).name) + ')' : ''}</p>
         <div class="form-group">
             <label>יתרה חדשה</label>
-            <input type="number" id="edit-balance-val" value="${num(member.balance)}" min="0">
+            <input type="number" id="edit-balance-val" value="${_balanceOf(member)}" min="0">
         </div>
         <button class="btn btn-primary btn-block" onclick="saveEditedBalance('${id}')">שמור</button>
     `);
@@ -844,10 +938,10 @@ function saveEditedBalance(id) {
     if (isNaN(val) || val < 0) { showToast('יתרה לא תקינה'); return; }
     const member = getMembers().find(m => m.id === id);
     if (!member) return;
-    const oldVal = num(member.balance);
+    const oldVal = _balanceOf(member);
     if (val !== oldVal) {
         _changeBalance(member, val - oldVal, {}, 'עדכון היתרה של ' + member.name);
-        _logMemberAction(id, `✏️ עריכת יתרה במשרד: ${oldVal} ← ${val}`);
+        _logShared(member, `✏️ עריכת יתרה במשרד: ${oldVal} ← ${val}`);
     }
     closeModal();
     showToast('יתרה עודכנה ✓');
@@ -933,7 +1027,7 @@ function showAddPayment() {
             <label>משתתף</label>
             <select id="pay-member" onchange="updatePayCalc()">
                 <option value="">בחר משתתף</option>
-                ${members.map(m => `<option value="${escHtml(m.id)}">${escHtml(m.name)} (${num(m.balance)} כניסות)</option>`).join('')}
+                ${members.map(m => `<option value="${escHtml(m.id)}">${escHtml(m.name)} (${_balanceOf(m)} כניסות${_partnerOf(m) ? ', משותפת' : ''})</option>`).join('')}
             </select>
         </div>
         <div class="form-group">
@@ -1031,7 +1125,7 @@ async function _addPayment() {
         if (!m) return;
         if (m.punchCardMigrated != null && !(await askYes(`למשתתף זה כבר הועברה כרטיסייה (${num(m.punchCardMigrated)} כניסות). להוסיף שוב?`))) return;
         _changeBalance(m, quantity, { punchCardMigrated: quantity, punchCardMigratedAt: new Date().toISOString() }, 'העברת הכניסות של ' + m.name);
-        _logMemberAction(memberId, `🎟️ העברה מכרטיסייה: ${quantity} כניסות`);
+        _logShared(m, `🎟️ העברה מכרטיסייה: ${quantity} כניסות`);
         // Open the member's card (NFC assign is there; X returns to the main screen).
         showToast(`הועברו ${quantity} כניסות מכרטיסייה ישנה ✓`);
         showMemberDetails(memberId);
@@ -1055,7 +1149,10 @@ async function _addPayment() {
         date: new Date().toISOString()
     };
     if (wantsInvoice) payment.wantsInvoice = true;
+    if (_cardOf(member).id !== member.id) payment.card = _cardOf(member).id;   // a shared punch card: whose entries these are
     _changeBalance(member, quantity, {}, 'המכירה של ' + member.name, b => b.set(_db.collection('payments').doc(payment.id), payment));
+    const partner = _partnerOf(member);
+    if (partner) _logMemberAction(partner.id, `💳 רכישה בכרטיס של ${member.name}: ${entriesText(quantity)} (יתרה משותפת)`);
 
     closeModal();
     showToast(`נוספו ${quantity} כניסות ✓`);
@@ -1066,13 +1163,14 @@ async function cancelPayment(id) {
     const p = getPayments().find(x => x.id === id);
     const m = p && getMembers().find(x => x.id === p.memberId);
     if (!p) return;
-    const back = m ? Math.min(num(m.balance), num(p.quantity)) : 0;
+    const paidCard = p && p.card && getMembers().find(x => x.id === p.card);
+    const back = m ? Math.min(num((paidCard || _cardOf(m)).balance), num(p.quantity)) : 0;
     if (!(await askYes(`לבטל את המכירה${m ? ' של ' + m.name : ''}?\n${entriesText(p.quantity)} · ₪${num(p.amount)}\n\n`
         + (m ? `מהיתרה יירדו ${entriesText(back)}.${back < num(p.quantity) ? ' (השאר כבר נוצלו)' : ''}` : 'המשתתף כבר נמחק.'), 'ביטול המכירה', 'חזרה'))) return;
     const now = new Date().toISOString(), ref = _db.collection('payments').doc(id);
     if (m) {
-        _changeBalance(m, -back, {}, 'ביטול המכירה של ' + m.name, b => b.update(ref, { canceledAt: now }));
-        _logMemberAction(m.id, `↩️ ביטול מכירה: ${entriesText(p.quantity)} · ₪${num(p.amount)}`);
+        _changeBalance(m, -back, {}, 'ביטול המכירה של ' + m.name, b => b.update(ref, { canceledAt: now }), p.card);
+        _logShared(m, `↩️ ביטול מכירה: ${entriesText(p.quantity)} · ₪${num(p.amount)}`);
     } else _saved(ref.update({ canceledAt: now }), 'ביטול המכירה');
     _afterCancel(m, 'המכירה בוטלה ✓');
 }
@@ -1086,8 +1184,8 @@ async function cancelCheckin(id) {
     _changeBalance(m, back, c.entryType === 'birthday' ? { lastBirthdayCheckinWeek: '' } : {}, 'ביטול הכניסה של ' + m.name, (b, ref) => {
         b.update(_db.collection('checkins').doc(id), { canceledAt: new Date().toISOString() });
         b.delete(ref.collection('checkins').doc(id));
-    });
-    _logMemberAction(m.id, '↩️ ביטול כניסה' + (back ? `: הוחזרו ${entriesText(back)}` : ''));
+    }, c.card);
+    _logShared(m, '↩️ ביטול כניסה' + (back ? `: הוחזרו ${entriesText(back)}` : ''));
     _afterCancel(m, 'הכניסה בוטלה ✓');
 }
 function _afterCancel(m, msg) {
@@ -1222,7 +1320,7 @@ function doCheckin(memberId) {
         return;
     }
 
-    const balance = member.balance || 0;
+    const balance = _balanceOf(member);
     const birthdayWeekStart = getBirthdayWeekStart(member);
     const birthdayAvailable = !!birthdayWeekStart && member.lastBirthdayCheckinWeek !== birthdayWeekStart;
 
@@ -1314,7 +1412,7 @@ function performCheckin(memberId, entryType) {
     }
 
     const cost = entryType === 'couple' ? 2 : 1;
-    const balance = member.balance || 0;
+    const balance = _balanceOf(member);
 
     if (balance < cost) {
         showCheckinResult(`✕ אין מספיק יתרה (נדרש ${cost}, יש ${balance})`, false);
@@ -1331,6 +1429,7 @@ function performCheckin(memberId, entryType) {
         terminal: DB.getSetting('terminalName', 'ראשי'),
         timestamp: new Date().toISOString()
     };
+    if (_cardOf(member).id !== member.id) checkin.card = _cardOf(member).id;   // taken from a shared punch card
     _saveEntry(member, -cost, {}, checkin);
 
     let msg = `✓ ${member.name} נכנס/ה בהצלחה! (${entryType === 'couple' ? 'זוגית' : 'בודדת'})\n${newBalance === 1 ? 'נותרה כניסה אחת' : 'נותרו ' + newBalance + ' כניסות'}`;
@@ -1842,7 +1941,7 @@ function assignNfc(memberId, onDone, wipe) {
 function showPunchCardSwap(memberId) {
     const member = getMembers().find(m => m.id === memberId);
     if (!member) return;
-    const cur = member.balance || 0;
+    const cur = _balanceOf(member);
     const warn = member.punchCardMigrated != null
         ? `<p style="color:var(--danger);font-weight:700;margin-bottom:12px">⚠ למשתתף זה כבר הועברה כרטיסייה (${num(member.punchCardMigrated)} כניסות)</p>` : '';
     openModal('🎟️ החלפת כרטיסייה - ' + member.name, `
@@ -1864,7 +1963,7 @@ function savePunchCardSwap(memberId) {
     const member = getMembers().find(m => m.id === memberId);
     if (!member) return;
     _changeBalance(member, n, { punchCardMigrated: n, punchCardMigratedAt: new Date().toISOString() }, 'העברת הכניסות של ' + member.name);
-    _logMemberAction(memberId, `🎟️ העברה מכרטיסייה: ${n} כניסות`);
+    _logShared(member, `🎟️ העברה מכרטיסייה: ${n} כניסות`);
     showToast(`נוספו ${n} כניסות ✓ הצמד כרטיס NFC`);
     assignNfc(memberId, (url) => {
         // Card written — go straight to today's entry (single / couple) without a second tap.
@@ -2628,7 +2727,7 @@ function exportExcel(share = false) {
             'ארץ':             sheetSafe(m.country || ''),
             'ימי ריקוד':       _danceDays(m),
             'דיוור':           mailChannels(m),
-            'יתרת כניסות':    num(m.balance),
+            'יתרת כניסות':    _partnerOf(m) ? sheetSafe(_balanceOf(m) + ' (משותפת עם ' + _partnerOf(m).name + ')') : _balanceOf(m),
             'סוג':             m.vipSlots > 0 ? `VIP (${num(m.vipSlots)})` : 'רגיל',
             'תאריך הצטרפות': formatDate(new Date(m.createdAt))
         })),
