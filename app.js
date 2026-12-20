@@ -223,7 +223,9 @@ function _deleteMemberDoc(id) {
     _db.collection('members').doc(id).collection('checkins').get()
         .then(snap => Promise.all(snap.docs.map(d => d.ref.delete()))).catch(() => {});
     _db.collection('usageMembers').doc(id).delete().catch(() => {});   // how often they opened the app
-    _db.collection('members').doc(id).delete();
+    // then their history lines, which hold old names and details (firestore.rules: only once the card is gone)
+    _db.collection('members').doc(id).delete().then(() => Promise.all(_memberLog.filter(e => e.memberId === id)
+        .map(e => _db.collection('memberLog').doc(e.id).delete()))).catch(e => console.error('history delete', e && e.code));
 }
 function _saveCheckin(checkin) {
     if (!_db) return;
@@ -234,6 +236,15 @@ function _saveGuest(g)                    { if (_db) _db.collection('guests').do
 function _deleteGuest(id)                 { if (_db) _db.collection('guests').doc(id).delete(); }
 function _saveGuestCheckin(gc)            { if (_db) _saved(_db.collection('guestcheckins').doc(gc.id).set(gc), 'סימון ההגעה של ' + gc.name); }
 function _deleteGuestCheckin(id)          { if (_db) _db.collection('guestcheckins').doc(id).delete(); }
+// The history line for a details edit: each changed field, old ← new (the rules allow up to 300 characters)
+const MEMBER_FIELDS = [['name', 'שם'], ['lastName', 'שם משפחה'], ['phone', 'טלפון'], ['email', 'מייל'], ['city', 'עיר'], ['country', 'ארץ'], ['birthDate', 'תאריך לידה']];
+function memberChanges(before, after) {
+    const v = x => String(x == null ? '' : x).replace(/\s+/g, ' ').trim(), cut = x => x.length > 40 ? x.slice(0, 39) + '…' : x;
+    const parts = MEMBER_FIELDS.filter(([k]) => v(before[k]) !== v(after[k])).map(([k, t]) => t + ': ' + cut(v(before[k]) || '—') + ' ← ' + cut(v(after[k]) || '—'));
+    if ((before.photo || null) !== (after.photo || null)) parts.push(after.photo ? (before.photo ? 'תמונה הוחלפה' : 'נוספה תמונה') : 'התמונה הוסרה');
+    const line = '✏️ ' + (parts.length ? parts.join(' · ') : 'נשמרו פרטים בלי שינוי');
+    return line.length > 290 ? line.slice(0, 289) + '…' : line;
+}
 function _logMemberAction(memberId, label) {
     if (!_db) return;
     const id = generateId();
@@ -798,7 +809,7 @@ function updateMember(id) {
         photo: pendingPhotoData
     };
     _saveMember(updated);
-    _logMemberAction(id, '✏️ עריכת פרטים אישיים');
+    _logMemberAction(id, memberChanges(member, updated));
     pendingPhotoData = null;
     closeModal();
     showToast('עודכן בהצלחה ✓');
@@ -2778,9 +2789,14 @@ async function resetAllData() {
     }
 
     const memSnap = await _db.collection('members').get();
-    for (let i = 0; i < memSnap.docs.length; i += 400) {
+    const at = new Date().toISOString(), terminal = DB.getSetting('terminalName', 'ראשי');
+    for (let i = 0; i < memSnap.docs.length; i += 200) {   // up to 2 writes a member, 500 a batch
         const b = _db.batch();
-        memSnap.docs.slice(i, i + 400).forEach(d => b.update(d.ref, { balance: 0 }));
+        memSnap.docs.slice(i, i + 200).forEach(d => {
+            b.update(d.ref, { balance: 0 });
+            const had = num(d.data().balance), id = generateId();
+            if (had) b.set(_db.collection('memberLog').doc(id), { id, memberId: d.id, label: `🧹 איפוס כל הנתונים: יתרה ${had} ← 0`, terminal, timestamp: at });
+        });
         await b.commit();
     }
 

@@ -109,7 +109,7 @@ check('rules: only the owners erase sales and entries', ['payments/{paymentId}',
   const i = rulesCode.indexOf('\n    match /' + c), r = rulesCode.slice(i, rulesCode.indexOf('\n    }', i));
   return i > 0 && r.includes('allow delete: if staffOwner();') && !r.includes('read, delete');
 }));
-check('rules: the staff action log is never rewritten', ruleBlock('memberLog').includes('allow update, delete: if false;'));
+check('rules: the staff action log is never rewritten, and a line is deleted only once its card is gone', ruleBlock('memberLog').includes('allow update: if false;') && (ruleBlock('memberLog').match(/allow [a-z, ]*delete/g) || []).length === 1 && /allow delete: if \(clubStaff\(\) \|\| contestBot\(\)\)\s*&& !exists\(\/databases\/\$\(database\)\/documents\/members\/\$\(resource\.data\.memberId\)\);/.test(ruleBlock('memberLog')));
 check('rules: a cancelled sale or entry cannot be cancelled twice', rulesCode.split("!('canceledAt' in oldData)").length === 3);
 
 // unit test of _safeDocs from app.js
@@ -206,6 +206,13 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
     delete global.localStorage; }
   check('mailing: member text is escaped on screen and in Excel', ['esc(p.name)', 'esc(shown(p))', 'esc(p.city)', 'esc(p.joined)', 'esc(p.why)', 'C.safeCell(p.name)', 'C.safeCell(p.city)', 'C.safeCell(p.joined)'].every(s => page.includes(s)));
   check('mailing: opens only after the staff sign-in', page.includes('requireAdmin(') && /<main id="app" hidden>/.test(page)); }
+
+// --- 2026-12-20, owner's request: every change to a member goes into their history (memberLog) ---
+{ const b = ruleBlock('memberLog'), u = read('user.html');
+  check('rules: the bot writes history only as a re-registration line', /allow create: if contestBot\(\) && memberLogCreateOk\(request\.resource\.data, logId\)\s*&& request\.resource\.data\.terminal == 'הרשמה מחדש' && request\.resource\.data\.label\.matches\('\^👤 החבר עדכן בהרשמה: \.\*'\);/.test(b));
+  check('rules: a member page writes only fixed history lines, for a card that exists', /allow create: if signedIn\(\) && memberLogCreateOk\(request\.resource\.data, logId\)\s*&& request\.resource\.data\.terminal == 'החבר'\s*&& request\.resource\.data\.label in selfLines\(\)\s*&& logId in selfLogIds\(selfLines\(\)\[request\.resource\.data\.label\], request\.resource\.data\.memberId\)\s*&& exists\(/.test(b) && /function selfLogIds\(code, memberId\) \{\s*let slot = request\.time\.toMillis\(\) \/ 600000;/.test(rulesCode) && !/signedIn\(\)[^;]*label\.(matches|size)/.test(b) && (b.match(/allow create:/g) || []).length === 3 && (b.match(/allow read:/g) || []).length === 1 && b.includes('allow read: if clubStaff();'));
+  check('a deleted member\'s history goes with them (staff delete and the Worker)', read('app.js').includes("_memberLog.filter(e => e.memberId === id)") && worker.includes('await forgetHistory(ctx, id);'));
+  check('member page: history lines are written only by uLog, with fixed wording', (u.match(/collection\('memberLog'\)/g) || []).length === 1 && u.includes("uLog('👤 החבר החליף תמונה')")); }
 
 // --- 2026-12-16, owner's request: the "do not send SMS" list, the one place the mailing screen saves numbers ---
 { const i = rulesCode.indexOf('match /smsBlocked/'), blk = rulesCode.slice(i, rulesCode.indexOf('\n    }', i)), js = read('mailing-block.js'), page = read('mailing.html');

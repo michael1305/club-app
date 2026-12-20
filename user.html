@@ -509,7 +509,7 @@
 
             function uSavePhoto(dataUrl) {
                 db.collection('members').doc(id).update({ photo: dataUrl })
-                    .then(() => uToast('תמונה עודכנה ✓'))
+                    .then(() => { uToast('תמונה עודכנה ✓'); uLog('👤 החבר החליף תמונה'); })
                     .catch(() => uToast('שגיאה בשמירה'));
             }
 
@@ -651,6 +651,14 @@
             // marketingConsent (registration) covers all three channels until the member chooses per channel here.
             // Email also needs a consent wording that names it: this page once saved consents for SMS and WhatsApp only.
             function mailOn(k) { return _member.marketingConsent === true && _member[k] !== false && (k !== 'mailEmail' || /דוא|מייל/.test(_member.consentText || '')); }
+            // The team sees this on the member's card (memberLog). firestore.rules allows only these fixed lines from here.
+            function uLog(label) {
+                // one of each line per 10 minutes (firestore.rules checks the id); a second one in that time is simply not kept
+                const code = { '👤 החבר החליף תמונה': 'p', '👤 החבר הפעיל דיוור בSMS': 'm0', '👤 החבר ביטל דיוור בSMS': 'm1', '👤 החבר הפעיל דיוור במייל': 'm2', '👤 החבר ביטל דיוור במייל': 'm3' }[label];
+                if (!code) return;
+                const logId = 'u' + code + '_' + Math.floor(Date.now() / 600000) + '_' + id;
+                db.collection('memberLog').doc(logId).set({ id: logId, memberId: id, label, terminal: 'החבר', timestamp: new Date().toISOString() }).catch(() => {});
+            }
             async function uSetMail(change) {
                 const next = { mailWhatsapp: mailOn('mailWhatsapp'), mailSms: mailOn('mailSms'), mailEmail: mailOn('mailEmail'), ...change };
                 const data = { ...next, marketingConsent: next.mailWhatsapp || next.mailSms || next.mailEmail };
@@ -660,7 +668,11 @@
                         [next.mailSms && 'SMS', next.mailWhatsapp && 'וואטסאפ', next.mailEmail && 'דוא"ל'].filter(Boolean).join(' וב') + '. אפשר לבטל בכל עת. (אושר בפרופיל)';
                     data.consentAt = new Date().toISOString();
                 }
-                try { await db.collection('members').doc(id).update(data); uToast('נשמר ✓'); }
+                try {
+                    await db.collection('members').doc(id).update(data); uToast('נשמר ✓');
+                    const names = { mailSms: 'SMS', mailEmail: 'מייל' };
+                    Object.keys(change).filter(k => names[k]).forEach(k => uLog('👤 החבר ' + (change[k] ? 'הפעיל' : 'ביטל') + ' דיוור ב' + names[k]));
+                }
                 catch (e) { uToast('שגיאה בשמירה'); render(); }
             }
             // In-app account deletion (App Store guideline 5.1.1(v)): removes the member's

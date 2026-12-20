@@ -419,10 +419,31 @@ service cloud.firestore {
         && isDateish(d.timestamp);
     }
 
+    function selfLines() {
+      return {"👤 החבר החליף תמונה":"p","👤 החבר הפעיל דיוור בSMS":"m0","👤 החבר ביטל דיוור בSMS":"m1","👤 החבר הפעיל דיוור במייל":"m2","👤 החבר ביטל דיוור במייל":"m3"};
+    }
+    function selfLogIds(code, memberId) {
+      let slot = request.time.toMillis() / 600000;
+      return ['u' + code + '_' + string(int(slot)) + '_' + memberId, 'u' + code + '_' + string(int(slot) - 1) + '_' + memberId];
+    }
     match /memberLog/{logId} {
       allow read: if clubStaff();
       allow create: if clubStaff() && memberLogCreateOk(request.resource.data, logId);
-      allow update, delete: if false;   // a record of who did what is never rewritten
+      // the Worker, when a member registers again: what changed in their details
+      allow create: if contestBot() && memberLogCreateOk(request.resource.data, logId)
+        && request.resource.data.terminal == 'הרשמה מחדש' && request.resource.data.label.matches('^👤 החבר עדכן בהרשמה: .*');
+      // the member's own card page (user.html), after the change it may make itself: only these fixed lines, for a card
+      // that exists, and at most one of each per card in 10 minutes: the id is u<line>_<10-minute slot>_<card id>
+      allow create: if signedIn() && memberLogCreateOk(request.resource.data, logId)
+        && request.resource.data.terminal == 'החבר'
+        && request.resource.data.label in selfLines()
+        && logId in selfLogIds(selfLines()[request.resource.data.label], request.resource.data.memberId)
+        && exists(/databases/$(database)/documents/members/$(request.resource.data.memberId));
+      // a deleted member's history goes with them (staff delete in app.js, the Worker when a member leaves)
+      allow list: if contestBot();
+      allow delete: if (clubStaff() || contestBot())
+        && !exists(/databases/$(database)/documents/members/$(resource.data.memberId));
+      allow update: if false;   // a record of who did what is never rewritten
     }
 
     // ---------------- promotions (shown on the public home page; edited by admin only) ----------------

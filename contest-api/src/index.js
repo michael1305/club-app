@@ -472,6 +472,7 @@ async function clubLeave(ctx, b) {
   if (normalizePhone(key) && ((await memberByPhone(ctx, key)) || {}).shared) key = '';
   const base = FS_BASE.split('/v1/')[1];
   if (!(await ctx.fsDeleteMany([base + '/members/' + id, base + '/usageMembers/' + id, ...(key && key.length <= 20 ? [base + '/phones/' + key] : [])]))) throw new HttpError(500, 'המחיקה נכשלה');
+  await forgetHistory(ctx, id);
   return { ok: true };
 }
 
@@ -570,7 +571,40 @@ async function updateDetails(ctx, id, form, verified) {
     if (f.marketingConsent && !old.marketingConsent) Object.assign(set, { marketingConsent: true, consentText: f.consentText, consentAt: f.consentAt });   // an empty box never cancels a consent
     if (verified && !old.phoneVerifiedAt) set.phoneVerifiedAt = f.phoneVerifiedAt;
     if (Object.keys(set).length) await ctx.fsUpdate('members/' + id, set);
+    const line = detailsLine(old, set);
+    if (line) await memberLog(ctx, id, line, 'הרשמה מחדש');
   } catch (e) { console.error('updateDetails', e && e.message); }   // never block the sign-in itself
+}
+// The member's history (memberLog, shown to the team on the member's card): which details changed, old ← new.
+// The same wording as memberChanges() in app.js; firestore.rules lets the bot write only lines starting with 👤.
+const DETAIL_NAMES = [['name', 'שם'], ['lastName', 'שם משפחה'], ['email', 'מייל'], ['city', 'עיר'], ['country', 'ארץ'], ['birthDate', 'תאריך לידה'], ['danceDays', 'ימי ריקוד']];
+function detailsLine(old, set) {
+  const v = x => Array.isArray(x) ? x.map(d => ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'][d] || '').join(',') : String(x == null ? '' : x).replace(/\s+/g, ' ').trim();
+  const cut = x => x.length > 40 ? x.slice(0, 39) + '…' : x;
+  const parts = DETAIL_NAMES.filter(([k]) => k in set && v(old[k]) !== v(set[k])).map(([k, t]) => t + ': ' + cut(v(old[k]) || '—') + ' ← ' + cut(v(set[k]) || '—'));
+  if ('photo' in set) parts.push(old.photo ? 'תמונה הוחלפה' : 'נוספה תמונה');
+  if (set.marketingConsent) parts.push('אישר דיוור');
+  if (!parts.length) return '';
+  const line = '👤 החבר עדכן בהרשמה: ' + parts.join(' · ');
+  return line.length > 290 ? line.slice(0, 289) + '…' : line;
+}
+// A member who left: their history lines go too (they hold old names and details). firestore.rules allows it only once the card is gone.
+async function forgetHistory(ctx, id) {
+  try {
+    const base = FS_BASE.split('/v1/')[1];
+    for (let round = 0; round < 10; round++) {
+      const r = await fetch(`${FS_BASE}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + await ctx.botToken(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ structuredQuery: { select: { fields: [{ fieldPath: '__name__' }] }, from: [{ collectionId: 'memberLog' }], limit: 400,
+          where: { fieldFilter: { field: { fieldPath: 'memberId' }, op: 'EQUAL', value: { stringValue: id } } } } }) });
+      if (!r.ok) throw new Error('memberLog query ' + r.status);
+      const names = (await r.json()).filter(x => x.document).map(x => base + '/memberLog/' + x.document.name.split('/').pop());
+      if (!names.length || !(await ctx.fsDeleteMany(names))) return;
+    }
+  } catch (e) { console.error('forgetHistory', e && e.message); }   // the card itself is already deleted
+}
+async function memberLog(ctx, memberId, label, terminal) {
+  const rnd = crypto.getRandomValues(new Uint8Array(9)), id = Date.now().toString(36) + [...rnd].map(x => x.toString(36).padStart(2, '0')).join('');
+  await ctx.fsSet('memberLog/' + id, { id, memberId, label, terminal, timestamp: new Date().toISOString() });
 }
 async function clubLoginOtp(ctx, req, b) {
   const phone = normalizePhone(b.phone);
