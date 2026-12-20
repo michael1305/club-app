@@ -20,6 +20,7 @@
 //   POST /api/staff/check    {memberId}              → {staff, phone?, role?}: is this club member on the staff list
 //   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
 //   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
+//   POST /api/mailing/consenters (Bearer MAILING_REPORT_TOKEN) → members who agreed to marketing mail, for the owner's own report
 //   POST /api/mailing/micropay (Bearer Firebase sign-in of staff) {add, off: member ids} → updates the SMS list in Micropay
 //   POST /api/seen {device, memberId?}             → counts one opening of the app (usage statistics); always {ok}
 //   POST /api/vote/member   {memberId}               → the member's club details {name, phone, email, city} (SMS still required)
@@ -40,6 +41,7 @@
 //
 // Secrets (wrangler secret put, never in git):
 //   MICROPAY_TOKEN, MICROPAY_FROM  — same Micropay account as camp2026 / dance-lock (sender must be pre-approved)
+//   MAILING_REPORT_TOKEN           — kept only on the owner's computer (git-ignored), for the mailing report every 3 days
 //   MICROPAY_LIST_TOKEN            — a separate Micropay token that may only edit lists (רשימות תפוצה), not send
 //   CONTEST_BOT_PASSWORD           — password of the bot Firebase user
 //   SESSION_SECRET                 — HMAC key for session tokens + OTP hashes
@@ -98,6 +100,7 @@ export default {
       if (path === '/api/fb-login' && req.method === 'POST') return json(200, await fbLogin(ctx, req));
       if (path === '/api/picks' && req.method === 'POST') return json(200, await savePicks(ctx, req, await body(req)));
       if (path === '/api/push/send' && req.method === 'POST') return json(200, await pushSend(ctx, await body(req)));
+      if (path === '/api/mailing/consenters' && req.method === 'POST') return json(200, await mailingConsenters(ctx, req));
       if (path === '/api/mailing/micropay' && req.method === 'POST') return json(200, await mailingMicropay(ctx, req, await body(req)));
       if (path === '/api/seen' && req.method === 'POST') return json(200, await seen(ctx, req, await body(req)));
       return json(404, { error: 'not found' });
@@ -843,6 +846,32 @@ async function pushSend(ctx, b) {
 // Who may: whoever firestore.rules lets read smsBlocked (full staff, or content staff the owner marked). Firestore is asked
 // with the caller's own sign-in, never the bot's. The page sends only member ids: phones and consent are read here.
 const MICROPAY_LIST = '1353242', MAILING_PART = 300;
+// The owner's computer asks every 3 days who agreed to marketing mail (to add them to the mail list by hand).
+// A long secret, not a sign-in, so it never expires. Only those who agreed, only the fields the report needs.
+async function mailingConsenters(ctx, req) {
+  const want = ctx.env.MAILING_REPORT_TOKEN, got = (/^Bearer ([A-Za-z0-9_-]{32,200})$/.exec(req.headers.get('Authorization') || '') || [])[1];
+  if (!want || want.length < 32) throw new HttpError(503, 'not set up');
+  await hitIp(ctx, req, 'mailing-report-ip', 20);   // before the check, so the secret cannot be guessed
+  if (!got || !safeEqual(got, want)) throw new HttpError(401, 'bad token');
+  const base = FS_BASE.split('/v1/')[1] + '/members/', out = [];
+  let after = '';
+  for (let round = 0; round < 50; round++) {   // up to 25,000 people
+    const r = await fetch(`${FS_BASE}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + await ctx.botToken(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: {
+        select: { fields: ['email', 'name', 'lastName', 'phone', 'city', 'createdAt', 'marketingConsent'].map(f => ({ fieldPath: f })) },
+        from: [{ collectionId: 'members' }], orderBy: [{ field: { fieldPath: '__name__' }, direction: 'ASCENDING' }], limit: 500,
+        where: { fieldFilter: { field: { fieldPath: 'marketingConsent' }, op: 'EQUAL', value: { booleanValue: true } } },
+        ...(after ? { startAt: { values: [{ referenceValue: base + after }], before: false } } : {})
+      } }) });
+    if (!r.ok) throw new Error('consenters query ' + r.status);
+    const page = (await r.json()).filter(x => x.document).map(x => ({ ...docData(x.document), id: x.document.name.split('/').pop() }));
+    for (const m of page) if (m.marketingConsent === true) out.push({ email: m.email || '', name: m.name || '', lastName: m.lastName || '', phone: m.phone || '', city: m.city || '', createdAt: m.createdAt || '' });
+    if (page.length < 500) return { members: out };
+    after = page[page.length - 1].id;
+  }
+  return { members: out, truncated: true };
+}
+
 async function mailingMicropay(ctx, req, b) {
   const jwt = (/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(req.headers.get('Authorization') || '') || [])[1];
   if (!jwt) throw new HttpError(401, 'צריך להתחבר מחדש');

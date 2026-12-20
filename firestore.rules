@@ -221,6 +221,7 @@ service cloud.firestore {
       allow list: if clubStaff() || guestStaff() || doorStaff();   // guest.html marathon picker; door scan finds the member
       allow list: if mailingStaff();   // mailing.html
       allow list: if contestBot() && request.query.limit <= 5;   // Worker: find a member by phone (club/login)
+      allow list: if contestBot() && resource.data.marketingConsent == true;   // Worker: the owner's mailing report (only those who agreed)
       // a member who leaves: through the Worker (club/leave), which also frees the phone number
       allow delete: if clubStaff() || (contestBot() && resource.data.get('balance', 0) == 0);
       allow create: if safeId(memberId) && (clubStaff() && memberCreateOk(request.resource.data, memberId)

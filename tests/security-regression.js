@@ -206,7 +206,14 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
     delete global.localStorage; }
   check('mailing: member text is escaped on screen and in Excel', ['esc(p.name)', 'esc(shown(p))', 'esc(p.city)', 'esc(p.joined)', 'esc(p.why)', 'C.safeCell(p.name)', 'C.safeCell(p.city)', 'C.safeCell(p.joined)'].every(s => page.includes(s)));
   check('mailing: opens only after the staff sign-in', page.includes('requireAdmin(') && /<main id="app" hidden>/.test(page)); }
-
+
+// --- 2026-12-20: the owner's mailing report reads through the Worker with a long secret (no login that expires) ---
+{ const w = read('contest-api/src/index.js'), f = w.slice(w.indexOf('async function mailingConsenters('), w.indexOf('async function mailingMicropay('));
+  check('worker: the mailing report needs the long secret, compared in constant time, after a per-address limit', f.includes("if (!want || want.length < 32) throw new HttpError(503") && f.indexOf("hitIp(ctx, req, 'mailing-report-ip'") < f.indexOf('safeEqual(got, want)') && f.includes("if (!got || !safeEqual(got, want)) throw new HttpError(401"));
+  check('worker: the mailing report gives only those who agreed, and only the report fields', f.includes("op: 'EQUAL', value: { booleanValue: true }") && f.includes("if (m.marketingConsent === true) out.push({ email: m.email || '', name: m.name || '', lastName: m.lastName || '', phone: m.phone || '', city: m.city || '', createdAt: m.createdAt || '' })"));
+  check('rules: the bot lists all members only for those who agreed to mail', rulesCode.includes("allow list: if contestBot() && resource.data.marketingConsent == true;") && (rulesCode.slice(rulesCode.indexOf('match /members/{memberId}'), rulesCode.indexOf('match /members/{memberId}') + 1500).match(/allow list: if contestBot\(\)/g) || []).length === 2);
+  check('the report secret is never in a tracked file', !/MAILING_REPORT_TOKEN\s*=\s*['"][A-Za-z0-9_-]{20,}/.test(w)); }
+
 // --- 2026-12-20, owner's request: one punch card shared by two members ---
 { const upd = rulesCode.slice(rulesCode.indexOf('function memberUpdateOk('), rulesCode.indexOf('\n    }', rulesCode.indexOf('function memberUpdateOk('))), app = read('app.js'), u = read('user.html');
   check('rules: a shared card is a random pair id, never the other card\'s id', upd.includes("(newData.sharedPair is string && safeId(newData.sharedPair))") && upd.includes("newData.sharedHolder == true") && !/shared(With|Card)/.test(rulesCode + app + u + read('home.js')));
