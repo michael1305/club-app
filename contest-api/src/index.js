@@ -858,18 +858,29 @@ async function mailingConsenters(ctx, req) {
   for (let round = 0; round < 50; round++) {   // up to 25,000 people
     const r = await fetch(`${FS_BASE}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + await ctx.botToken(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ structuredQuery: {
-        select: { fields: ['email', 'name', 'lastName', 'phone', 'city', 'createdAt', 'marketingConsent'].map(f => ({ fieldPath: f })) },
+        select: { fields: ['email', 'name', 'lastName', 'phone', 'city', 'country', 'createdAt', 'marketingConsent', 'mailWhatsapp'].map(f => ({ fieldPath: f })) },
         from: [{ collectionId: 'members' }], orderBy: [{ field: { fieldPath: '__name__' }, direction: 'ASCENDING' }], limit: 500,
         where: { fieldFilter: { field: { fieldPath: 'marketingConsent' }, op: 'EQUAL', value: { booleanValue: true } } },
         ...(after ? { startAt: { values: [{ referenceValue: base + after }], before: false } } : {})
       } }) });
     if (!r.ok) throw new Error('consenters query ' + r.status);
     const page = (await r.json()).filter(x => x.document).map(x => ({ ...docData(x.document), id: x.document.name.split('/').pop() }));
-    for (const m of page) if (m.marketingConsent === true) out.push({ email: m.email || '', name: m.name || '', lastName: m.lastName || '', phone: m.phone || '', city: m.city || '', createdAt: m.createdAt || '' });
-    if (page.length < 500) return { members: out };
+    for (const m of page) if (m.marketingConsent === true) out.push({ id: m.id, email: m.email || '', name: m.name || '', lastName: m.lastName || '', phone: m.phone || '', city: m.city || '', country: m.country || '', createdAt: m.createdAt || '', ...(m.mailWhatsapp === false ? { mailWhatsapp: false } : {}) });
+    if (page.length < 500) return { members: await withLeaving(ctx, out) };
     after = page[page.length - 1].id;
   }
-  return { members: out, truncated: true };
+  return { members: await withLeaving(ctx, out), truncated: true };
+}
+// Who asked to leave the club (deletionRequests/{member id}): they go on no list. The id itself stays on the server.
+async function withLeaving(ctx, list) {
+  const base = FS_BASE.split('/v1/')[1] + '/deletionRequests/', leaving = new Set();
+  for (let i = 0; i < list.length; i += 300) {
+    const r = await fetch(`${FS_BASE}:batchGet`, { method: 'POST', headers: { Authorization: 'Bearer ' + await ctx.botToken(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ documents: list.slice(i, i + 300).map(m => base + m.id), mask: { fieldPaths: ['memberId'] } }) });
+    if (!r.ok) throw new Error('leaving batchGet ' + r.status);
+    for (const x of await r.json()) if (x.found) leaving.add(x.found.name.split('/').pop());
+  }
+  return list.map(({ id, ...m }) => (leaving.has(id) ? { ...m, leaving: true } : m));
 }
 
 async function mailingMicropay(ctx, req, b) {
