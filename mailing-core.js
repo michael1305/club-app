@@ -135,7 +135,7 @@
         const done = new Set(members.filter(m => invited.has(m.id) || known.has(m.id)).map(m => phone(m.phone)));
         const ask = l => compare(members, 'whatsapp', '1960-01-01T00:00:00Z', l, null, known).add;
         const fresh = list && new Set(ask(list).map(p => p.key));   // newer community files chosen on the page count too
-        return ask(null).filter(p => !done.has(p.key) && (!fresh || fresh.has(p.key)));
+        return ask(null).filter(p => !done.has(p.key) && (!fresh || fresh.has(p.key)) && done.add(p.key));   // two cards, one number: one row
     }
     const inviteLink = (key, text) => 'https://wa.me/' + String(key).replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
 
