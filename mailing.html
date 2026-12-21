@@ -79,13 +79,22 @@
     </div>
     <div class="card" id="s-card" hidden>
         <h2>📤 שליחת SMS לכל הרשימה</h2>
-        <p class="hint">ההודעה יוצאת ממיקרופיי לכל רשימת המאסטר, בלי מי שב"לא לשלוח" או ביטל. קודם שולחים ניסיון לטלפון אחד.</p>
+        <p class="hint">ההודעה יוצאת לכל רשימת המאסטר, חוץ ממי שב"לא לשלוח" או ביטל. אף מספר לא יורד מהמאסטר. קודם שולחים ניסיון לטלפון אחד.</p>
+        <p class="hint" id="s-people"></p>
         <textarea id="s-text" dir="auto" maxlength="1000" aria-label="נוסח ההודעה" style="min-height:130px"></textarea>
         <p class="hint" id="s-count"></p>
         <div class="actions"><input class="find" id="s-phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" aria-label="טלפון לניסיון" placeholder="טלפון לניסיון" style="flex:1;min-width:150px;margin:0"><button class="btn" id="s-trial">שליחת ניסיון</button></div>
+        <div class="region" id="s-when" style="margin:14px 0 0" aria-label="מתי לשלוח"><button type="button" data-w="now" aria-pressed="true">עכשיו</button><button type="button" data-w="later" aria-pressed="false">🕒 ביום או בשעה אחרת</button></div>
+        <input class="find" id="s-at" type="datetime-local" aria-label="יום ושעה, לפי שעון ישראל" hidden>
         <div class="actions" style="margin-top:12px"><button class="btn red" id="s-send" disabled>📤 שליחה לכל הרשימה</button></div>
         <p class="msg" id="s-msg" role="status"></p>
         <div class="wrap" id="s-items" hidden></div>
+        <details style="margin-top:10px"><summary>➕ הוספת מספרים למאסטר</summary>
+            <p class="hint">המספרים נוספים גם למאסטר במיקרופיי וגם לכאן. אם הוספת אנשים ישירות במיקרופיי, אפשר לבחור כאן קובץ ייצוא של המאסטר, וייכנסו מי שחסרים. אף מספר לא יורד.</p>
+            <textarea id="s-new" dir="auto" aria-label="מספרים להוספה למאסטר" placeholder="מספר אחד או כמה, כל מספר בשורה"></textarea>
+            <div class="actions"><button class="btn red" id="s-add">הוספה למאסטר</button><button class="btn" id="s-pick">📂 הוספה מקובץ</button></div>
+            <input type="file" id="s-file" accept=".xlsx,.xls,.csv,.txt" hidden>
+        </details>
     </div>
     <div class="card" id="block-card" hidden>
         <h2 id="b-title">🚫 לא לשלוח SMS</h2>
@@ -120,7 +129,7 @@
 <script src="mailing-store.js?v=1"></script>
 <script src="mailing-sms.js?v=1"></script>
 <script src="mailing-block.js?v=1"></script>
-<script src="mailing-micropay.js?v=1"></script>
+<script src="mailing-micropay.js?v=2"></script>
 <script>
 (function () {
     const C = window.MailingCore, STORE = window.MailingStore, BLOCK = window.MailingBlock, MICROPAY = window.MailingMicropay, $ = id => document.getElementById(id);
@@ -230,7 +239,7 @@
         $('file-warn').hidden = !warn; $('file-warn').textContent = warn;
         if (!list && group === 'old') group = 'add';
         $('groups').innerHTML = Object.entries(GROUPS).filter(([g]) => g !== 'old' || list).map(([g, t]) => '<button data-g="' + g + '" aria-pressed="' + (g === group) + '">' + t[0] + '<b>' + r[g].length + '</b></button>').join('');
-        $('g-hint').textContent = GROUPS[group][1] + (group === 'remove' && !list ? ' בלי קובץ מוצגים כל מי שביטלו, גם אם כבר הוסרו.' : '');
+        $('g-hint').textContent = GROUPS[group][1] + (group === 'remove' && ch === 'sms' ? ' הם לא יקבלו הודעות, אבל נשארים במאסטר.' : '') + (group === 'remove' && !list ? ' בלי קובץ מוצגים כל מי שביטלו, גם אם כבר הוסרו.' : '');
         $('region').hidden = ch === 'sms'; if (ch === 'sms') region = 'all';
         $('region').innerHTML = Object.entries(REGIONS).map(([k, t]) => '<button data-r="' + k + '" aria-pressed="' + (k === region) + '">' + t[0] + ' ' + r[group].filter(t[1]).length + '</button>').join('');
         const rows = r[group].filter(REGIONS[region][1]), why = rows.some(p => p.why);
@@ -472,21 +481,24 @@
     $('micropay').addEventListener('click', async () => {
         if (busy) return;
         const r = res.sms, at = readAt, n = r.add.length, many = (k, one, more) => k === 1 ? one : num(k) + ' ' + more;
-        if (!(await askYes('לעדכן את רשימת המאסטר במיקרופיי? ' + (n ? many(n, 'חבר חדש אחד יתווסף', 'חברים חדשים יתווספו') + ', ומי' : 'אין חדשים להוסיף. מי') + ' שב"לא לשלוח" (' + num(stop.size) + ') או ביטל SMS יוסר משם. לא נשלחות הודעות.' +
+        if (!(await askYes('לעדכן את רשימת המאסטר במיקרופיי? ' + (n ? many(n, 'חבר חדש אחד יתווסף', 'חברים חדשים יתווספו') + '.' : 'אין חדשים להוסיף.') + ' אף מספר לא יורד מהמאסטר. לא נשלחות הודעות.' +
             (r.decide.length ? ' ' + many(r.decide.length, 'אחד שב"להחלטה" לא יתווסף', 'שב"להחלטה" לא יתווספו') + ' ולא יופיע שוב, כדאי לבדוק קודם.' : ''), 'עדכון'))) return;
         if (busy) return; busy = true; $('micropay').disabled = true; $('msg').textContent = 'מעדכן במיקרופיי…';
         let t = '';
         try {
-            // whoever turned SMS off: from all the members, also when a file was chosen (it may be older than they are)
-            const x = await MICROPAY.update(_adminApp().auth().currentUser, r.add, C.compare(members, 'sms', markOf('sms'), null, stop, known.sms && known.sms.ids).remove);
-            t = 'מיקרופיי עודכן ✓ נוספו ' + num(x.added) + (x.already ? ' (עוד ' + num(x.already) + ' כבר היו שם)' : '') + ', הוסרו ' + num(x.removed) + '.' + (x.refused ? ' ' + num(x.refused) + ' לא נוספו, כי הם חסומים במיקרופיי או שהאישור שלהם השתנה.' : '');
+            const x = await MICROPAY.update(_adminApp().auth().currentUser, r.add);
+            t = 'מיקרופיי עודכן ✓ נוספו ' + num(x.added) + (x.already ? ' (עוד ' + num(x.already) + ' כבר היו שם)' : '') + '.' + (x.refused ? ' ' + num(x.refused) + ' לא נוספו, כי הם חסומים במיקרופיי או שהאישור שלהם השתנה.' : '');
             if (!(await handled('sms', at))) t += ' הסימון שהרשימה טופלה לא נשמר, אפשר ללחוץ "הרשימה טופלה".';
             delete lists.sms; delete blocked.sms; keep('sms', []);   // the chosen file is from before the update
         } catch (e) { t = e.message || 'העדכון נכשל. אפשר לנסות שוב.'; }
         busy = false; render(); $('msg').textContent = t;
     });
 
-    const SMS = MailingSms.start(() => _adminApp().auth().currentUser, askYes, esc);
+    const SMS = MailingSms.start(() => _adminApp().auth().currentUser, askYes, esc, t => C.phonesIn(t), async f => {   // a file → the active numbers in it
+        await loadXlsx();
+        const wb = readBook(await f.arrayBuffer());
+        return [...C.readList(wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) })), 'sms').has].filter(C.isIL);
+    });
     STORE.guard(_adminApp().auth());
     requireAdmin(async d => {
         db = d; uid = _adminApp().auth().currentUser.uid;

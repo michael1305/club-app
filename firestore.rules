@@ -222,6 +222,7 @@ service cloud.firestore {
       allow list: if mailingStaff();   // mailing.html
       allow list: if contestBot() && request.query.limit <= 5;   // Worker: find a member by phone (club/login)
       allow list: if contestBot() && resource.data.marketingConsent == true;   // Worker: the owner's mailing report (only those who agreed)
+      allow list: if contestBot() && (resource.data.mailSms == false || resource.data.marketingConsent == false);   // Worker: who must not get an SMS
       // a member who leaves: through the Worker (club/leave), which also frees the phone number
       allow delete: if clubStaff() || (contestBot() && resource.data.get('balance', 0) == 0);
       allow create: if safeId(memberId) && (clubStaff() && memberCreateOk(request.resource.data, memberId)
@@ -276,6 +277,7 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list, delete: if clubStaff();
       allow list: if mailingStaff();   // mailing.html: whoever asked to leave goes off the lists
+      allow list: if contestBot();   // Worker: skipped in an SMS to the list
     }
 
     // Duplicate-phone index. It holds NO member id on purpose (a phone must
@@ -774,7 +776,16 @@ service cloud.firestore {
     // Only the owners may send, and the Worker checks that by reading this with their own sign-in. Only the Worker writes.
     match /smsCampaigns/{campaignId} {
       allow read: if staffOwner();
-      allow get, create, update: if contestBot();
+      allow read, create, update: if contestBot();
+      allow delete: if false;
+    }
+
+    // The master list: everyone an SMS to the list goes to, ten docs by the last digit. Numbers only, read by no one but the Worker.
+    // The owner's rule: a number never comes off this list. Whoever must not get messages is in smsBlocked, and is skipped when sending.
+    match /smsMaster/{part} {
+      allow read: if contestBot();
+      allow create: if contestBot() && part.matches('^d[0-9]$') && request.resource.data.keys().hasOnly(['phones']) && request.resource.data.phones is list;
+      allow update: if contestBot() && request.resource.data.keys().hasOnly(['phones']) && request.resource.data.phones.hasAll(resource.data.phones);
       allow delete: if false;
     }
 
@@ -782,7 +793,8 @@ service cloud.firestore {
     // An entry is never changed. Deleting one lets messages out again, so only full staff may do it.
     match /smsBlocked/{phone} {
       allow read: if isAdmin() || mailingStaff();
-      allow create: if (isAdmin() || mailingStaff()) && phone.matches('^9725[0-9]{8}$')
+      allow list: if contestBot();   // Worker: skips them in every SMS to the list
+      allow create: if (isAdmin() || mailingStaff() || contestBot()) && phone.matches('^9725[0-9]{8}$')
         && request.resource.data.keys().hasOnly(['at', 'why'])
         && request.resource.data.at == request.time
         && request.resource.data.why in ['manual', 'file'];

@@ -23,7 +23,7 @@
 //   POST /api/club/card-sms (Bearer Firebase sign-in of club staff) {memberId} → SMS with the card link to the member, from Micropay
 //   POST /api/mailing/consenters (Bearer MAILING_REPORT_TOKEN) → members who agreed to marketing mail, for the owner's own report
 //   POST /api/mailing/micropay (Bearer Firebase sign-in of staff) {add, off: member ids} → updates the SMS list in Micropay
-//   POST /api/mailing/sms (Bearer Firebase sign-in of an owner) {act: list|trial|send|cancel, text, phone, id} → SMS to the whole Micropay list
+//   POST /api/mailing/sms (Bearer Firebase sign-in of an owner) {act: list|add|trial|send|cancel, text, phone, phones, id, at} → SMS to the whole Micropay list
 //   POST /api/seen {device, memberId?}             → counts one opening of the app (usage statistics); always {ok}
 //   POST /api/vote/member   {memberId}               → the member's club details {name, phone, email, city} (SMS still required)
 //   POST /api/vote/submit   (Bearer vote token) {picks:{circle:[],couple:[],line:[]}} → final, once
@@ -63,6 +63,7 @@ const EXTRA_KEYS = ['circle', 'couple', 'line'];
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 export default {
+  async scheduled(event, env) { await smsPlanned(new Ctx(env)); },
   async fetch(req, env) {
     const origin = req.headers.get('Origin');
     const cors = {
@@ -481,8 +482,8 @@ async function clubLeave(ctx, b) {
   const base = FS_BASE.split('/v1/')[1];
   if (!(await ctx.fsDeleteMany([base + '/members/' + id, base + '/usageMembers/' + id, base + '/whatsappInvites/' + id, ...(key && key.length <= 20 ? [base + '/phones/' + key] : [])]))) throw new HttpError(500, 'המחיקה נכשלה');
   await forgetHistory(ctx, id);
-  // No more marketing SMS: out of the list in Micropay (key is empty when another card still uses the number)
-  if (normalizePhone(key) && ctx.env.MICROPAY_LIST_TOKEN) await micropayList(ctx, 'del', [normalizePhone(key)]).catch(() => {});
+  // No more marketing SMS (key is empty when another card still uses the number)
+  if (normalizePhone(key)) await ctx.fsBlockSms(normalizePhone(key)).catch(e => console.error('leave: sms block', e && e.message));
   return { ok: true };
 }
 
@@ -933,7 +934,7 @@ async function mailingMicropay(ctx, req, b) {
     if (!Array.isArray(l) || l.length > MAILING_PART || l.some(x => typeof x !== 'string' || !/^[\w.-]{1,100}$/.test(x) || /^(__|\.\.?$)/.test(x))) throw new HttpError(400, 'בקשה לא תקינה');
     return [...new Set(l)];
   };
-  const add = ids(b.add), off = ids(b.off);
+  const add = ids(b.add);
   await hit(ctx, 'mailing-micropay', 60, 3600e3, 'יותר מדי עדכונים, נא לנסות שוב בעוד שעה');
   const members = async l => {
     const out = [], base = FS_BASE.split('/v1/')[1] + '/members/';
@@ -946,16 +947,17 @@ async function mailingMicropay(ctx, req, b) {
   const leaving = new Set((await ask({ select: { fields: [{ fieldPath: '__name__' }] }, from: [{ collectionId: 'deletionRequests' }] })).map(d => d.id));
   // The same rules as consent() in mailing-core.js: 'yes' and 'off'. Nobody is removed just because the page asked.
   const agreed = m => !leaving.has(m.id) && m.marketingConsent === true && m.mailSms !== false && /SMS/i.test(m.consentText || '');
-  const left = m => leaving.has(m.id) || m.mailSms === false || (m.marketingConsent !== true && !!m.consentAt);
   const plus = new Set((await members(add)).filter(agreed).map(m => normalizePhone(m.phone)).filter(p => p && !stop.has(p)));
-  const minus = new Set([...stop, ...(await members(off)).filter(left).map(m => normalizePhone(m.phone)).filter(p => p && !plus.has(p))]);
-  const gone = await micropayList(ctx, 'del', [...minus]), came = await micropayList(ctx, 'add', [...plus]);
-  return { added: came.done, already: came.ALREADY_REG, removed: gone.done, refused: add.length - came.done - came.ALREADY_REG };
+  // Only adds. The owner's rule: no number ever comes off the master list; "do not send" is skipped when sending.
+  const came = await micropayList(ctx, 'add', [...plus]);
+  await ctx.fsMasterAdd([...plus]);
+  return { added: came.done, already: came.ALREADY_REG, refused: add.length - came.done - came.ALREADY_REG };
 }
 // ---------------- SMS to the whole list (mailing.html, SMS tab) ----------------
 // Owners only (firestore.rules staffOwner(), asked with the caller's own sign-in). Always in two steps: a trial to one phone,
-// and then exactly the text that was tried, once, to the list. It leaves about 5 minutes later, so it can still be cancelled.
-const SMS_WAIT = 6, SMS_FINAL = { done: 'done', empty: 'empty', cancel: 'stopped', stop: 'stopped', error: 'stopped', abort: 'stopped', noMsgLeft: 'noMsgLeft', na: 'missing' };
+// and then exactly the text that was tried, once, to the list. It leaves about 5 minutes later, so it can still be cancelled,
+// or at the day and hour that were chosen (at): then it waits here, not in Micropay, and smsPlanned() sends it.
+const SMS_AHEAD = 11 * 60e3, SMS_WAIT = 6, SMS_FINAL = { done: 'done', empty: 'empty', cancel: 'stopped', stop: 'stopped', error: 'stopped', abort: 'stopped', noMsgLeft: 'noMsgLeft', na: 'missing' };
 const SMS_LOCK = 'smsCampaigns/lock';   // one sending to the list at a time, from any device
 async function mailingSms(ctx, req, b) {
   const jwt = (/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(req.headers.get('Authorization') || '') || [])[1];
@@ -968,15 +970,16 @@ async function mailingSms(ctx, req, b) {
     return (await r.json()).filter(x => x.document).map(x => ({ ...docData(x.document), id: x.document.name.split('/').pop() }));
   };
   // First, because it is also the permission check
-  const recent = await ask({ from: [{ collectionId: 'smsCampaigns' }], orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }], limit: 20 });
-  if (!ctx.env.MICROPAY_TOKEN || !ctx.env.MICROPAY_LIST_TOKEN) throw new HttpError(503, 'החיבור למיקרופיי עוד לא הוגדר');
+  const campaigns = () => ask({ from: [{ collectionId: 'smsCampaigns' }], orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }], limit: 100 }), recent = await campaigns();
+  if (!ctx.env.MICROPAY_TOKEN) throw new HttpError(503, 'החיבור למיקרופיי עוד לא הוגדר');
   const id = String(b.id || ''), path = 'smsCampaigns/' + id;
   if (['send', 'cancel'].includes(b.act) && !/^[0-9a-f]{32}$/.test(id)) throw new HttpError(400, 'בקשה לא תקינה');
 
   if (b.act === 'list') {
     await hit(ctx, 'mailing-sms-list', 300, 3600e3, 'יותר מדי בקשות, נא לנסות שוב בעוד שעה');
     const credit = await micropaySms(ctx, 'scheduleSms', { act: 'credit' }).then(d => Number(d.credit), () => null), items = [];
-    for (const c of recent.filter(c => c.state !== 'trial').slice(0, 8)) {
+    const shown = recent.filter(c => c.state !== 'trial');
+    for (const c of shown.filter((c, i) => i < 8 || c.state === 'planned')) {
       let state = c.state, missed = Number(c.missed) || 0;
       if (state === 'sending' && Date.now() - c.startedAt > 120e3) state = 'unknown';   // the answer from Micropay never came
       if (state === 'scheduled' && c.taskId && Date.now() > c.sendAt) {
@@ -986,14 +989,28 @@ async function mailingSms(ctx, req, b) {
       }
       items.push({ id: c.id, text: c.text, state, sendAt: c.sendAt || c.startedAt || c.createdAt, missed });
     }
-    return { credit: Number.isFinite(credit) ? credit : null, items };
+    // How many people a message would go to now (asked once, when the screen opens)
+    const people = b.people === true ? await smsPeople(ctx, ask) : null;
+    return { credit: Number.isFinite(credit) ? credit : null, items, ...(people ? { people: people.to.length, skipped: people.skipped } : {}) };
+  }
+
+  // More people for the master list: into Micropay's list and into the copy here, so both stay the same. Running it again does no harm.
+  if (b.act === 'add') {
+    if (!Array.isArray(b.phones) || !b.phones.length || b.phones.length > 10000 || b.phones.some(p => typeof p !== 'string' || p.length > 30)) throw new HttpError(400, 'צריך בין מספר אחד ל־10,000 מספרים');
+    const phones = [...new Set(b.phones.map(normalizePhone).filter(Boolean))];
+    if (!phones.length) throw new HttpError(400, 'לא נמצאו מספרי נייד ישראליים');
+    if (!ctx.env.MICROPAY_LIST_TOKEN) throw new HttpError(503, 'החיבור למיקרופיי עוד לא הוגדר');
+    await hitDay(ctx, 'mailing-sms-add', 30, 'יותר מדי הוספות היום, אפשר להמשיך מחר');
+    const had = new Set(await ctx.fsMaster()), came = await micropayList(ctx, 'add', phones);
+    await ctx.fsMasterAdd(phones);
+    return { added: phones.filter(p => !had.has(p)).length, already: phones.filter(p => had.has(p)).length, blocked: came.BLOCKED };
   }
 
   if (b.act === 'trial') {
     const text = typeof b.text === 'string' ? b.text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim() : '', phone = normalizePhone(b.phone);
     if (!text) throw new HttpError(400, 'צריך לכתוב הודעה');
     if (text.length > 1000) throw new HttpError(400, 'ההודעה ארוכה מדי, אפשר עד 1,000 תווים');
-    if (!text.includes('הסר')) throw new HttpError(400, 'חסרה שורת הסרה, למשל: להסרה השיבו הסר');
+    if (!text.includes('הסר')) throw new HttpError(400, 'חסרה שורת הסרה, למשל: להסרה השיבו 10');
     if (!phone) throw new HttpError(400, 'צריך מספר נייד ישראלי לניסיון');
     await hitDay(ctx, 'mailing-sms-trial', 20, 'נשלחו היום יותר מדי ניסיונות, אפשר להמשיך מחר');
     await micropaySms(ctx, 'scheduleSms', { from: ctx.env.MICROPAY_FROM || '', msg: text.replace(/\n/g, '\r'), list: phone });
@@ -1003,48 +1020,107 @@ async function mailingSms(ctx, req, b) {
   }
 
   if (b.act === 'send') {
-    await hitDay(ctx, 'mailing-sms-send', 4, 'נשלחו היום יותר מדי הודעות לכל הרשימה, אפשר להמשיך מחר');
-    // Who must not get it: the "do not send" list, whoever turned SMS off or took the consent back, and whoever asked to leave
-    const off = f => ask({ select: { fields: ['phone', 'consentAt', 'mailSms'].map(x => ({ fieldPath: x })) }, from: [{ collectionId: 'members' }], where: { fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { booleanValue: false } } } });
-    const names = c => ask({ select: { fields: [{ fieldPath: '__name__' }] }, from: [{ collectionId: c }] });
-    const [stop, noSms, noMail, leave] = await Promise.all([names('smsBlocked'), off('mailSms'), off('marketingConsent'), names('deletionRequests')]);
-    const left = [];
-    for (let i = 0; i < leave.length; i += 30) left.push(...await ask({ select: { fields: [{ fieldPath: 'phone' }] }, from: [{ collectionId: 'members' }],
-      where: { fieldFilter: { field: { fieldPath: '__name__' }, op: 'IN', value: { arrayValue: { values: leave.slice(i, i + 30).map(x => ({ referenceValue: FS_BASE.split('/v1/')[1] + '/members/' + x.id })) } } } } }));
-    const minus = [...new Set([...stop.map(x => x.id), ...noSms.map(m => m.phone), ...noMail.filter(m => m.consentAt).map(m => m.phone), ...left.map(m => m.phone)].map(normalizePhone).filter(Boolean))];
-    // Taken before anything goes out, so a second tap finds it taken
-    if (!(await ctx.fsTake(SMS_LOCK, d => (d.until > Date.now() ? null : { until: Date.now() + 15 * 60e3 }), true))) throw new HttpError(409, 'הודעה אחרת לכל הרשימה נשלחה ממש עכשיו. אפשר לשלוח עוד אחת בעוד רבע שעה.');
-    const free = () => ctx.fsUpdate(SMS_LOCK, { until: 0 }).catch(() => {});
-    const doc = await ctx.fsTake(path, d => (d.state === 'trial' && Date.now() - d.createdAt < 864e5 ? { ...d, state: 'sending', startedAt: Date.now() } : null));
-    if (!doc) { await free(); throw new HttpError(409, 'צריך לשלוח קודם הודעת ניסיון. ניסיון תקף ליממה, ולשליחה אחת.'); }
-    const back = async () => { await ctx.fsUpdate(path, { state: 'trial' }).catch(() => {}); await free(); };
-    try { await micropayList(ctx, 'del', minus); } catch (e) { await back(); throw e; }   // not removed = not sent
-    const sendAt = Math.floor((Date.now() + SMS_WAIT * 60e3) / 60e3) * 60e3;
-    let d;
-    try { d = await micropaySms(ctx, 'scheduleSms', { from: ctx.env.MICROPAY_FROM || '', msg: doc.text.replace(/\n/g, '\r'), pid: MICROPAY_LIST, desc: 'club ' + id.slice(0, 8), ...israelTime(sendAt) }); }
-    catch (e) {
-      if (e.refused) { await back(); throw e; }   // Micropay said no: nothing went out
-      await ctx.fsUpdate(path, { state: 'unknown' }).catch(() => {});
-      throw new HttpError(504, 'מיקרופיי לא ענה, ולא ידוע אם ההודעה נקלטה. לא לשלוח שוב לפני שבודקים במיקרופיי.');
+    let sendAt = Math.floor((Date.now() + SMS_WAIT * 60e3) / 60e3) * 60e3;
+    if (b.at !== undefined) {
+      sendAt = israelMs(b.at);
+      if (!sendAt) throw new HttpError(400, 'צריך לבחור יום ושעה');
+      if (sendAt < Date.now() + 5 * 60e3) throw new HttpError(400, 'השעה שנבחרה כבר עברה או קרובה מדי. צריך לפחות 5 דקות מעכשיו.');
+      if (sendAt > Date.now() + 60 * 864e5) throw new HttpError(400, 'אפשר לתזמן עד חודשיים קדימה');
     }
-    // Without the campaign number it cannot be cancelled from here, so the page has to say so
-    for (let i = 0; i < 3; i++) {
-      try { await ctx.fsUpdate(path, { state: 'scheduled', taskId: String(d.taskId || ''), sendAt }); return { sendAt, cancel: !!d.taskId }; }
-      catch (e) { console.error('sms campaign not recorded', d.taskId, e && e.message); }
-    }
-    return { sendAt, cancel: false };
+    await hitDay(ctx, 'mailing-sms-send', 10, 'נשלחו היום יותר מדי הודעות לכל הרשימה, אפשר להמשיך מחר');
+    if (!(await ctx.fsTake(SMS_LOCK, d => (d.until > Date.now() ? null : { until: Date.now() + 5 * 60e3 }), true))) throw new HttpError(409, 'הודעה אחרת לכל הרשימה נשלחת ברגע זה. נא לנסות שוב בעוד כמה דקות.');
+    try {
+      if ((await campaigns()).some(c => c.id !== id && ['planned', 'sending', 'scheduled', 'unknown'].includes(c.state) && Math.abs(c.sendAt - sendAt) < 15 * 60e3)) throw new HttpError(409, 'כבר יש הודעה לכל הרשימה בערך באותה שעה. צריך הפרש של רבע שעה לפחות.');
+      const tried = d => d.state === 'trial' && Date.now() - d.createdAt < 864e5, none = () => new HttpError(409, 'צריך לשלוח קודם הודעת ניסיון. ניסיון תקף ליממה, ולשליחה אחת.');
+      if (sendAt - Date.now() > SMS_AHEAD) {
+        if (!(await ctx.fsTake(path, d => (tried(d) ? { ...d, state: 'planned', sendAt, startedAt: Date.now() } : null)))) throw none();
+        return { sendAt, cancel: true };
+      }
+      const r = await smsDispatch(ctx, ask, id, tried, sendAt);
+      if (!r) throw none();
+      return r;
+    } finally { await ctx.fsUpdate(SMS_LOCK, { until: 0 }).catch(() => {}); }
   }
 
   if (b.act === 'cancel') {
+    if (await ctx.fsTake(path, d => (d.state === 'planned' ? { ...d, state: 'cancelled' } : null))) return { ok: true };
     const c = await ctx.fsGet(path);
     if (!c || c.state !== 'scheduled' || !c.taskId) throw new HttpError(409, 'אין מה לבטל');
     try { await micropaySms(ctx, 'taskStatus', { act: 'del', tid: c.taskId }); }
     catch (e) { throw e.refused ? new HttpError(409, 'אי אפשר לבטל, השליחה כבר התחילה') : e; }
     await ctx.fsUpdate(path, { state: 'cancelled' });
-    await ctx.fsUpdate(SMS_LOCK, { until: 0 }).catch(() => {});   // a corrected message may go out right away
     return { ok: true };
   }
   throw new HttpError(400, 'בקשה לא תקינה');
+}
+// Takes the campaign (so nothing can send it twice) and hands it to Micropay for everyone but the refusals → null when it is not ready
+async function smsDispatch(ctx, ask, id, ready, sendAt) {
+  const path = 'smsCampaigns/' + id, { to } = await smsPeople(ctx, ask);
+  if (!to.length) throw new HttpError(503, 'רשימת המאסטר עוד לא נטענה, ולכן לא נשלחה שום הודעה');
+  if (to.length > 10000) throw new HttpError(409, 'ברשימה יותר מ־10,000 מספרים, וצריך להתאים את השליחה לפני ששולחים');   // Micropay's limit for one sending
+  let was = '';
+  const doc = await ctx.fsTake(path, d => (ready(d) ? (was = d.state, { ...d, state: 'sending', sendAt, startedAt: Date.now() }) : null));
+  if (!doc) return null;
+  const back = () => ctx.fsUpdate(path, { state: was }).catch(() => {});
+  // The sign-in codes use the same balance, so a message that would finish it does not go out
+  const credit = await micropaySms(ctx, 'scheduleSms', { act: 'credit' }).then(d => Number(d.credit), () => NaN), need = to.length * smsParts(doc.text);
+  if (credit < need) { await back(); throw new HttpError(409, 'היתרה במיקרופיי לא מספיקה: צריך ' + need.toLocaleString('en-US') + ' הודעות ויש ' + credit.toLocaleString('en-US')); }
+  let d;
+  try { d = await micropaySms(ctx, 'scheduleSms', { from: ctx.env.MICROPAY_FROM || '', msg: doc.text.replace(/\n/g, '\r'), list: to.join(','), desc: 'club ' + id.slice(0, 8), ...israelTime(sendAt) }); }
+  catch (e) {
+    if (e.refused) { await back(); throw e; }   // Micropay said no: nothing went out
+    await ctx.fsUpdate(path, { state: 'unknown' }).catch(() => {});
+    throw new HttpError(504, 'מיקרופיי לא ענה, ולא ידוע אם ההודעה נקלטה. לא לשלוח שוב לפני שבודקים במיקרופיי.');
+  }
+  // Without the campaign number it cannot be cancelled from here, so the page has to say so
+  for (let i = 0; i < 3; i++) {
+    try { await ctx.fsUpdate(path, { state: 'scheduled', taskId: String(d.taskId || ''), sendAt }); return { sendAt, cancel: !!d.taskId }; }
+    catch (e) { console.error('sms campaign not recorded', d.taskId, e && e.message); }
+  }
+  return { sendAt, cancel: false };
+}
+// Who must not get it: the "do not send" list, whoever turned SMS off or took the consent back, and whoever asked to leave
+async function smsPeople(ctx, ask) {
+  const off = f => ask({ select: { fields: ['phone', 'consentAt', 'mailSms'].map(x => ({ fieldPath: x })) }, from: [{ collectionId: 'members' }], where: { fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { booleanValue: false } } } });
+  const names = c => ask({ select: { fields: [{ fieldPath: '__name__' }] }, from: [{ collectionId: c }] });
+  const [stop, noSms, noMail, leave] = await Promise.all([names('smsBlocked'), off('mailSms'), off('marketingConsent'), names('deletionRequests')]);
+  const left = (await Promise.all(leave.map(x => ctx.fsGet('members/' + x.id)))).filter(Boolean);
+  const no = new Set([...stop.map(x => x.id), ...noSms.map(m => m.phone), ...noMail.filter(m => m.consentAt).map(m => m.phone), ...left.map(m => m.phone)].map(normalizePhone).filter(Boolean));
+  const master = await ctx.fsMaster(), to = master.filter(p => !no.has(p));
+  return { to, skipped: master.length - to.length };
+}
+// Every 5 minutes: hands the messages that were set for later to Micropay, about 10 minutes ahead. The refusals are read then, not on
+// the day it was planned. A failed try is repeated on the next round; more than half an hour late it is given up, and the page says so.
+async function smsPlanned(ctx) {
+  const ask = async q => {
+    const r = await fetch(`${FS_BASE}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + await ctx.botToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: q }) });
+    if (!r.ok) throw new Error('sms planned query: ' + r.status);
+    return (await r.json()).filter(x => x.document).map(x => ({ ...docData(x.document), id: x.document.name.split('/').pop() }));
+  };
+  const planned = d => d.state === 'planned';
+  for (const c of await ask({ from: [{ collectionId: 'smsCampaigns' }], where: { fieldFilter: { field: { fieldPath: 'state' }, op: 'EQUAL', value: { stringValue: 'planned' } } } })) {
+    const now = Date.now();
+    if (c.sendAt - now > SMS_AHEAD) continue;
+    try {
+      if (now - c.sendAt > 30 * 60e3) await ctx.fsTake('smsCampaigns/' + c.id, d => (planned(d) ? { ...d, state: 'missed' } : null));
+      else await smsDispatch(ctx, ask, c.id, planned, Math.max(c.sendAt, Math.ceil(now / 60e3 + 2) * 60e3));
+    } catch (e) { console.error('sms planned', c.id, e && e.message); }
+  }
+}
+// How Micropay counts one text (the same as parts() in mailing-sms.js)
+function smsParts(text) {
+  const wide = /[^\x00-\x7f]/.test(text), n = text.length;
+  return n <= (wide ? 70 : 140) ? 1 : Math.ceil(n / (wide ? 67 : 134));
+}
+// 'YYYY-MM-DDTHH:MM' on an Israeli clock → ms, or 0 (also for an hour that does not exist when the clock moves)
+function israelMs(s) {
+  if (typeof s !== 'string' || !/^20\d\d-\d\d-\d\dT\d\d:\d\d$/.test(s)) return 0;
+  for (const h of [2, 3]) {
+    const ms = Date.parse(s + ':00Z') - h * 3600e3; if (isNaN(ms)) return 0;
+    const t = israelTime(ms);
+    if (`${t.dy}-${t.dm}-${t.dd}T${t.dh}:${t.di}` === s) return ms;
+  }
+  return 0;
 }
 // Micropay wants the hour in Israel
 function israelTime(ms) {
@@ -1064,6 +1140,7 @@ async function micropaySms(ctx, page, params) {
 }
 // → how many were done, and how many Micropay left out and why. Running it again does no harm.
 async function micropayList(ctx, act, phones) {
+  if (act !== 'add') throw new Error('the master list is add only');
   const out = { done: 0, ALREADY_REG: 0, NOT_REG: 0, BLOCKED: 0 };
   if (!phones.length) return out;
   let j;
@@ -1300,6 +1377,30 @@ class Ctx {
     const r = await fetch(FS_BASE.replace(/\/documents$/, '/documents:commit'), { method: 'POST',
       headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) });
     if (!r.ok && ![400, 404, 409].includes(r.status)) throw new Error('fsUnseen: ' + r.status + ' ' + await r.text());
+  }
+  // The master SMS list, ten docs by the last digit. There is no way to take a number off it, here or in the rules.
+  async fsMaster() {
+    const base = FS_BASE.split('/v1/')[1] + '/smsMaster/d', r = await fetch(`${FS_BASE}:batchGet`, { method: 'POST',
+      headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ documents: [...'0123456789'].map(i => base + i) }) });
+    if (!r.ok) throw new Error('fsMaster: ' + r.status);
+    return [...new Set((await r.json()).filter(x => x.found).flatMap(x => docData(x.found).phones || []).map(normalizePhone).filter(Boolean))];
+  }
+  async fsMasterAdd(phones) {
+    const by = {}; for (const p of phones) (by[p.slice(-1)] = by[p.slice(-1)] || []).push(p);
+    const writes = Object.entries(by).map(([i, l]) => ({ update: { name: FS_BASE.split('/v1/')[1] + '/smsMaster/d' + i, fields: {} }, updateMask: { fieldPaths: [] },
+      updateTransforms: [{ fieldPath: 'phones', appendMissingElements: { values: l.map(toFs) } }] }));
+    if (writes.length) await this.fsCommit(writes, 'fsMasterAdd');
+  }
+  // "Do not send SMS": only the number and the time. One that is already there stays as it is.
+  async fsBlockSms(phone) {
+    if (await this.fsRaw('smsBlocked/972' + phone.slice(1))) return;
+    await this.fsCommit([{ update: { name: FS_BASE.split('/v1/')[1] + '/smsBlocked/972' + phone.slice(1), fields: { why: toFs('manual') } }, currentDocument: { exists: false },
+      updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }], 'fsBlockSms');
+  }
+  async fsCommit(writes, what) {
+    const r = await fetch(FS_BASE.replace(/\/documents$/, '/documents:commit'), { method: 'POST',
+      headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) });
+    if (!r.ok) throw new Error(what + ': ' + r.status);
   }
   // Adds 1 to the doc's count in one step → the new count
   async fsCount(path) {
