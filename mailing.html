@@ -106,7 +106,7 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=21"></script>
-<script src="mailing-core.js?v=8"></script>
+<script src="mailing-core.js?v=9"></script>
 <script src="mailing-store.js?v=1"></script>
 <script src="mailing-block.js?v=1"></script>
 <script src="mailing-micropay.js?v=1"></script>
@@ -139,6 +139,7 @@
 
     // WhatsApp invitations by hand: card id → time. The owner's own wording
     const INVITE = 'כל העדכונים על ההרקדות והאירועים של מחול ישראלי - גדי ביטון🕺🏻✨\nמחכים לכם בקהילת הוואטסאפ שלנו - *הצטרפו עכשיו באמצעות הלינק הבא*:👇🏻\nhttps://chat.whatsapp.com/FSq4gk3cEp60TDmvuTVd6F';
+    const PHONE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);   // an iPad says it is a Mac
     let invited = new Map(), invitedReady = false, justNow = [], loadedAt = 0, reloading = false;   // justNow: { id, name, saving }
 
     // Only the fields this screen needs, never the photos or the balance. The rules decide who may read (staff only).
@@ -246,7 +247,7 @@
         $('inv-last').hidden = !justNow.length;
         $('inv-last').innerHTML = justNow.filter((p, i) => i < 5 || p.saving).map(p => '<div class="inv"><span>' + (p.saving ? '⏳ ' : '✓ ') + esc(p.name) + '<small>' + (p.saving ? 'שומר, לא לסגור את הדף' : 'סומן כנשלח') + '</small></span><button class="btn" data-undo="' + esc(p.id) + '"' + (p.saving ? ' disabled' : '') + '>↩ לא נשלח</button></div>').join('');
         $('inv-list').hidden = false;
-        $('inv-list').innerHTML = q.map(p => '<div class="inv"><span>' + esc(p.name) + '<small><bdi dir="ltr">' + esc(C.showPhone(p.key)) + '</bdi>' + (p.city ? ' · ' + esc(p.city) : '') + '</small></span><a class="btn" target="_blank" rel="noopener noreferrer" data-inv="' + esc(p.id) + '" href="' + esc(C.inviteLink(p.key, INVITE)) + '">💬 שליחה</a></div>').join('') || '<p class="hint" style="padding:16px;margin:0">כולם הוזמנו.</p>';
+        $('inv-list').innerHTML = q.map(p => '<div class="inv"><span>' + esc(p.name) + '<small><bdi dir="ltr">' + esc(C.showPhone(p.key)) + '</bdi>' + (p.city ? ' · ' + esc(p.city) : '') + '</small></span><a class="btn" target="_blank" rel="noopener noreferrer" data-inv="' + esc(p.id) + '" href="' + esc(C.inviteLink(p.key, INVITE, !PHONE)) + '">💬 שליחה</a></div>').join('') || '<p class="hint" style="padding:16px;margin:0">כולם הוזמנו.</p>';
     }
     $('inv-list').addEventListener('click', e => {
         const a = e.target.closest('[data-inv]'); if (!a) return;

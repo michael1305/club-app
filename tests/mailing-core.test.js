@@ -51,4 +51,5 @@ t('invitations: a new card with the phone of a community member is not invited',
 t('invitations: two cards with one phone show once', () => assert.equal(C.inviteQueue([m(1, { id: 'a' }), m(1, { id: 'b' })], new Set(), new Map()).length, 1));
 t('invitations: people abroad are not shown', () => assert.deepEqual(C.inviteQueue([m(1, { id: 'a' }), m(2, { id: 'b', phone: '+34600000003', country: 'ספרד' })], new Set(), new Map()).map(p => p.id), ['a']));
 t('invitations: the link holds only digits and the text', () => assert.equal(C.inviteLink('972500000001', 'א&b'), 'https://wa.me/972500000001?text=%D7%90%26b'));
+t('invitations: on a computer the link opens WhatsApp in the browser', () => assert.equal(C.inviteLink('972500000001', 'א&b', true), 'https://web.whatsapp.com/send?phone=972500000001&text=%D7%90%26b'));
 console.log(n + ' checks passed');

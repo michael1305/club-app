@@ -138,7 +138,8 @@
         const fresh = list && new Set(ask(list).map(p => p.key));   // newer community files chosen on the page count too
         return ask(null).filter(p => !p.abroad && !done.has(p.key) && (!fresh || fresh.has(p.key)) && done.add(p.key));   // two cards, one number: one row
     }
-    const inviteLink = (key, text) => 'https://wa.me/' + String(key).replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
+    // On a computer wa.me hands over to the installed program, and the owner works with WhatsApp in the browser. On a phone only wa.me works.
+    const inviteLink = (key, text, web) => (web ? 'https://web.whatsapp.com/send?phone=' : 'https://wa.me/') + String(key).replace(/\D/g, '') + (web ? '&' : '?') + 'text=' + encodeURIComponent(text);
 
     // Excel must never run a member's text as a formula
     const safeCell = v => { const s = String(v == null ? '' : v).replace(/[\x00-\x1f]/g, ''); return /^[=+\-@]/.test(s) ? "'" + s : s; };
