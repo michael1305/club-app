@@ -42,4 +42,11 @@ t('the master list: a removed number in it is not active', () => { const f = C.r
 t('a card already on the owner\'s list is not new, and is counted apart', () => { const r = C.compare([m(1, { id: 'm1' }), m(2, { id: 'm2' })], 'sms', MARK, null, new Map(), new Set(['m1'])); assert.deepEqual(keys(r.add), ['972500000002']); assert.equal(r.known, 1); assert.equal(r.inFile, 0); });
 t('a known card that turned the channel off is still to remove', () => { const r = C.compare([m(1, { id: 'm1', mailSms: false })], 'sms', MARK, null, new Map(), new Set(['m1'])); assert.equal(r.remove.length, 1); });
 t('a file just chosen decides alone, the stored list is not used', () => { const r = C.compare([m(1, { id: 'm1' })], 'sms', MARK, C.readList([{ name: 'x', rows: [['טלפון'], ['0500000009']] }], 'sms'), new Map(), new Set(['m1'])); assert.equal(r.add.length, 1); assert.equal(r.known, 0); });
+t('invitations: agreed, not in a community, not invited yet, whatever the mark says', () => {
+  const all = [m(1, { id: 'm1' }), m(2, { id: 'm2', consentAt: OLD }), m(3, { id: 'm3' }), m(4, { id: 'm4' }), m(5, { id: 'm5', mailWhatsapp: false }), m(6, { id: 'm6', leaving: true })];
+  assert.deepEqual(C.inviteQueue(all, new Set(['m3']), new Map([['m4', 1]])).map(p => p.id).sort(), ['m1', 'm2']); });
+t('invitations: a second card with the same phone is not invited again', () => assert.equal(C.inviteQueue([m(1, { id: 'a' }), m(1, { id: 'b' })], new Set(), new Map([['a', 1]])).length, 0));
+t('invitations: a newer community file chosen on the page counts too', () => assert.equal(C.inviteQueue([m(1, { id: 'a' })], new Set(), new Map(), C.readList([{ name: 'x', rows: [['טלפון'], ['0500000001']] }], 'whatsapp')).length, 0));
+t('invitations: a new card with the phone of a community member is not invited', () => assert.equal(C.inviteQueue([m(1, { id: 'a', consentAt: OLD }), m(1, { id: 'b' })], new Set(['a']), new Map()).length, 0));
+t('invitations: the link holds only digits and the text', () => assert.equal(C.inviteLink('972500000001', 'א&b'), 'https://wa.me/972500000001?text=%D7%90%26b'));
 console.log(n + ' checks passed');

@@ -47,6 +47,9 @@
         .kinds { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 12px; background: #fbf9f5; }
         .kinds label { display: flex; gap: 10px; align-items: center; min-height: 40px; } .kinds input { width: 20px; height: 20px; }
         .wrap .del { padding: 4px 12px; font-weight: 600; }
+        .inv { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); } .inv:last-child { border-bottom: 0; }
+        .inv span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .inv small { color: var(--muted); display: block; }
+        .inv a.btn, .inv button.btn { flex: none; text-decoration: none; padding: 10px 16px; } .inv a.btn { background: #1f7a4d; border-color: #1f7a4d; color: #fff; }
         details summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
         [hidden] { display: none !important; }
         @media (max-width: 760px) { main { padding: 14px; } }
@@ -55,7 +58,7 @@
 <body>
 <main id="app" hidden>
     <h1>רשימות דיוור</h1>
-    <p class="sub">מי אישר דיוור מאז הטיפול האחרון, לכל ערוץ בנפרד. המסך לא שולח הודעות.</p>
+    <p class="sub">מי אישר דיוור מאז הטיפול האחרון, לכל ערוץ בנפרד. המסך לא שולח הודעות לבד.</p>
     <div class="tabs" role="tablist" id="tabs"></div>
     <div class="card">
         <h2 id="file-title"></h2>
@@ -65,6 +68,14 @@
             <div class="actions"><button class="btn" id="pick">📂 בחירת קובץ</button><button class="btn" id="clear" hidden>מחיקת הקובץ מהדפדפן</button></div></div>
         <p class="msg" id="file-msg" role="status"></p>
         <p class="warn" id="file-warn" hidden></p>
+    </div>
+    <div class="card" id="inv-card" hidden>
+        <h2 id="inv-title">💬 הזמנה לקהילה</h2>
+        <p class="hint" id="inv-hint"></p>
+        <p class="msg" id="inv-msg" role="status" style="margin:0 0 10px"></p>
+        <div class="wrap" id="inv-last" style="margin-bottom:12px" hidden></div>
+        <div class="wrap" id="inv-list"></div>
+        <details><summary>הנוסח שנשלח</summary><p class="hint" id="inv-text" style="white-space:pre-line;overflow-wrap:anywhere"></p></details>
     </div>
     <div class="card" id="block-card" hidden>
         <h2 id="b-title">🚫 לא לשלוח SMS</h2>
@@ -95,7 +106,7 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=21"></script>
-<script src="mailing-core.js?v=6"></script>
+<script src="mailing-core.js?v=7"></script>
 <script src="mailing-store.js?v=1"></script>
 <script src="mailing-block.js?v=1"></script>
 <script src="mailing-micropay.js?v=1"></script>
@@ -125,6 +136,10 @@
     let busy = false, uid = '';
     let marksReady = false;
     let stop = new Map(), stopReady = false, kinds = null, refused = null;   // "do not send SMS", and the numbers of a file waiting for a choice
+
+    // WhatsApp invitations by hand: card id → time. The owner's own wording
+    const INVITE = 'כל העדכונים על ההרקדות והאירועים של מחול ישראלי - גדי ביטון🕺🏻✨\nמחכים לכם בקהילת הוואטסאפ שלנו - *הצטרפו עכשיו באמצעות הלינק הבא*:👇🏻\nhttps://chat.whatsapp.com/FSq4gk3cEp60TDmvuTVd6F';
+    let invited = new Map(), invitedReady = false, justNow = [], loadedAt = 0, reloading = false;   // justNow: { id, name, saving }
 
     // Only the fields this screen needs, never the photos or the balance. The rules decide who may read (staff only).
     async function query(col, fields) {
@@ -156,8 +171,20 @@
             const k = await db.collection('mailingKnown').get({ source: 'server' });
             k.forEach(d => { const x = d.data(); if (CH[d.id] && Array.isArray(x.ids) && !isNaN(new Date(x.at))) known[d.id] = { ids: new Set(x.ids), at: x.at }; });
         } catch (e) {}
-        await loadStop();
+        try {
+            const v = new Map();
+            (await db.collection('whatsappInvites').get({ source: 'server' })).forEach(d => { const at = d.data().at; v.set(d.id, at && at.toMillis ? at.toMillis() : 0); });
+            invited = v; invitedReady = true;
+        } catch (e) { invitedReady = false; }
+        await loadStop(); loadedAt = Date.now();
     }
+    // The page may stay open between batches: read again before offering names, someone may have left, joined or been invited meanwhile
+    document.addEventListener('visibilitychange', async () => {
+        if (document.hidden || !loadedAt || Date.now() - loadedAt < 10 * 60e3 || reloading || busy || justNow.some(x => x.saving)) return;
+        reloading = true; render();
+        try { await load(); } catch (e) { invitedReady = false; }
+        reloading = false; render();
+    });
     async function loadStop() { try { stop = await BLOCK.load(db); stopReady = true; } catch (e) { stopReady = false; } }
     const markOf = c => marks[c] || CH[c].start;
     const when = s => new Date(s).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -180,7 +207,7 @@
         // Older files are allowed, but whoever joined the list since then still looks missing
         const aged = list && new Date(list.oldest).toDateString() !== new Date().toDateString()
             ? (ch === 'whatsapp' ? 'הקובץ הישן מבין השלושה הוא מ־' + when(list.oldest) + '. מי שהצטרף לקהילה' : 'הקובץ הוא מ־' + when(list.oldest) + '. מי שנוסף לרשימה') + ' אחרי זה עדיין יופיע כאן כחסר.' : '';
-        renderStop();
+        renderStop(); renderInvites();
         const warn = [blocked[ch], aged].filter(Boolean).join(' ');
         $('file-warn').hidden = !warn; $('file-warn').textContent = warn;
         if (!list && group === 'old') group = 'add';
@@ -205,6 +232,45 @@
     $('groups').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { group = b.dataset.g; render(); } });
 
     $('region').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { region = b.dataset.r; render(); } });
+
+    // ---- WhatsApp invitations, one tap each: opens the chat with the text ready, a person presses send ----
+    function renderInvites() {
+        $('inv-card').hidden = ch !== 'whatsapp'; if (ch !== 'whatsapp') return;
+        $('inv-text').textContent = INVITE;
+        if (reloading) { $('inv-hint').textContent = 'מרענן את הרשימה…'; $('inv-list').hidden = $('inv-last').hidden = true; return; }
+        if (!invitedReady || !known.whatsapp) { $('inv-title').textContent = '💬 הזמנה לקהילה'; $('inv-hint').textContent = 'הרשימה לא נטענה, ולכן אי אפשר לשלוח כרגע. כדאי לרענן.'; $('inv-list').hidden = $('inv-last').hidden = true; return; }
+        const q = C.inviteQueue(members, known.whatsapp.ids, invited, lists.whatsapp || null), day = new Date().toDateString();
+        const today = [...invited.values()].filter(t => new Date(t).toDateString() === day).length;
+        $('inv-title').textContent = '💬 הזמנה לקהילה (' + num(q.length) + ')';
+        $('inv-hint').textContent = 'כל מי שאישר וואטסאפ, לא היה בקהילות נכון ל־' + when(known.whatsapp.at) + ' ועוד לא הוזמן. "שליחה" פותחת את השיחה עם הנוסח מוכן, ושם לוחצים שלח. היום סומנו ' + num(today) + '.';
+        $('inv-last').hidden = !justNow.length;
+        $('inv-last').innerHTML = justNow.filter((p, i) => i < 5 || p.saving).map(p => '<div class="inv"><span>' + (p.saving ? '⏳ ' : '✓ ') + esc(p.name) + '<small>' + (p.saving ? 'שומר, לא לסגור את הדף' : 'סומן כנשלח') + '</small></span><button class="btn" data-undo="' + esc(p.id) + '"' + (p.saving ? ' disabled' : '') + '>↩ לא נשלח</button></div>').join('');
+        $('inv-list').hidden = false;
+        $('inv-list').innerHTML = q.map(p => '<div class="inv"><span>' + esc(p.name) + '<small><bdi dir="ltr">' + esc(C.showPhone(p.key)) + '</bdi>' + (p.city ? ' · ' + esc(p.city) : '') + '</small></span><a class="btn" target="_blank" rel="noopener noreferrer" data-inv="' + esc(p.id) + '" href="' + esc(C.inviteLink(p.key, INVITE)) + '">💬 שליחה</a></div>').join('') || '<p class="hint" style="padding:16px;margin:0">כולם הוזמנו.</p>';
+    }
+    $('inv-list').addEventListener('click', e => {
+        const a = e.target.closest('[data-inv]'); if (!a) return;
+        const id = a.dataset.inv, m = members.find(x => x.id === id);
+        if (!m || invited.has(id) || reloading) { e.preventDefault(); return; }
+        const top = $('inv-list').scrollTop;
+        invited.set(id, Date.now()); const row = { id, name: m.name || '', saving: true }; justNow.unshift(row); $('inv-msg').textContent = '';
+        const saved = db.collection('whatsappInvites').doc(id).set({ at: firebase.firestore.FieldValue.serverTimestamp() });
+        setTimeout(() => { renderInvites(); $('inv-list').scrollTop = top; }, 0);   // after the link has opened
+        saved.then(() => { row.saving = false; renderInvites(); }, () => {});
+        // Already marked by someone else also lands here: the reload shows what is really saved
+        saved.catch(async () => {
+            invited.delete(id); justNow = justNow.filter(x => x.id !== id);
+            try { if ((await db.collection('whatsappInvites').doc(id).get({ source: 'server' })).exists) { invited.set(id, 0); $('inv-msg').textContent = (m.name || 'האדם הזה') + ' כבר סומן קודם ממכשיר אחר.'; renderInvites(); return; } } catch (x) { /* told below */ }
+            $('inv-msg').textContent = 'הסימון של ' + (m.name || 'האדם הזה') + ' לא נשמר, ולכן השם חזר לרשימה. אם ההודעה נשלחה, לא לשלוח שוב.'; renderInvites();
+        });
+    });
+    $('inv-last').addEventListener('click', async e => {
+        const b = e.target.closest('[data-undo]'); if (!b) return;
+        const id = b.dataset.undo; b.disabled = true;
+        try { await db.collection('whatsappInvites').doc(id).delete(); invited.delete(id); justNow = justNow.filter(x => x.id !== id); $('inv-msg').textContent = 'הסימון בוטל, השם חזר לרשימה.'; }
+        catch (x) { $('inv-msg').textContent = 'הביטול לא נשמר. אפשר לנסות שוב.'; }
+        renderInvites();
+    });
 
     // ---- do not send SMS ----
     // Without this list a person who refused could be added again, so the SMS list cannot be downloaded or marked until it loads

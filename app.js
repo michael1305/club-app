@@ -247,6 +247,7 @@ function _deleteMemberDoc(id) {
     _db.collection('members').doc(id).collection('checkins').get()
         .then(snap => Promise.all(snap.docs.map(d => d.ref.delete()))).catch(() => {});
     _db.collection('usageMembers').doc(id).delete().catch(() => {});   // how often they opened the app
+    _db.collection('whatsappInvites').doc(id).delete().catch(() => {});   // that they were invited to the community
     // then their history lines, which hold old names and details (firestore.rules: only once the card is gone)
     _db.collection('members').doc(id).delete().then(() => Promise.all(_memberLog.filter(e => e.memberId === id)
         .map(e => _db.collection('memberLog').doc(e.id).delete()))).catch(e => console.error('history delete', e && e.code));

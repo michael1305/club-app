@@ -477,7 +477,7 @@ async function clubLeave(ctx, b) {
   // Two cards with one number: the number stays taken as long as one of them is left
   if (normalizePhone(key) && ((await memberByPhone(ctx, key)) || {}).shared) key = '';
   const base = FS_BASE.split('/v1/')[1];
-  if (!(await ctx.fsDeleteMany([base + '/members/' + id, base + '/usageMembers/' + id, ...(key && key.length <= 20 ? [base + '/phones/' + key] : [])]))) throw new HttpError(500, 'המחיקה נכשלה');
+  if (!(await ctx.fsDeleteMany([base + '/members/' + id, base + '/usageMembers/' + id, base + '/whatsappInvites/' + id, ...(key && key.length <= 20 ? [base + '/phones/' + key] : [])]))) throw new HttpError(500, 'המחיקה נכשלה');
   await forgetHistory(ctx, id);
   return { ok: true };
 }
@@ -895,16 +895,21 @@ async function mailingConsenters(ctx, req) {
   }
   return { members: await withLeaving(ctx, out), truncated: true };
 }
-// Who asked to leave the club (deletionRequests/{member id}): they go on no list. The id itself stays on the server.
-async function withLeaving(ctx, list) {
-  const base = FS_BASE.split('/v1/')[1] + '/deletionRequests/', leaving = new Set();
+// Which of these members have a document under their own id in this collection
+async function idsIn(ctx, coll, list) {
+  const base = FS_BASE.split('/v1/')[1] + '/' + coll + '/', has = new Set();
   for (let i = 0; i < list.length; i += 300) {
     const r = await fetch(`${FS_BASE}:batchGet`, { method: 'POST', headers: { Authorization: 'Bearer ' + await ctx.botToken(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ documents: list.slice(i, i + 300).map(m => base + m.id), mask: { fieldPaths: ['memberId'] } }) });
-    if (!r.ok) throw new Error('leaving batchGet ' + r.status);
-    for (const x of await r.json()) if (x.found) leaving.add(x.found.name.split('/').pop());
+      body: JSON.stringify({ documents: list.slice(i, i + 300).map(m => base + m.id), mask: { fieldPaths: ['at'] } }) });
+    if (!r.ok) throw new Error(coll + ' batchGet ' + r.status);
+    for (const x of await r.json()) if (x.found) has.add(x.found.name.split('/').pop());
   }
-  return list.map(({ id, ...m }) => (leaving.has(id) ? { ...m, leaving: true } : m));
+  return has;
+}
+// Who asked to leave the club (deletionRequests/{member id}) goes on no list; who was invited by hand is marked. The id itself stays on the server.
+async function withLeaving(ctx, list) {
+  const leaving = await idsIn(ctx, 'deletionRequests', list), invited = await idsIn(ctx, 'whatsappInvites', list);
+  return list.map(({ id, ...m }) => ({ ...m, ...(leaving.has(id) ? { leaving: true } : {}), ...(invited.has(id) ? { waInvited: true } : {}) }));
 }
 
 async function mailingMicropay(ctx, req, b) {

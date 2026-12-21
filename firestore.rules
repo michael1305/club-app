@@ -750,6 +750,17 @@ service cloud.firestore {
       allow read: if isAdmin() || mailingStaff();
       allow write: if false;
     }
+    // Who already got a WhatsApp invitation to the community (sent by hand from mailing.html): the card id and the time, nothing else.
+    // Deleting = "it was not sent after all".
+    match /whatsappInvites/{memberId} {
+      allow read: if isAdmin() || mailingStaff();
+      allow get: if contestBot();   // Worker: the owner's waiting list leaves them out
+      allow create: if (isAdmin() || mailingStaff()) && safeId(memberId)
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time
+        && exists(/databases/$(database)/documents/members/$(memberId));
+      allow update: if false;
+      allow delete: if isAdmin() || mailingStaff() || clubStaff() || contestBot();   // the last two: together with the member's card
+    }
     match /mailingMarks/{channel} {
       allow read: if isAdmin() || mailingStaff();
       allow create, update: if (isAdmin() || mailingStaff()) && channel in ['email', 'sms', 'whatsapp']

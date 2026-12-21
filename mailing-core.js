@@ -129,9 +129,19 @@
         return r;
     }
 
+    // WhatsApp invitations sent by hand: everyone who agreed, is in none of the communities (known) and was not invited yet.
+    // By phone, not by card: a second card with the same number is the same person. The mark ("handled") does not matter here.
+    function inviteQueue(members, known, invited, list) {
+        const done = new Set(members.filter(m => invited.has(m.id) || known.has(m.id)).map(m => phone(m.phone)));
+        const ask = l => compare(members, 'whatsapp', '1960-01-01T00:00:00Z', l, null, known).add;
+        const fresh = list && new Set(ask(list).map(p => p.key));   // newer community files chosen on the page count too
+        return ask(null).filter(p => !done.has(p.key) && (!fresh || fresh.has(p.key)));
+    }
+    const inviteLink = (key, text) => 'https://wa.me/' + String(key).replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
+
     // Excel must never run a member's text as a formula
     const safeCell = v => { const s = String(v == null ? '' : v).replace(/[\x00-\x1f]/g, ''); return /^[=+\-@]/.test(s) ? "'" + s : s; };
 
-    const api = { consent, abroad, phone, email, isIL, showPhone, readList, phonesIn, byStatus, DEAD, compare, safeCell };
+    const api = { consent, abroad, phone, email, isIL, showPhone, readList, phonesIn, byStatus, DEAD, compare, inviteQueue, inviteLink, safeCell };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MailingCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
