@@ -124,6 +124,12 @@ function normalizePhone(p) {
   return /^05\d{8}$/.test(d) ? d : '';
 }
 
+// Also a number that was typed without the first 0 (as in mailing-core.js): a refusal must not be missed because of it
+function smsPhone(p) {
+  const d = String(p || '').replace(/\D/g, '');
+  return normalizePhone(/^5\d{8}$/.test(d) ? '0' + d : d);
+}
+
 // ---------------- limits (every one is atomic: parallel requests cannot slip past) ----------------
 // One address. An IPv6 customer owns a whole /64, so only that part counts.
 function clientIp(req) {
@@ -476,14 +482,16 @@ async function clubLeave(ctx, b) {
   if (!m) return { ok: true };
   if (Number(m.balance) > 0) throw new HttpError(409, 'נשארו כניסות בכרטיס');
   let key = String(m.phone || '').replace(/\D/g, '');
+  const sms = smsPhone(m.phone), refused = m.mailSms === false || (m.marketingConsent !== true && !!m.consentAt);
   if (key.startsWith('972')) key = '0' + key.slice(3);
   // Two cards with one number: the number stays taken as long as one of them is left
   if (normalizePhone(key) && ((await memberByPhone(ctx, key)) || {}).shared) key = '';
+  // No more marketing SMS. Before the card is deleted, because the refusal is written only on it; when this fails nothing is deleted.
+  // Another card with this number keeps getting messages, unless the one that leaves had refused them.
+  if (sms && (key || refused)) await ctx.fsBlockSms([sms]);
   const base = FS_BASE.split('/v1/')[1];
   if (!(await ctx.fsDeleteMany([base + '/members/' + id, base + '/usageMembers/' + id, base + '/whatsappInvites/' + id, ...(key && key.length <= 20 ? [base + '/phones/' + key] : [])]))) throw new HttpError(500, 'המחיקה נכשלה');
   await forgetHistory(ctx, id);
-  // No more marketing SMS (key is empty when another card still uses the number)
-  if (normalizePhone(key)) await ctx.fsBlockSms(normalizePhone(key)).catch(e => console.error('leave: sms block', e && e.message));
   return { ok: true };
 }
 
@@ -950,6 +958,7 @@ async function mailingMicropay(ctx, req, b) {
   const plus = new Set((await members(add)).filter(agreed).map(m => normalizePhone(m.phone)).filter(p => p && !stop.has(p)));
   // Only adds. The owner's rule: no number ever comes off the master list; "do not send" is skipped when sending.
   const came = await micropayList(ctx, 'add', [...plus]);
+  await ctx.fsBlockSms(came.blocked);   // whoever refused in Micropay is refused here too
   await ctx.fsMasterAdd([...plus]);
   return { added: came.done, already: came.ALREADY_REG, refused: add.length - came.done - came.ALREADY_REG };
 }
@@ -957,6 +966,7 @@ async function mailingMicropay(ctx, req, b) {
 // Owners only (firestore.rules staffOwner(), asked with the caller's own sign-in). Always in two steps: a trial to one phone,
 // and then exactly the text that was tried, once, to the list. It leaves about 5 minutes later, so it can still be cancelled,
 // or at the day and hour that were chosen (at): then it waits here, not in Micropay, and smsPlanned() sends it.
+const SMS_KEEP = 500;   // messages that always stay for the sign-in codes
 const SMS_AHEAD = 11 * 60e3, SMS_WAIT = 6, SMS_FINAL = { done: 'done', empty: 'empty', cancel: 'stopped', stop: 'stopped', error: 'stopped', abort: 'stopped', noMsgLeft: 'noMsgLeft', na: 'missing' };
 const SMS_LOCK = 'smsCampaigns/lock';   // one sending to the list at a time, from any device
 async function mailingSms(ctx, req, b) {
@@ -970,7 +980,12 @@ async function mailingSms(ctx, req, b) {
     return (await r.json()).filter(x => x.document).map(x => ({ ...docData(x.document), id: x.document.name.split('/').pop() }));
   };
   // First, because it is also the permission check
-  const campaigns = () => ask({ from: [{ collectionId: 'smsCampaigns' }], orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }], limit: 100 }), recent = await campaigns();
+  const campaigns = async () => {   // the last ones, and everything that still waits, however long ago it was written
+    const from = [{ collectionId: 'smsCampaigns' }], last = await ask({ from, orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }], limit: 100 });
+    const wait = await ask({ from, where: { fieldFilter: { field: { fieldPath: 'state' }, op: 'EQUAL', value: { stringValue: 'planned' } } } });
+    return [...last, ...wait.filter(w => !last.some(l => l.id === w.id))];
+  };
+  const recent = await campaigns();
   if (!ctx.env.MICROPAY_TOKEN) throw new HttpError(503, 'החיבור למיקרופיי עוד לא הוגדר');
   const id = String(b.id || ''), path = 'smsCampaigns/' + id;
   if (['send', 'cancel'].includes(b.act) && !/^[0-9a-f]{32}$/.test(id)) throw new HttpError(400, 'בקשה לא תקינה');
@@ -1002,6 +1017,7 @@ async function mailingSms(ctx, req, b) {
     if (!ctx.env.MICROPAY_LIST_TOKEN) throw new HttpError(503, 'החיבור למיקרופיי עוד לא הוגדר');
     await hitDay(ctx, 'mailing-sms-add', 30, 'יותר מדי הוספות היום, אפשר להמשיך מחר');
     const had = new Set(await ctx.fsMaster()), came = await micropayList(ctx, 'add', phones);
+    await ctx.fsBlockSms(came.blocked);   // whoever refused in Micropay is refused here too
     await ctx.fsMasterAdd(phones);
     return { added: phones.filter(p => !had.has(p)).length, already: phones.filter(p => had.has(p)).length, blocked: came.BLOCKED };
   }
@@ -1064,7 +1080,8 @@ async function smsDispatch(ctx, ask, id, ready, sendAt) {
   const back = () => ctx.fsUpdate(path, { state: was }).catch(() => {});
   // The sign-in codes use the same balance, so a message that would finish it does not go out
   const credit = await micropaySms(ctx, 'scheduleSms', { act: 'credit' }).then(d => Number(d.credit), () => NaN), need = to.length * smsParts(doc.text);
-  if (credit < need) { await back(); throw new HttpError(409, 'היתרה במיקרופיי לא מספיקה: צריך ' + need.toLocaleString('en-US') + ' הודעות ויש ' + credit.toLocaleString('en-US')); }
+  if (Number.isNaN(credit)) { await back(); throw new HttpError(503, 'לא הצלחנו לבדוק את היתרה במיקרופיי, ולכן ההודעה לא נשלחה. נא לנסות שוב בעוד רגע.'); }
+  if (credit < need + SMS_KEEP) { await back(); throw new HttpError(409, 'היתרה במיקרופיי לא מספיקה: צריך ' + (need + SMS_KEEP).toLocaleString('en-US') + ' הודעות (כולל ' + SMS_KEEP + ' ששמורות לקודי הכניסה) ויש ' + credit.toLocaleString('en-US')); }
   let d;
   try { d = await micropaySms(ctx, 'scheduleSms', { from: ctx.env.MICROPAY_FROM || '', msg: doc.text.replace(/\n/g, '\r'), list: to.join(','), desc: 'club ' + id.slice(0, 8), ...israelTime(sendAt) }); }
   catch (e) {
@@ -1084,8 +1101,8 @@ async function smsPeople(ctx, ask) {
   const off = f => ask({ select: { fields: ['phone', 'consentAt', 'mailSms'].map(x => ({ fieldPath: x })) }, from: [{ collectionId: 'members' }], where: { fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { booleanValue: false } } } });
   const names = c => ask({ select: { fields: [{ fieldPath: '__name__' }] }, from: [{ collectionId: c }] });
   const [stop, noSms, noMail, leave] = await Promise.all([names('smsBlocked'), off('mailSms'), off('marketingConsent'), names('deletionRequests')]);
-  const left = (await Promise.all(leave.map(x => ctx.fsGet('members/' + x.id)))).filter(Boolean);
-  const no = new Set([...stop.map(x => x.id), ...noSms.map(m => m.phone), ...noMail.filter(m => m.consentAt).map(m => m.phone), ...left.map(m => m.phone)].map(normalizePhone).filter(Boolean));
+  const left = await ctx.fsGetMany(leave.map(x => 'members/' + x.id));
+  const no = new Set([...stop.map(x => x.id), ...noSms.map(m => m.phone), ...noMail.filter(m => m.consentAt).map(m => m.phone), ...left.map(m => m.phone)].map(smsPhone).filter(Boolean));
   const master = await ctx.fsMaster(), to = master.filter(p => !no.has(p));
   return { to, skipped: master.length - to.length };
 }
@@ -1141,7 +1158,7 @@ async function micropaySms(ctx, page, params) {
 // → how many were done, and how many Micropay left out and why. Running it again does no harm.
 async function micropayList(ctx, act, phones) {
   if (act !== 'add') throw new Error('the master list is add only');
-  const out = { done: 0, ALREADY_REG: 0, NOT_REG: 0, BLOCKED: 0 };
+  const out = { done: 0, ALREADY_REG: 0, NOT_REG: 0, BLOCKED: 0, blocked: [] };
   if (!phones.length) return out;
   let j;
   try {
@@ -1151,6 +1168,7 @@ async function micropayList(ctx, act, phones) {
   const d = (j && j.data) || {}, n = k => Array.isArray(d[k]) ? d[k].length : 0;
   if (!j || j.status !== 1 || j.message !== 'OK' || n('ACTION_ERROR')) { console.error('micropay list', act, j && j.message, d.description, n('ACTION_ERROR')); throw new HttpError(502, 'מיקרופיי לא השלים את העדכון. אפשר לנסות שוב.'); }
   for (const k of ['ALREADY_REG', 'NOT_REG', 'BLOCKED']) out[k] = n(k);
+  if (out.BLOCKED) out.blocked = [...new Set(d.BLOCKED.map(smsPhone).filter(Boolean))];
   out.done = phones.length - out.ALREADY_REG - out.NOT_REG - out.BLOCKED;
   return out;
 }
@@ -1380,10 +1398,18 @@ class Ctx {
   }
   // The master SMS list, ten docs by the last digit. There is no way to take a number off it, here or in the rules.
   async fsMaster() {
-    const base = FS_BASE.split('/v1/')[1] + '/smsMaster/d', r = await fetch(`${FS_BASE}:batchGet`, { method: 'POST',
-      headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ documents: [...'0123456789'].map(i => base + i) }) });
-    if (!r.ok) throw new Error('fsMaster: ' + r.status);
-    return [...new Set((await r.json()).filter(x => x.found).flatMap(x => docData(x.found).phones || []).map(normalizePhone).filter(Boolean))];
+    return [...new Set((await this.fsGetMany([...'0123456789'].map(i => 'smsMaster/d' + i))).flatMap(d => d.phones || []).map(normalizePhone).filter(Boolean))];
+  }
+  // Many docs in one request → those that exist, each with its id
+  async fsGetMany(paths) {
+    const out = [];
+    for (let i = 0; i < paths.length; i += 400) {
+      const r = await fetch(`${FS_BASE}:batchGet`, { method: 'POST', headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ documents: paths.slice(i, i + 400).map(p => FS_BASE.split('/v1/')[1] + '/' + p) }) });
+      if (!r.ok) throw new Error('fsGetMany: ' + r.status);
+      for (const x of await r.json()) if (x.found) out.push({ ...docData(x.found), id: x.found.name.split('/').pop() });
+    }
+    return out;
   }
   async fsMasterAdd(phones) {
     const by = {}; for (const p of phones) (by[p.slice(-1)] = by[p.slice(-1)] || []).push(p);
@@ -1392,10 +1418,10 @@ class Ctx {
     if (writes.length) await this.fsCommit(writes, 'fsMasterAdd');
   }
   // "Do not send SMS": only the number and the time. One that is already there stays as it is.
-  async fsBlockSms(phone) {
-    if (await this.fsRaw('smsBlocked/972' + phone.slice(1))) return;
-    await this.fsCommit([{ update: { name: FS_BASE.split('/v1/')[1] + '/smsBlocked/972' + phone.slice(1), fields: { why: toFs('manual') } }, currentDocument: { exists: false },
-      updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }], 'fsBlockSms');
+  async fsBlockSms(phones) {
+    const ids = phones.map(p => '972' + p.slice(1)), had = new Set((await this.fsGetMany(ids.map(x => 'smsBlocked/' + x))).map(d => d.id)), fresh = ids.filter(x => !had.has(x));
+    for (let i = 0; i < fresh.length; i += 400) await this.fsCommit(fresh.slice(i, i + 400).map(x => ({ update: { name: FS_BASE.split('/v1/')[1] + '/smsBlocked/' + x, fields: { why: toFs('manual') } }, currentDocument: { exists: false },
+      updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] })), 'fsBlockSms');
   }
   async fsCommit(writes, what) {
     const r = await fetch(FS_BASE.replace(/\/documents$/, '/documents:commit'), { method: 'POST',

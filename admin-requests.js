@@ -39,16 +39,6 @@ function dismissDeletion(memberId) {
     _db.collection('deletionRequests').doc(memberId).delete();
 }
 
-// Whoever leaves gets no more marketing SMS (smsBlocked: the number only). Not when another card still uses the number.
-async function _stopMarketingSms(m) {
-    const p = String(m.phone || '').replace(/\D/g, '').replace(/^(00)?9720?/, '0');
-    if (!/^05\d{8}$/.test(p) || findMemberByPhone(m.phone, m.id)) return;
-    try {
-        const ref = _db.collection('smsBlocked').doc('972' + p.slice(1));
-        if (!(await ref.get()).exists) await ref.set({ at: firebase.firestore.FieldValue.serverTimestamp(), why: 'manual' });
-    } catch (e) { await tellUser(m.name + ' לא נוסף ל"לא לשלוח SMS". כדאי להוסיף את המספר ברשימות דיוור: ' + m.phone); }
-}
-
 async function approveDeletion(memberId) {
     const m = getMembers().find(x => x.id === memberId);
     if (m) {
@@ -56,7 +46,7 @@ async function approveDeletion(memberId) {
         const msg = 'למחוק לצמיתות את ' + m.name + '?' +
             (bal > 0 ? '\n\n⚠️ נשארו לו ' + bal + ' כניסות. ודא שהסדרת איתו את היתרה לפני המחיקה.' : '');
         if (!(await askYes(msg, 'מחיקה'))) return;
-        await _stopMarketingSms(m);
+        if (!(await _stopMarketingSms(m, true))) return;
         _deleteMemberDoc(memberId);   // also clears the phone index and the member's history copy
     }
     _db.collection('deletionRequests').doc(memberId).delete();

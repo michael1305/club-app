@@ -793,8 +793,9 @@ service cloud.firestore {
     // An entry is never changed. Deleting one lets messages out again, so only full staff may do it.
     match /smsBlocked/{phone} {
       allow read: if isAdmin() || mailingStaff();
-      allow list: if contestBot();   // Worker: skips them in every SMS to the list
-      allow create: if (isAdmin() || mailingStaff() || contestBot()) && phone.matches('^9725[0-9]{8}$')
+      allow get: if clubStaff();   // before a card is deleted or its number changed (app.js _stopMarketingSms)
+      allow get, list: if contestBot();   // Worker: skips them in every SMS to the list
+      allow create: if (clubStaff() || mailingStaff() || contestBot()) && phone.matches('^9725[0-9]{8}$')
         && request.resource.data.keys().hasOnly(['at', 'why'])
         && request.resource.data.at == request.time
         && request.resource.data.why in ['manual', 'file'];

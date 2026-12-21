@@ -234,6 +234,18 @@ function _updateMember(id, fields) {
     const local = _members.find(m => m.id === id);
     if (local) Object.assign(local, fields);
 }
+// Before a card is deleted or its number changes: a refusal of SMS is written only on the card, so the number goes to "do not send"
+// (smsBlocked: the number only). Also whoever asked to leave, unless another card uses the number. false = it failed, so do not go on.
+async function _stopMarketingSms(m, leaving) {
+    const p = String(m.phone || '').replace(/\D/g, '').replace(/^(00)?9720?/, '0').replace(/^5/, '05');
+    const refused = m.mailSms === false || (m.marketingConsent !== true && !!m.consentAt);
+    if (!/^05\d{8}$/.test(p) || !(refused || (leaving && !findMemberByPhone(m.phone, m.id)))) return true;
+    try {
+        const ref = _db.collection('smsBlocked').doc('972' + p.slice(1));
+        if (!(await ref.get({ source: 'server' })).exists) await ref.set({ at: firebase.firestore.FieldValue.serverTimestamp(), why: 'manual' });
+        return true;
+    } catch (e) { await tellUser('הפעולה לא בוצעה: ' + m.name + ' ביקש/ה לא לקבל SMS, ולא הצלחנו לשמור את זה. צריך חיבור לאינטרנט, ולנסות שוב.'); return false; }
+}
 function _deleteMemberDoc(id) {
     if (!_db) return;
     const old = getMembers().find(m => m.id === id), pair = _partnerOf(old);
@@ -827,8 +839,8 @@ function showEditMember(id) {
     dateField(document.getElementById('edit-birthdate'));
 }
 
-function updateMember(id) {
-    const member = getMembers().find(m => m.id === id);
+async function updateMember(id) {
+    let member = getMembers().find(m => m.id === id);
     if (!member) return;
 
     const { name, lastName } = readName('edit');
@@ -844,16 +856,22 @@ function updateMember(id) {
 
     const city = readCity('edit-city', 'edit-country');
     if (city === null) return;
+    const email = document.getElementById('edit-email').value.trim(), country = document.getElementById('edit-country').value, photo = pendingPhotoData;
+    if (phone !== member.phone) {
+        if (!(await _stopMarketingSms(member))) return;
+        member = getMembers().find(m => m.id === id);   // the balance may have changed meanwhile
+        if (!member) return;
+    }
     const updated = {
         ...member,
         name,
         lastName,
         phone,
-        email: document.getElementById('edit-email').value.trim(),
+        email,
         city,
-        country: document.getElementById('edit-country').value,
+        country,
         birthDate,
-        photo: pendingPhotoData
+        photo
     };
     _saveMember(updated);
     _logMemberAction(id, memberChanges(member, updated));
@@ -866,6 +884,7 @@ async function deleteMember(id) {
     const m = getMembers().find(x => x.id === id);
     const bal = num(m?.balance), pair = _partnerOf(m);
     if (!(await askYes('למחוק את ' + (m ? m.name : 'המשתתף') + '?' + (bal > 0 ? '\n\n⚠️ נשארו בכרטיס ' + bal + ' כניסות, והן יימחקו יחד איתו.' + (pair ? ' גם ל' + pair.name + ', שמשתף איתו את הכרטיסייה, לא יישארו כניסות.' : '') : '') + (pair && !bal ? '\n\nהכרטיסייה המשותפת עם ' + pair.name + ' תבוטל.' : '') + '\n\nהפעולה לא ניתנת לביטול.', 'מחיקה'))) return;
+    if (m && !(await _stopMarketingSms(m, _delRequests.some(r => r.memberId === id)))) return;
     _deleteMemberDoc(id);
     closeModal();
     showToast('משתתף נמחק');
