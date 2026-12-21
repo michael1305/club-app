@@ -206,7 +206,7 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
     delete global.localStorage; }
   check('mailing: member text is escaped on screen and in Excel', ['esc(p.name)', 'esc(shown(p))', 'esc(p.city)', 'esc(p.joined)', 'esc(p.why)', 'C.safeCell(p.name)', 'C.safeCell(p.city)', 'C.safeCell(p.joined)'].every(s => page.includes(s)));
   check('mailing: opens only after the staff sign-in', page.includes('requireAdmin(') && /<main id="app" hidden>/.test(page)); }
-
+
 // --- 2026-12-20: the owner's mailing report reads through the Worker with a long secret (no login that expires) ---
 { const w = read('contest-api/src/index.js'), f = w.slice(w.indexOf('async function mailingConsenters('), w.indexOf('async function mailingMicropay('));
   check('worker: the mailing report needs the long secret, compared in constant time, after a per-address limit', f.includes("if (!want || want.length < 32) throw new HttpError(503") && f.indexOf("hitIp(ctx, req, 'mailing-report-ip'") < f.indexOf('safeEqual(got, want)') && f.includes("if (!got || !safeEqual(got, want)) throw new HttpError(401"));
@@ -225,7 +225,8 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
       /if \(sms && \(key \|\| refused\)\) await ctx\.fsBlockSms\(\[sms\]\);/.test(lv) && lv.indexOf('fsBlockSms(') < lv.indexOf('fsDeleteMany(') && !/fsBlockSms[^\n]*catch/.test(worker)
       && (app.match(/_deleteMemberDoc\(/g) || []).length === 2 && (rq.match(/_deleteMemberDoc\(/g) || []).length === 1
       && rq.indexOf('if (!(await _stopMarketingSms(m, true))) return;') > 0 && rq.indexOf('if (!(await _stopMarketingSms(m, true))) return;') < rq.indexOf('_deleteMemberDoc(memberId)')
-      && /if \(m && !\(await _stopMarketingSms\(m, [^\n]*\)\)\) return;\r?\n    _deleteMemberDoc\(id\);/.test(app) && /if \(phone !== member\.phone\) \{\r?\n        if \(!\(await _stopMarketingSms\(member\)\)\) return;/.test(app));
+      && /if \(m && !\(await _stopMarketingSms\(m, [^\n]*\)\)\) return;\r?\n    _deleteMemberDoc\(id\);/.test(app) && /const ok = await _stopMarketingSms\(member\);\r?\n        _savingMember = false;\r?\n        if \(!ok\) return;/.test(app) && app.indexOf('if (phone !== member.phone) {') < app.indexOf('await _stopMarketingSms(member)') && app.indexOf('await _stopMarketingSms(member)') < app.indexOf('_saveMember(updated)')
+      && app.includes('if (back.has(m.id) && !(await _stopMarketingSms(m))) return;') && app.indexOf('if (back.has(m.id)') < app.lastIndexOf("batch.set(_db.collection('members').doc(m.id)"));
     check('rules: whoever saves a refusal may also look for it, the Worker included', bl.includes('allow get, list: if contestBot();') && bl.includes('allow get: if clubStaff();') && (bl.match(/allow /g) || []).length === 6);
     check('worker: a refusal in Micropay is copied here, and an SMS to the list leaves a reserve for the sign-in codes', (worker.match(/await ctx\.fsBlockSms\(came\.blocked\);/g) || []).length === 2 && worker.includes('if (Number.isNaN(credit)) { await back();') && worker.includes('if (credit < need + SMS_KEEP) { await back();') && worker.includes('...left.map(m => m.phone)].map(smsPhone)')); }
   check('mailing: texts of sent messages are escaped, and sending to everyone asks first', page.includes("esc(c.text.length > 90") && page.includes("data-stop=\"' + esc(c.id)") && page.indexOf('await askYes(') < page.indexOf("act: 'send'") && !/localStorage|sessionStorage/.test(page)); }

@@ -1101,7 +1101,7 @@ async function smsPeople(ctx, ask) {
   const off = f => ask({ select: { fields: ['phone', 'consentAt', 'mailSms'].map(x => ({ fieldPath: x })) }, from: [{ collectionId: 'members' }], where: { fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { booleanValue: false } } } });
   const names = c => ask({ select: { fields: [{ fieldPath: '__name__' }] }, from: [{ collectionId: c }] });
   const [stop, noSms, noMail, leave] = await Promise.all([names('smsBlocked'), off('mailSms'), off('marketingConsent'), names('deletionRequests')]);
-  const left = await ctx.fsGetMany(leave.map(x => 'members/' + x.id));
+  const left = await ctx.fsGetMany(leave.map(x => 'members/' + x.id), ['phone']);
   const no = new Set([...stop.map(x => x.id), ...noSms.map(m => m.phone), ...noMail.filter(m => m.consentAt).map(m => m.phone), ...left.map(m => m.phone)].map(smsPhone).filter(Boolean));
   const master = await ctx.fsMaster(), to = master.filter(p => !no.has(p));
   return { to, skipped: master.length - to.length };
@@ -1401,11 +1401,11 @@ class Ctx {
     return [...new Set((await this.fsGetMany([...'0123456789'].map(i => 'smsMaster/d' + i))).flatMap(d => d.phones || []).map(normalizePhone).filter(Boolean))];
   }
   // Many docs in one request → those that exist, each with its id
-  async fsGetMany(paths) {
+  async fsGetMany(paths, fields) {
     const out = [];
     for (let i = 0; i < paths.length; i += 400) {
       const r = await fetch(`${FS_BASE}:batchGet`, { method: 'POST', headers: { Authorization: 'Bearer ' + await this.botToken(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ documents: paths.slice(i, i + 400).map(p => FS_BASE.split('/v1/')[1] + '/' + p) }) });
+        body: JSON.stringify({ documents: paths.slice(i, i + 400).map(p => FS_BASE.split('/v1/')[1] + '/' + p), ...(fields ? { mask: { fieldPaths: fields } } : {}) }) });
       if (!r.ok) throw new Error('fsGetMany: ' + r.status);
       for (const x of await r.json()) if (x.found) out.push({ ...docData(x.found), id: x.found.name.split('/').pop() });
     }

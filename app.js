@@ -839,6 +839,7 @@ function showEditMember(id) {
     dateField(document.getElementById('edit-birthdate'));
 }
 
+let _savingMember = false;   // a second tap while the first one still waits for the network
 async function updateMember(id) {
     let member = getMembers().find(m => m.id === id);
     if (!member) return;
@@ -858,7 +859,11 @@ async function updateMember(id) {
     if (city === null) return;
     const email = document.getElementById('edit-email').value.trim(), country = document.getElementById('edit-country').value, photo = pendingPhotoData;
     if (phone !== member.phone) {
-        if (!(await _stopMarketingSms(member))) return;
+        if (_savingMember) return;
+        _savingMember = true;
+        const ok = await _stopMarketingSms(member);
+        _savingMember = false;
+        if (!ok) return;
         member = getMembers().find(m => m.id === id);   // the balance may have changed meanwhile
         if (!member) return;
     }
@@ -2992,6 +2997,9 @@ async function importData(event) {
         try {
             const data = JSON.parse(e.target.result);
             if (_db) {
+                // The file may be older than a refusal of SMS, and it is written over the card
+                const back = new Set((data.members || []).map(m => m.id));
+                for (const m of getMembers()) if (back.has(m.id) && !(await _stopMarketingSms(m))) return;
                 // Parts of up to 300 records / about 4MB: one request may hold only 10MB (the photos)
                 const parts = [];
                 let size = Infinity, n = 0;
