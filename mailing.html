@@ -77,6 +77,16 @@
         <div class="wrap" id="inv-list"></div>
         <details><summary>הנוסח שנשלח</summary><p class="hint" id="inv-text" style="white-space:pre-line;overflow-wrap:anywhere"></p></details>
     </div>
+    <div class="card" id="s-card" hidden>
+        <h2>📤 שליחת SMS לכל הרשימה</h2>
+        <p class="hint">ההודעה יוצאת ממיקרופיי לכל רשימת המאסטר, בלי מי שב"לא לשלוח" או ביטל. קודם שולחים ניסיון לטלפון אחד.</p>
+        <textarea id="s-text" dir="auto" maxlength="1000" aria-label="נוסח ההודעה" style="min-height:130px"></textarea>
+        <p class="hint" id="s-count"></p>
+        <div class="actions"><input class="find" id="s-phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" aria-label="טלפון לניסיון" placeholder="טלפון לניסיון" style="flex:1;min-width:150px;margin:0"><button class="btn" id="s-trial">שליחת ניסיון</button></div>
+        <div class="actions" style="margin-top:12px"><button class="btn red" id="s-send" disabled>📤 שליחה לכל הרשימה</button></div>
+        <p class="msg" id="s-msg" role="status"></p>
+        <div class="wrap" id="s-items" hidden></div>
+    </div>
     <div class="card" id="block-card" hidden>
         <h2 id="b-title">🚫 לא לשלוח SMS</h2>
         <p class="hint">מי שכאן לא יופיע ב"להוספה", ואם הוא עדיין בקובץ של מיקרופיי הוא יופיע ב"להסרה". קודי כניסה ב-SMS ממשיכים להגיע אליו כרגיל.</p>
@@ -108,6 +118,7 @@
 <script src="admin-auth.js?v=21"></script>
 <script src="mailing-core.js?v=9"></script>
 <script src="mailing-store.js?v=1"></script>
+<script src="mailing-sms.js?v=1"></script>
 <script src="mailing-block.js?v=1"></script>
 <script src="mailing-micropay.js?v=1"></script>
 <script>
@@ -214,7 +225,7 @@
         // Older files are allowed, but whoever joined the list since then still looks missing
         const aged = list && new Date(list.oldest).toDateString() !== new Date().toDateString()
             ? (ch === 'whatsapp' ? 'הקובץ הישן מבין השלושה הוא מ־' + when(list.oldest) + '. מי שהצטרף לקהילה' : 'הקובץ הוא מ־' + when(list.oldest) + '. מי שנוסף לרשימה') + ' אחרי זה עדיין יופיע כאן כחסר.' : '';
-        renderStop(); renderInvites();
+        renderStop(); renderInvites(); SMS.show(ch === 'sms');
         const warn = [blocked[ch], aged].filter(Boolean).join(' ');
         $('file-warn').hidden = !warn; $('file-warn').textContent = warn;
         if (!list && group === 'old') group = 'add';
@@ -475,6 +486,7 @@
         busy = false; render(); $('msg').textContent = t;
     });
 
+    const SMS = MailingSms.start(() => _adminApp().auth().currentUser, askYes, esc);
     STORE.guard(_adminApp().auth());
     requireAdmin(async d => {
         db = d; uid = _adminApp().auth().currentUser.uid;

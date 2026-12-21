@@ -770,6 +770,14 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // SMS to the whole list (mailing.html): the text, when, and Micropay's campaign number. Never a phone number.
+    // Only the owners may send, and the Worker checks that by reading this with their own sign-in. Only the Worker writes.
+    match /smsCampaigns/{campaignId} {
+      allow read: if staffOwner();
+      allow get, create, update: if contestBot();
+      allow delete: if false;
+    }
+
     // Numbers that must never get a marketing SMS (mailing.html). The number is the document id; no name is kept.
     // An entry is never changed. Deleting one lets messages out again, so only full staff may do it.
     match /smsBlocked/{phone} {
