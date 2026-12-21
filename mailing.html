@@ -191,9 +191,15 @@
     const when = s => new Date(s).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     const shown = p => ch === 'email' ? p.key : C.showPhone(p.key);
 
+    // WhatsApp shows how many are left to invite, the same number as the invitations box, and goes down with every one sent
+    const inviteLeft = () => invitedReady && !reloading && known.whatsapp ? C.inviteQueue(members, known.whatsapp.ids, invited, lists.whatsapp || null) : null;
+    function renderTabs() {
+        const left = inviteLeft();
+        $('tabs').innerHTML = Object.entries(CH).map(([c, x]) => '<button role="tab" data-ch="' + c + '" aria-selected="' + (c === ch) + '">' + x.icon + ' ' + x.name +
+            (c === 'whatsapp' ? '<b>' + (left ? left.length : '—') + '</b><small>נשאר להזמין<br>רק מישראל' : '<b>' + res[c].add.length + '</b><small>חדשים<br>' + (c === 'sms' ? 'רק ניידים בישראל' : split(res[c].add))) + '</small></button>').join('');
+    }
     function render() {
         Object.keys(CH).forEach(c => { res[c] = C.compare(members, c, markOf(c), lists[c] || null, stop, known[c] && known[c].ids); });
-        $('tabs').innerHTML = Object.entries(CH).map(([c, x]) => '<button role="tab" data-ch="' + c + '" aria-selected="' + (c === ch) + '">' + x.icon + ' ' + x.name + '<b>' + res[c].add.length + '</b><small>חדשים<br>' + (c === 'sms' ? 'רק ניידים בישראל' : split(res[c].add)) + '</small></button>').join('');
         const x = CH[ch], r = res[ch], list = lists[ch];
         $('file-title').textContent = 'השוואה ל' + x.file;
         $('file-hint').textContent = x.hint + ' הקובץ לא עולה לשום מקום. ה' + (ch === 'email' ? 'כתובות' : 'מספרים') + ' שבו, בלי שמות, נשמרים בדפדפן הזה לשבוע, או עד היציאה מהמשרד האחורי.';
@@ -236,11 +242,12 @@
 
     // ---- WhatsApp invitations, one tap each: opens the chat with the text ready, a person presses send ----
     function renderInvites() {
+        renderTabs();
         $('inv-card').hidden = ch !== 'whatsapp'; if (ch !== 'whatsapp') return;
         $('inv-text').textContent = INVITE;
         if (reloading) { $('inv-hint').textContent = 'מרענן את הרשימה…'; $('inv-list').hidden = $('inv-last').hidden = true; return; }
         if (!invitedReady || !known.whatsapp) { $('inv-title').textContent = '💬 הזמנה לקהילה'; $('inv-hint').textContent = 'הרשימה לא נטענה, ולכן אי אפשר לשלוח כרגע. כדאי לרענן.'; $('inv-list').hidden = $('inv-last').hidden = true; return; }
-        const q = C.inviteQueue(members, known.whatsapp.ids, invited, lists.whatsapp || null), day = new Date().toDateString();
+        const q = inviteLeft(), day = new Date().toDateString();
         const today = [...invited.values()].filter(t => new Date(t).toDateString() === day).length;
         $('inv-title').textContent = '💬 הזמנה לקהילה (' + num(q.length) + ')';
         $('inv-hint').textContent = 'כל מי שבישראל, אישר וואטסאפ, לא היה בקהילות נכון ל־' + when(known.whatsapp.at) + ' ועוד לא הוזמן. "שליחה" פותחת את השיחה עם הנוסח מוכן, ושם לוחצים שלח. היום סומנו ' + num(today) + '.';
