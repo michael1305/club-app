@@ -106,7 +106,7 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=21"></script>
-<script src="mailing-core.js?v=7"></script>
+<script src="mailing-core.js?v=8"></script>
 <script src="mailing-store.js?v=1"></script>
 <script src="mailing-block.js?v=1"></script>
 <script src="mailing-micropay.js?v=1"></script>
@@ -242,7 +242,7 @@
         const q = C.inviteQueue(members, known.whatsapp.ids, invited, lists.whatsapp || null), day = new Date().toDateString();
         const today = [...invited.values()].filter(t => new Date(t).toDateString() === day).length;
         $('inv-title').textContent = '💬 הזמנה לקהילה (' + num(q.length) + ')';
-        $('inv-hint').textContent = 'כל מי שאישר וואטסאפ, לא היה בקהילות נכון ל־' + when(known.whatsapp.at) + ' ועוד לא הוזמן. "שליחה" פותחת את השיחה עם הנוסח מוכן, ושם לוחצים שלח. היום סומנו ' + num(today) + '.';
+        $('inv-hint').textContent = 'כל מי שבישראל, אישר וואטסאפ, לא היה בקהילות נכון ל־' + when(known.whatsapp.at) + ' ועוד לא הוזמן. "שליחה" פותחת את השיחה עם הנוסח מוכן, ושם לוחצים שלח. היום סומנו ' + num(today) + '.';
         $('inv-last').hidden = !justNow.length;
         $('inv-last').innerHTML = justNow.filter((p, i) => i < 5 || p.saving).map(p => '<div class="inv"><span>' + (p.saving ? '⏳ ' : '✓ ') + esc(p.name) + '<small>' + (p.saving ? 'שומר, לא לסגור את הדף' : 'סומן כנשלח') + '</small></span><button class="btn" data-undo="' + esc(p.id) + '"' + (p.saving ? ' disabled' : '') + '>↩ לא נשלח</button></div>').join('');
         $('inv-list').hidden = false;

@@ -49,5 +49,6 @@ t('invitations: a second card with the same phone is not invited again', () => a
 t('invitations: a newer community file chosen on the page counts too', () => assert.equal(C.inviteQueue([m(1, { id: 'a' })], new Set(), new Map(), C.readList([{ name: 'x', rows: [['טלפון'], ['0500000001']] }], 'whatsapp')).length, 0));
 t('invitations: a new card with the phone of a community member is not invited', () => assert.equal(C.inviteQueue([m(1, { id: 'a', consentAt: OLD }), m(1, { id: 'b' })], new Set(['a']), new Map()).length, 0));
 t('invitations: two cards with one phone show once', () => assert.equal(C.inviteQueue([m(1, { id: 'a' }), m(1, { id: 'b' })], new Set(), new Map()).length, 1));
+t('invitations: people abroad are not shown', () => assert.deepEqual(C.inviteQueue([m(1, { id: 'a' }), m(2, { id: 'b', phone: '+34600000003', country: 'ספרד' })], new Set(), new Map()).map(p => p.id), ['a']));
 t('invitations: the link holds only digits and the text', () => assert.equal(C.inviteLink('972500000001', 'א&b'), 'https://wa.me/972500000001?text=%D7%90%26b'));
 console.log(n + ' checks passed');
