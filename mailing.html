@@ -341,7 +341,7 @@
         $('block-card').hidden = ch !== 'sms'; if (ch !== 'sms') return;
         $('b-title').textContent = '🚫 לא לשלוח SMS' + (stopReady ? ' (' + num(stop.size) + ')' : '');
         $('b-form').hidden = $('b-all').hidden = !stopReady;
-        if (!stopReady || kinds) $('block-card').open = true;
+        if (!stopReady) $('block-card').open = true;
         if (!stopReady) { $('b-msg').textContent = 'הרשימה לא נטענה, ולכן אי אפשר להוריד או לסמן את רשימת ה-SMS. כדאי לרענן.'; return; }
         if (!kinds && lists.sms && refused !== lists.sms) offer(new Map([['הוסרו או לא קיימים, לפי הקובץ שנבחר למעלה', lists.sms.removed]]), true);
         renderKinds();
@@ -356,6 +356,7 @@
     function offer(map, auto) {
         const l = [...map].map(([name, set]) => ({ name, phones: [...set].filter(p => C.isIL(p) && !stop.has(p)), on: auto || C.DEAD.test(name) })).filter(x => x.phones.length);
         kinds = l.length ? l : null;
+        if (kinds) $('block-card').open = true;   // a new question is never left behind a closed line
     }
     const chosen = () => [...new Set((kinds || []).filter(x => x.on).flatMap(x => x.phones))];
     function renderKinds() {
