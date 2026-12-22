@@ -9,7 +9,7 @@
         return !n ? 0 : n <= (wide ? 70 : 140) ? 1 : Math.ceil(n / (wide ? 67 : 134));
     }
     const STATE = { sending: 'נשלחת למיקרופיי…', planned: 'מתוזמנת', missed: '⚠️ לא נשלחה בזמן, צריך לשלוח מחדש', scheduled: 'ממתינה', running: 'נשלחת עכשיו', done: '✓ נשלחה', empty: 'לא נמצאו מספרים ברשימה', stopped: 'נעצרה באמצע', noMsgLeft: 'נעצרה: נגמרה היתרה במיקרופיי', cancelled: 'בוטלה', missing: '⚠️ לא נמצאה במיקרופיי. אולי בוטלה שם', unknown: '⚠️ לא ידוע אם נשלחה, צריך לבדוק במיקרופיי' };
-    function start(user, askYes, esc, phonesIn, readFile) {
+    function start(user, askYes, esc, phonesIn, readFile, joined) {   // joined: { undecided(): how many wait for a decision, done(): the new ones are on the list now }
         const $ = id => document.getElementById(id), num = n => Number(n).toLocaleString('he-IL');
         let allowed = null, busy = false, tried = null, credit = null, items = [], timer = 0, visible = false, later = false, people = null;   // tried: { id, text }
         async function call(body) {
@@ -21,12 +21,14 @@
             if (!r.ok) throw Object.assign(new Error(j.error || 'הפעולה נכשלה. אפשר לנסות שוב.'), { status: r.status });
             return j;
         }
+        const news = n => n === 1 ? 'חבר חדש אחד ייכנס' : num(n) + ' חברים חדשים ייכנסו';
         const text = () => $('s-text').value.replace(/\r\n?/g, '\n').trim();
         const hour = ms => new Date(ms).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
         function draw() {
             $('s-card').hidden = !(visible && allowed); if ($('s-card').hidden) return;
-            const t = text(), n = parts(t);
-            $('s-people').textContent = !people ? '' : people.people ? 'תישלח ל־' + num(people.people) + ' אנשים. ' + num(people.skipped) + ' מהמאסטר לא יקבלו.' : 'רשימת המאסטר עוד לא נטענה, ולכן אי אפשר לשלוח לכולם.';
+            const t = text(), n = parts(t), waits = items.filter(c => c.state === 'planned' || (c.state === 'scheduled' && c.sendAt > Date.now())).length;
+            $('s-wait').textContent = waits ? (waits === 1 ? 'הודעה אחת ממתינה' : waits + ' הודעות ממתינות') : '';
+            $('s-people').textContent = !people ? '' : people.people ? 'תישלח ל־' + num(people.people) + ' אנשים. ' + num(people.skipped) + ' מהמאסטר לא יקבלו.' + (people.fresh ? ' ' + news(people.fresh) + ' למאסטר לבד, לפני השליחה.' : '') : 'רשימת המאסטר עוד לא נטענה, ולכן אי אפשר לשלוח לכולם.';
             $('s-count').textContent = num(t.length) + ' תווים. ' + (n > 1 ? 'כל אדם נחשב ל־' + n + ' הודעות בחיוב.' : 'כל אדם נחשב להודעה אחת בחיוב.') + (people && people.people && n ? ' בסך הכול ' + num(people.people * n) + ' הודעות.' : '') + (credit === null ? '' : ' היתרה במיקרופיי: ' + num(credit) + ' הודעות.');
             $('s-trial').disabled = $('s-add').disabled = $('s-pick').disabled = busy; $('s-text').disabled = busy;
             $('s-send').disabled = busy || !tried || tried.text !== t || (people && !people.people) || (later && !$('s-at').value);
@@ -42,8 +44,8 @@
             clearTimeout(timer);
             if (items.some(c => ['planned', 'scheduled', 'running', 'sending'].includes(c.state) && c.sendAt - Date.now() < 15 * 60e3)) timer = setTimeout(() => { if (visible && !busy && !document.hidden) load(); else draw(); }, 30e3);
         }
-        async function load(count) {
-            try { const j = await call({ act: 'list', ...(count || !people ? { people: true } : {}) }); if (j.people !== undefined) people = { people: j.people, skipped: j.skipped }; allowed = true; credit = j.credit; items = j.items || []; }
+        async function load() {   // the people are counted only when the box is open
+            try { const j = await call({ act: 'list', ...($('s-card').open && !people ? { people: true } : {}) }); if (j.people !== undefined) people = { people: j.people, skipped: j.skipped, fresh: j.fresh || 0 }; allowed = true; credit = j.credit; items = j.items || []; }
             catch (e) { if (e.status === 403 || e.status === 401) allowed = false; else if (allowed) $('s-msg').textContent = e.message; else allowed = null; }
             draw();
         }
@@ -70,10 +72,11 @@
             if (later && !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(at)) return;
             const day = at && new Date(at + 'Z').toLocaleString('he-IL', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
             const clock = at ? at.slice(11) : new Date().toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }), h = parseInt(clock, 10), late = h < 8 || h >= 21 ? 'שים לב, ' + (at ? 'ההודעה תצא בשעה ' : 'השעה בישראל עכשיו ') + clock + '.\n\n' : '';
-            if (!(await askYes(late + (at ? 'לתזמן את ההודעה לכל רשימת המאסטר? היא תצא ב' + day + ' לפי שעון ישראל, ועד אז אפשר לבטל.' : 'לשלוח את ההודעה ' + (people ? 'ל־' + num(people.people) + ' אנשים' : 'לכל רשימת המאסטר') + '? היא תצא בעוד כ־5 דקות, ועד אז אפשר לבטל.') + '\n\n' + x.text, at ? 'תזמון לכולם' : 'שליחה לכולם'))) return;
+            if (!(await askYes(late + (at ? 'לתזמן את ההודעה לכל רשימת המאסטר? היא תצא ב' + day + ' לפי שעון ישראל, ועד אז אפשר לבטל.' : 'לשלוח את ההודעה ' + (people ? 'ל־' + num(people.people) + ' אנשים' : 'לכל רשימת המאסטר') + '? היא תצא בעוד כ־5 דקות, ועד אז אפשר לבטל.') + (people && people.fresh ? ' לפני כן ' + news(people.fresh) + ' למאסטר.' : '') +
+                (joined.undecided() ? ' שים לב, ' + (joined.undecided() === 1 ? 'אחד שב"להחלטה" לא ייכנס' : num(joined.undecided()) + ' שב"להחלטה" לא ייכנסו') + ' ולא יופיע שוב, כדאי לבדוק קודם.' : '') + '\n\n' + x.text, at ? 'תזמון לכולם' : 'שליחה לכולם'))) return;
             if (busy || tried !== x) return;
             tried = null;   // one try, one sending
-            act('שולח למיקרופיי…', async () => { const r = await call({ act: 'send', id: x.id, ...(at ? { at } : {}) }); return 'ההודעה תצא ב' + hour(r.sendAt) + '. ' + (r.cancel ? 'עד אז אפשר לבטל כאן למטה.' : '⚠️ לא לשלוח שוב. ביטול אפשרי רק באתר של מיקרופיי.'); });
+            act('מוסיף את החדשים ושולח למיקרופיי…', async () => { const r = await call({ act: 'send', id: x.id, ...(at ? { at } : {}) }); people = null; if (r.added !== undefined) await joined.done(); return (r.added ? 'נוספו למאסטר ' + num(r.added) + ' חדשים ✓ ' : '') + 'ההודעה תצא ב' + hour(r.sendAt) + '. ' + (r.cancel ? 'עד אז אפשר לבטל כאן למטה.' : '⚠️ לא לשלוח שוב. ביטול אפשרי רק באתר של מיקרופיי.'); });
         });
         // More numbers for the master list. local: 9725… → 05…
         async function addAll(phones, bad) {
@@ -96,7 +99,8 @@
             const b = e.target.closest('[data-stop]'); if (!b) return;
             act('מבטל…', async () => { await call({ act: 'cancel', id: b.dataset.stop }); return 'השליחה בוטלה ✓ שום הודעה לא יצאה.'; });
         });
-        return { show(on) { const first = on && !visible; visible = on; draw(); if (first && allowed !== false && !busy) load(true); } };
+        $('s-card').addEventListener('toggle', () => { if ($('s-card').open && !people && !busy) load(); });
+        return { show(on) { const first = on && !visible; visible = on; if (first) people = null; draw(); if (first && allowed !== false && !busy) load(); }, recount() { people = null; if (visible && allowed && !busy) load(); } };
     }
     const api = { start, parts };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MailingSms = api;

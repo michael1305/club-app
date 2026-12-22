@@ -966,6 +966,7 @@ async function mailingMicropay(ctx, req, b) {
 // Owners only (firestore.rules staffOwner(), asked with the caller's own sign-in). Always in two steps: a trial to one phone,
 // and then exactly the text that was tried, once, to the list. It leaves about 5 minutes later, so it can still be cancelled,
 // or at the day and hour that were chosen (at): then it waits here, not in Micropay, and smsPlanned() sends it.
+// Club members who agreed and are not on the master list yet are added first, by themselves (smsJoin), and get the message too.
 const SMS_KEEP = 500;   // messages that always stay for the sign-in codes
 const SMS_AHEAD = 11 * 60e3, SMS_WAIT = 6, SMS_FINAL = { done: 'done', empty: 'empty', cancel: 'stopped', stop: 'stopped', error: 'stopped', abort: 'stopped', noMsgLeft: 'noMsgLeft', na: 'missing' };
 const SMS_LOCK = 'smsCampaigns/lock';   // one sending to the list at a time, from any device
@@ -1006,7 +1007,7 @@ async function mailingSms(ctx, req, b) {
     }
     // How many people a message would go to now (asked once, when the screen opens)
     const people = b.people === true ? await smsPeople(ctx, ask) : null;
-    return { credit: Number.isFinite(credit) ? credit : null, items, ...(people ? { people: people.to.length, skipped: people.skipped } : {}) };
+    return { credit: Number.isFinite(credit) ? credit : null, items, ...(people ? { people: people.master ? people.to.length + people.fresh.length : 0, skipped: people.skipped, fresh: people.fresh.length } : {}) };
   }
 
   // More people for the master list: into Micropay's list and into the copy here, so both stay the same. Running it again does no harm.
@@ -1049,8 +1050,10 @@ async function mailingSms(ctx, req, b) {
       if ((await campaigns()).some(c => c.id !== id && ['planned', 'sending', 'scheduled', 'unknown'].includes(c.state) && Math.abs(c.sendAt - sendAt) < 15 * 60e3)) throw new HttpError(409, 'כבר יש הודעה לכל הרשימה בערך באותה שעה. צריך הפרש של רבע שעה לפחות.');
       const tried = d => d.state === 'trial' && Date.now() - d.createdAt < 864e5, none = () => new HttpError(409, 'צריך לשלוח קודם הודעת ניסיון. ניסיון תקף ליממה, ולשליחה אחת.');
       if (sendAt - Date.now() > SMS_AHEAD) {
+        if (!tried((await ctx.fsGet(path)) || {})) throw none();
+        const { added } = await smsJoin(ctx, await smsPeople(ctx, ask));   // whoever joins the club until then is added when it goes out
         if (!(await ctx.fsTake(path, d => (tried(d) ? { ...d, state: 'planned', sendAt, startedAt: Date.now() } : null)))) throw none();
-        return { sendAt, cancel: true };
+        return { sendAt, cancel: true, added };
       }
       const r = await smsDispatch(ctx, ask, id, tried, sendAt);
       if (!r) throw none();
@@ -1071,13 +1074,15 @@ async function mailingSms(ctx, req, b) {
 }
 // Takes the campaign (so nothing can send it twice) and hands it to Micropay for everyone but the refusals → null when it is not ready
 async function smsDispatch(ctx, ask, id, ready, sendAt) {
-  const path = 'smsCampaigns/' + id, { to } = await smsPeople(ctx, ask);
-  if (!to.length) throw new HttpError(503, 'רשימת המאסטר עוד לא נטענה, ולכן לא נשלחה שום הודעה');
-  if (to.length > 10000) throw new HttpError(409, 'ברשימה יותר מ־10,000 מספרים, וצריך להתאים את השליחה לפני ששולחים');   // Micropay's limit for one sending
+  const path = 'smsCampaigns/' + id, people = await smsPeople(ctx, ask);
+  if (!people.to.length) throw new HttpError(503, NO_MASTER);
+  if (people.to.length + people.fresh.length > 10000) throw new HttpError(409, 'ברשימה יותר מ־10,000 מספרים, וצריך להתאים את השליחה לפני ששולחים');   // Micropay's limit for one sending
   let was = '';
   const doc = await ctx.fsTake(path, d => (ready(d) ? (was = d.state, { ...d, state: 'sending', sendAt, startedAt: Date.now() }) : null));
   if (!doc) return null;
   const back = () => ctx.fsUpdate(path, { state: was }).catch(() => {});
+  let to, added;
+  try { ({ to, added } = await smsJoin(ctx, people)); } catch (e) { await back(); throw e; }   // not updated: not sent
   // The sign-in codes use the same balance, so a message that would finish it does not go out
   const credit = await micropaySms(ctx, 'scheduleSms', { act: 'credit' }).then(d => Number(d.credit), () => NaN), need = to.length * smsParts(doc.text);
   if (Number.isNaN(credit)) { await back(); throw new HttpError(503, 'לא הצלחנו לבדוק את היתרה במיקרופיי, ולכן ההודעה לא נשלחה. נא לנסות שוב בעוד רגע.'); }
@@ -1091,20 +1096,34 @@ async function smsDispatch(ctx, ask, id, ready, sendAt) {
   }
   // Without the campaign number it cannot be cancelled from here, so the page has to say so
   for (let i = 0; i < 3; i++) {
-    try { await ctx.fsUpdate(path, { state: 'scheduled', taskId: String(d.taskId || ''), sendAt }); return { sendAt, cancel: !!d.taskId }; }
+    try { await ctx.fsUpdate(path, { state: 'scheduled', taskId: String(d.taskId || ''), sendAt }); return { sendAt, cancel: !!d.taskId, added }; }
     catch (e) { console.error('sms campaign not recorded', d.taskId, e && e.message); }
   }
-  return { sendAt, cancel: false };
+  return { sendAt, cancel: false, added };
 }
-// Who must not get it: the "do not send" list, whoever turned SMS off or took the consent back, and whoever asked to leave
+const NO_MASTER = 'רשימת המאסטר עוד לא נטענה, ולכן לא נשלחה שום הודעה';
+// The new ones go into the master list, in Micropay and here, before a message goes out → everyone it goes to. Never on an empty list.
+async function smsJoin(ctx, { to, fresh, master }) {
+  if (!master) throw new HttpError(503, NO_MASTER);
+  if (!fresh.length) return { to, added: 0 };
+  if (!ctx.env.MICROPAY_LIST_TOKEN) throw new HttpError(503, 'החיבור למיקרופיי עוד לא הוגדר');
+  const came = await micropayList(ctx, 'add', fresh), no = new Set(came.blocked);
+  await ctx.fsBlockSms(came.blocked);   // whoever refused in Micropay is refused here too
+  await ctx.fsMasterAdd(fresh);
+  const more = fresh.filter(p => !no.has(p));
+  return { to: [...to, ...more], added: more.length };
+}
+// Who must not get it: the "do not send" list, whoever turned SMS off or took the consent back, and whoever asked to leave.
+// fresh: club members who agreed to SMS (the same rule as mailingMicropay) and are not on the master list yet
 async function smsPeople(ctx, ask) {
-  const off = f => ask({ select: { fields: ['phone', 'consentAt', 'mailSms'].map(x => ({ fieldPath: x })) }, from: [{ collectionId: 'members' }], where: { fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { booleanValue: false } } } });
+  const cards = (f, is) => ask({ select: { fields: ['phone', 'consentAt', 'consentText', 'mailSms'].map(x => ({ fieldPath: x })) }, from: [{ collectionId: 'members' }], where: { fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { booleanValue: is } } } });
   const names = c => ask({ select: { fields: [{ fieldPath: '__name__' }] }, from: [{ collectionId: c }] });
-  const [stop, noSms, noMail, leave] = await Promise.all([names('smsBlocked'), off('mailSms'), off('marketingConsent'), names('deletionRequests')]);
+  const [stop, noSms, noMail, leave, yes] = await Promise.all([names('smsBlocked'), cards('mailSms', false), cards('marketingConsent', false), names('deletionRequests'), cards('marketingConsent', true)]);
   const left = await ctx.fsGetMany(leave.map(x => 'members/' + x.id), ['phone']);
   const no = new Set([...stop.map(x => x.id), ...noSms.map(m => m.phone), ...noMail.filter(m => m.consentAt).map(m => m.phone), ...left.map(m => m.phone)].map(smsPhone).filter(Boolean));
   const master = await ctx.fsMaster(), to = master.filter(p => !no.has(p));
-  return { to, skipped: master.length - to.length };
+  const had = new Set(master), fresh = [...new Set(yes.filter(m => m.mailSms !== false && /SMS/i.test(m.consentText || '')).map(m => smsPhone(m.phone)))].filter(p => p && !had.has(p) && !no.has(p));
+  return { to, fresh, skipped: master.length - to.length, master: master.length };
 }
 // Every 5 minutes: hands the messages that were set for later to Micropay, about 10 minutes ahead. The refusals are read then, not on
 // the day it was planned. A failed try is repeated on the next round; more than half an hour late it is given up, and the page says so.

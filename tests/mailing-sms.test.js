@@ -20,7 +20,7 @@ global.fetch = async (url, o = {}) => {
     if (noRefusals) return j({}, 500);
     if (col === 'smsBlocked') return wrap(col, [['972500000009', {}]]);
     if (col === 'deletionRequests') return wrap(col, [['d', {}]]);
-    if (f.op === 'EQUAL') return wrap(col, Object.entries(MEMBERS).filter(([, m]) => m[f.field.fieldPath] && m[f.field.fieldPath].booleanValue === false));
+    if (f.op === 'EQUAL') return wrap(col, Object.entries(MEMBERS).filter(([, m]) => m[f.field.fieldPath] && m[f.field.fieldPath].booleanValue === f.value.booleanValue));
     return wrap(col, f.value.arrayValue.values.map(v => v.referenceValue.split('/').pop()).map(i => [i, MEMBERS[i]]));
   }
   if (url.includes('signInWithPassword')) return j({ idToken: 'bot', expiresIn: '3600' });
@@ -90,6 +90,22 @@ global.fetch = async (url, o = {}) => {
   await t('Micropay says no: its details stay on the server', async () => { const id = await trial(), r = await run({ act: 'send', id }, (p, b, j) => p === 'scheduleSms.php' && b.act !== 'credit' ? j({ status: 0, message: 'ERROR', data: { description: 'secret detail' } }) : good(p, b, j)); assert.strictEqual(r.s, 502); assert(!JSON.stringify(r.b).includes('secret')); assert.strictEqual(state(id), 'trial'); });
   await t('cancel before it leaves; after that it cannot be cancelled', async () => { const id = await trial(); await run({ act: 'send', id }); const no = await run({ act: 'cancel', id }, (p, b, j) => j({ status: 0, message: 'ERROR' })); assert.strictEqual(no.s, 409); assert.strictEqual(state(id), 'scheduled'); const r = await run({ act: 'cancel', id }); assert.strictEqual(r.s, 200); assert.deepStrictEqual(calls[0], ['taskStatus.php', { token: 'SMS', act: 'del', tid: '77' }]); assert.strictEqual(state(id), 'cancelled'); assert.strictEqual((await run({ act: 'cancel', id })).s, 409); });
   await t('the list shows the balance and what happened, without trials or campaign numbers', async () => { const id = await trial(); await run({ act: 'send', id }); await trial(); docs[id].fields.sendAt = { integerValue: String(Date.now() - 1000) }; const r = await run({ act: 'list' }); assert.strictEqual(r.b.credit, 90000); assert.deepStrictEqual(r.b.items.map(c => [c.id, c.state]), [[id, 'done']]); assert(!JSON.stringify(r.b).includes('77"')); });
+  // ---- new club members who agreed go onto the master list by themselves, before a message goes out ----
+  const YES = { marketingConsent: B(true), consentText: S('וואטסאפ, SMS ודוא"ל'), consentAt: S('x') };
+  const NEW = { n1: { phone: S('0500000021'), ...YES }, n2: { phone: S('50-0000022'), ...YES }, n2b: { phone: S('0500000022'), ...YES }, old: { phone: S('0500000003'), ...YES }, no1: { phone: S('0500000023'), ...YES, mailSms: B(false) }, no2: { phone: S('0500000024'), ...YES, consentText: S('דוא"ל') }, no3: { phone: S('0500000009'), ...YES }, no4: { phone: S('+34600000003'), ...YES }, no5: { phone: S('0500000001'), ...YES } };
+  const withNew = async f => { Object.assign(MEMBERS, NEW); kept = []; blocked = []; try { await f(); } finally { Object.keys(NEW).forEach(k => delete MEMBERS[k]); } };
+  const added = l => l.filter(c => c[0] === 'poolMembers.php');
+  await t('new members who agreed are added first, and only then the message goes out, to them too', () => withNew(async () => {
+    const id = await trial(); assert.deepStrictEqual(calls.map(c => c[0]), ['scheduleSms.php']);
+    const l = await run({ act: 'list', people: true }); assert.deepStrictEqual([l.b.people, l.b.fresh], [5, 2]); assert.strictEqual(calls.length + kept.length, 0);
+    const r = await run({ act: 'send', id }); assert.strictEqual(r.s, 200); assert.strictEqual(r.b.added, 2);
+    assert.deepStrictEqual(calls.map(c => c[0]), ['poolMembers.php', 'scheduleSms.php']); assert.deepStrictEqual(calls[0][1], { token: 'LIST', pid: '1353242', act: 'add', list: '0500000021,0500000022' });
+    assert.strictEqual(calls[1][1].list, '0500000003,0500000005,0500000006,0500000021,0500000022'); assert.deepStrictEqual(kept.sort(), ['0500000021', '0500000022']);
+  }));
+  await t('the new ones could not be added: the message does not go out, and the trial stays good', () => withNew(async () => { const bad = (p, b, j) => p === 'poolMembers.php' ? j({ status: 0, message: 'ERROR' }) : good(p, b, j), id = await trial(); for (const at of [undefined, new Date(Date.now() + 864e5).toLocaleString('sv-SE', { timeZone: 'Asia/Jerusalem' }).slice(0, 16).replace(' ', 'T')]) { const r = await run({ act: 'send', id, ...(at ? { at } : {}) }, bad); assert.strictEqual(r.s, 502); assert.deepStrictEqual(calls.map(c => c[0]), ['poolMembers.php']); assert.strictEqual(state(id), 'trial'); assert.strictEqual(kept.length, 0); } }));
+  await t('a new one who refused in Micropay does not get it, and is refused here too', () => withNew(async () => { const id = await trial(), r = await run({ act: 'send', id }, (p, b, j) => p === 'poolMembers.php' ? j({ status: 1, message: 'OK', data: { BLOCKED: ['0500000021'] } }) : good(p, b, j)); assert.strictEqual(r.b.added, 1); assert(!calls[1][1].list.includes('0500000021') && calls[1][1].list.includes('0500000022')); assert.deepStrictEqual(blocked, ['972500000021']); }));
+  await t('an empty master list is never filled by a sending', () => withNew(async () => { const id = await trial(); master = []; const l = await run({ act: 'list', people: true }), r = await run({ act: 'send', id }); master = MASTER; assert.strictEqual(l.b.people, 0); assert.strictEqual(r.s, 503); assert.strictEqual(calls.length + kept.length, 0); assert.strictEqual(state(id), 'trial'); }));
+  await t('without a trial nobody is added', () => withNew(async () => { for (const at of [{}, { at: new Date(Date.now() + 864e5).toLocaleString('sv-SE', { timeZone: 'Asia/Jerusalem' }).slice(0, 16).replace(' ', 'T') }]) { assert.strictEqual((await run({ act: 'send', id: 'c'.repeat(32), ...at })).s, 409); assert.strictEqual(calls.length + kept.length, 0); } }));
   // ---- set for later ----
   const il = ms => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Asia/Jerusalem' }).slice(0, 16).replace(' ', 'T');
   const tick = async (shift, mp = good) => { calls = []; sms = mp; cron = true; const real = Date.now; Date.now = () => real() + shift; try { await worker.scheduled({}, ENV); } finally { Date.now = real; cron = false; } return calls; };
@@ -102,6 +118,11 @@ global.fetch = async (url, o = {}) => {
     const p = c[0][1]; assert.strictEqual(p.dy + p.dm + p.dd + p.dh + p.di, il(Number(val(docs[id].fields.sendAt))).replace(/\D/g, '')); assert.strictEqual(p.msg, TEXT.replace('\n', '\r'));
     assert.strictEqual(state(id), 'scheduled'); assert.strictEqual((await tick(DAY - 4 * 60e3)).length, 0);
   });
+  await t('set for later: the new ones are added at once, and whoever joins until then is added when it goes out', () => withNew(async () => {
+    const id = await trial(), r = await run({ act: 'send', id, at: il(Date.now() + DAY) }); assert.strictEqual(r.s, 200); assert.strictEqual(r.b.added, 2); assert.deepStrictEqual(calls.map(c => c[0]), ['poolMembers.php']);
+    MEMBERS.late = { phone: S('0500000031'), ...YES }; master = [...MASTER, '0500000021', '0500000022']; const c = await tick(DAY - 9 * 60e3); delete MEMBERS.late; master = MASTER;
+    assert.strictEqual(added(c)[0][1].list, '0500000031'); assert.deepStrictEqual(c.map(x => x[0]), ['poolMembers.php', 'scheduleSms.php']); assert(c[1][1].list.endsWith('0500000021,0500000022,0500000031')); assert.strictEqual(state(id), 'scheduled');
+  }));
   await t('two rounds at the same moment hand it over once', async () => { await plan(); calls = []; sms = good; cron = true; const real = Date.now; Date.now = () => real() + DAY - 9 * 60e3; await Promise.all([worker.scheduled({}, ENV), worker.scheduled({}, ENV)]); Date.now = real; cron = false; assert.strictEqual(calls.filter(c => c[0] === 'scheduleSms.php').length, 1); });
   await t('a planned message can be cancelled, and then never goes out', async () => { const id = await plan(), r = await run({ act: 'cancel', id }); assert.strictEqual(r.s, 200); assert.strictEqual(calls.length, 0); assert.strictEqual(state(id), 'cancelled'); assert.strictEqual((await tick(DAY - 5 * 60e3)).length, 0); });
   await t('a round that could not read the refusals is tried again, and nothing goes out meanwhile', async () => { const id = await plan(); noRefusals = true; const c = await tick(DAY - 10 * 60e3); noRefusals = false; assert.strictEqual(c.length, 0); assert.strictEqual(state(id), 'planned'); await tick(DAY - 5 * 60e3); assert.strictEqual(state(id), 'scheduled'); });
