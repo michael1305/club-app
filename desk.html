@@ -100,22 +100,24 @@
                 <p class="note" id="m-note" hidden></p>
             </section>
             <section class="card" id="c-enter">
-                <h2>כניסה</h2>
+                <h2 id="enter-title">כניסה</h2>
                 <div class="two">
                     <button class="b green" type="button" data-enter="single">יחיד<br>(כניסה אחת)</button>
                     <button class="b green" type="button" data-enter="couple">זוג<br>(2 כניסות)</button>
                 </div>
+                <button class="link" id="skip-btn" type="button" hidden>החבר לא נכנס עכשיו</button>
             </section>
             <section class="card" id="c-sell" hidden>
                 <button class="b" id="sell-btn" type="button" style="margin-top:0">💳 רכישת כרטיסייה</button>
                 <div id="sell-box" hidden>
-                    <h2>רכישת כרטיסייה</h2>
+                    <h2>שלב 1 מתוך 2: איך שולם?</h2>
                     <p class="hint" id="sell-text" style="margin:0"></p>
                     <label class="check"><input type="checkbox" id="sell-invoice"> מעוניין בחשבונית</label>
                     <div class="two">
                         <button class="b red" type="button" data-sell="cash">שולם במזומן</button>
                         <button class="b red" type="button" data-sell="credit">שולם באשראי</button>
                     </div>
+                    <button class="link" id="sell-cancel" type="button">ביטול הרכישה</button>
                 </div>
             </section>
             <button class="b" id="next-btn" type="button">→ לחבר הבא</button>
@@ -156,13 +158,13 @@
             const send = ['enter', 'sell'].includes(data.act) ? { ...data, rid: [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('') } : data;
             try {
                 for (;;) {
-                    try { show(await call(send), doneText); return true; }
+                    try { const v = await call(send); show(v, doneText, data.act === 'sell' ? 2 : 0); return true; }
                     catch (e) {
                         if (e.lost && await askYes(e.message + '.\n\nלנסות שוב? הפעולה לא תירשם פעמיים.', 'לנסות שוב')) continue;
                         if (!e.lost) await tellUser(e.message);
                         if (e.status === 401 || e.status === 403) { location.reload(); return false; }
                         if (e.status === 410) next();
-                        else if (member && data.ticket) { try { show(await call({ act: 'view', ticket: member.ticket })); } catch (x) { next(); } }
+                        else if (member && data.ticket) { const at = step === 2 ? 2 : 0; try { show(await call({ act: 'view', ticket: member.ticket }), '', at); } catch (x) { next(); } }
                         if (!member) scan();
                         return false;
                     }
@@ -172,7 +174,20 @@
         const entries = n => n === 1 ? 'כניסה אחת' : n + ' כניסות';
 
         function say(text) { $('done').textContent = text || ''; $('done').hidden = !text; }
-        function show(v, doneText) {
+        // A sale has two steps, one on the screen at a time, so none is skipped: 1 = how it was paid, 2 = the entry (one or two). 0 = no sale
+        let step = 0;
+        function setStep(n) {
+            const v = member, mayEnter = !v.free && v.balance > 0;
+            step = n === 2 && !mayEnter ? 0 : n;
+            $('c-enter').hidden = !mayEnter || step === 1;
+            $('enter-title').textContent = step === 2 ? 'שלב 2 מתוך 2: כמה נכנסים?' : 'כניסה';
+            $('skip-btn').hidden = step !== 2;
+            $('c-sell').hidden = !maySell || step === 2;
+            $('sell-box').hidden = step !== 1; $('sell-btn').hidden = step === 1;
+            $('next-btn').hidden = step > 0;
+            scrollTo(0, 0);
+        }
+        function show(v, doneText, at) {
             member = v;
             stopScan();
             say(doneText);
@@ -186,15 +201,12 @@
                 : v.balance < 1 ? maySell ? 'אין כניסות בכרטיס. צריך לרכוש כרטיסייה.' : 'אין כניסות בכרטיס. צריך להפנות את החבר למי שמוכר כרטיסיות.' : '';
             $('m-note').textContent = note;
             $('m-note').hidden = !note || !!doneText;
-            $('c-enter').hidden = v.free || v.balance < 1;
             document.querySelector('[data-enter=couple]').hidden = v.balance < 2;
             $('sell-text').textContent = v.price > 0 ? v.size + ' כניסות, לתשלום: ₪' + v.price : 'לא הוגדר מחיר לכרטיסייה. צריך לפנות לצוות הקבוע.';
             document.querySelectorAll('[data-sell]').forEach(b => { b.hidden = !(v.price > 0); });
             $('sell-invoice').checked = false;
-            $('sell-box').hidden = true;
-            $('sell-btn').hidden = false;
             $('s-scan').hidden = true; $('s-member').hidden = false;
-            scrollTo(0, 0);
+            setStep(at || 0);
         }
         function next() {
             member = null;
@@ -357,11 +369,13 @@
             if (v.before && !(await askYes('ל' + v.name + ' כבר נרשמה כניסה הערב בשעה ' + v.before.at + '.\n\nלרשום עוד כניסה?', 'כניסה נוספת'))) return;
             act({ act: 'enter', kind, ticket: v.ticket, again: !!v.before }, kind === 'couple' ? 'נרשמה כניסה לזוג ✓' : 'נרשמה כניסה ✓');
         }));
-        $('sell-btn').addEventListener('click', () => { $('sell-btn').hidden = true; $('sell-box').hidden = false; });
+        $('sell-btn').addEventListener('click', () => { say(''); setStep(1); });
+        $('sell-cancel').addEventListener('click', () => setStep(0));
+        $('skip-btn').addEventListener('click', async () => { if (await askYes('לסיים בלי לרשום כניסה?\n\nהכרטיסייה כבר נוספה לחבר.', 'כן, לסיים')) next(); });
         document.querySelectorAll('[data-sell]').forEach(b => b.addEventListener('click', async () => {
             const method = b.dataset.sell, v = member;
             if (!(await askYes('התקבלו ₪' + v.price + (method === 'cash' ? ' במזומן' : ' באשראי') + ' מ' + v.name + '?\nיתווספו ' + v.size + ' כניסות.', 'כן, התקבל'))) return;
-            act({ act: 'sell', method, invoice: $('sell-invoice').checked, ticket: v.ticket }, 'הכרטיסייה נוספה ✓');
+            act({ act: 'sell', method, invoice: $('sell-invoice').checked, ticket: v.ticket }, 'התשלום נרשם, הכרטיסייה נוספה ✓');
         }));
         document.addEventListener('visibilitychange', () => { if (document.hidden) stopScan(); else if (!busy) scan(); });
 
@@ -370,7 +384,7 @@
                 const h = await call({ act: 'hello' });
                 $('until').textContent = 'עד ' + new Date(h.until).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
                 maySell = h.sell === true;
-                $('c-new').hidden = $('c-sell').hidden = !maySell;
+                $('c-new').hidden = !maySell;
                 $('main').hidden = false;
                 scan();
             } catch (e) { $('blocked-msg').textContent = e.message; $('blocked').hidden = false; }
