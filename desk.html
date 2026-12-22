@@ -103,7 +103,6 @@
                         <button class="b red" type="button" data-sell="credit">שולם באשראי</button>
                     </div>
                 </div>
-                <button class="b" id="card-btn" type="button">📱 שיוך כרטיס מועדון</button>
             </section>
             <button class="b" id="next-btn" type="button">→ לחבר הבא</button>
         </div>
@@ -178,7 +177,6 @@
             $('sell-invoice').checked = false;
             $('sell-box').hidden = true;
             $('sell-btn').hidden = false;
-            $('card-btn').hidden = v.card || !(_nativeNfc() || 'NDEFReader' in window);
             $('s-scan').hidden = true; $('s-member').hidden = false;
             scrollTo(0, 0);
         }
@@ -273,28 +271,6 @@
                 $('scan-msg').textContent = 'ממתין לכרטיס. צריך להצמיד אותו לגב הטלפון.';
             } catch (e) { stopNfc(); $('scan-msg').textContent = 'קריאת הכרטיס לא נפתחה. צריך לבדוק ש-NFC פעיל בטלפון.'; }
         }
-        // Writes the member's address on an empty card; resolves when the card was written
-        async function writeCard(url) {
-            const native = _nativeNfc(), wait = AbortSignal.timeout(25000);
-            if (!native) { await new NDEFReader().write({ records: [{ recordType: 'url', data: url }] }, { signal: wait, overwrite: true }); return; }
-            let l = null;
-            try {
-                await new Promise((ok, no) => {
-                    wait.addEventListener('abort', () => no(new Error('timeout')));
-                    (async () => {
-                        l = await native.addListener('nfcEvent', () => {
-                            native.write({ allowFormat: true, records: [{ tnf: 1, type: [0x55], id: [], payload: [4, ...new TextEncoder().encode(url.slice(8))] }] }).then(ok, no);
-                        });
-                        await native.startScanning({ iosSessionType: 'ndef', invalidateAfterFirstRead: false, alertMessage: 'הצמד את הכרטיס לחלק העליון של גב הטלפון' });
-                    })().catch(no);
-                });
-                if (!isIos()) await new Promise(r => setTimeout(r, 2500));   // the card is still on the phone: do not let Android open it
-            } finally {
-                if (l) Promise.resolve(l.remove()).catch(() => {});
-                native.stopScanning().catch(() => {});
-            }
-        }
-
         // ---------- buttons ----------
         $('cam-btn').addEventListener('click', () => stream ? stopCam() : startCam());
         $('nfc-btn').addEventListener('click', () => stopReader ? stopNfc() : startNfc());
@@ -332,24 +308,6 @@
             if (!(await askYes('התקבלו ₪' + v.price + (method === 'cash' ? ' במזומן' : ' באשראי') + ' מ' + v.name + '?\nיתווספו ' + v.size + ' כניסות.', 'כן, התקבל'))) return;
             act({ act: 'sell', method, invoice: $('sell-invoice').checked, ticket: v.ticket }, 'הכרטיסייה נוספה ✓');
         }));
-        $('card-btn').addEventListener('click', async () => {
-            if (busy) return;
-            const v = member;
-            let card;
-            busy = true;
-            try {
-                card = await call({ act: 'card', ticket: v.ticket });
-                if (!String(card.url).startsWith('https://club.gadibitton.co.il/user.html?id=')) throw new Error('שגיאה. נא לנסות שוב');
-                say('צריך להצמיד כרטיס ריק לגב הטלפון ולהחזיק');
-                scrollTo(0, 0);
-                await writeCard(card.url);
-            } catch (e) {
-                say('');
-                tellUser(e.status || e.lost ? e.message : 'הכרטיס לא נכתב. צריך להצמיד אותו לגב הטלפון, להחזיק בלי לזוז ולנסות שוב.');
-                return;
-            } finally { busy = false; }
-            act({ act: 'linked', c: card.c, ticket: v.ticket }, 'הכרטיס שויך ✓');
-        });
         document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); });
 
         requireAdmin(async () => {

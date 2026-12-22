@@ -21,7 +21,7 @@
 //   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
 //   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
 //   POST /api/club/card-sms (Bearer Firebase sign-in of club staff) {memberId} → SMS with the card link to the member, from Micropay
-//   POST /api/desk (Bearer Firebase sign-in of temporary staff) {act: hello|open|view|enter|sell|code|add|card|linked, ...} → the desk.html page, one scanned member at a time
+//   POST /api/desk (Bearer Firebase sign-in of temporary staff) {act: hello|open|view|enter|sell|code|add, ...} → the desk.html page, one scanned member at a time
 //   POST /api/mailing/consenters (Bearer MAILING_REPORT_TOKEN) → members who agreed to marketing mail, for the owner's own report
 //   POST /api/mailing/micropay (Bearer Firebase sign-in of staff) {add, off: member ids} → updates the SMS list in Micropay
 //   POST /api/mailing/sms (Bearer Firebase sign-in of an owner) {act: list|add|trial|send|cancel, text, phone, phones, id, at} → SMS to the whole Micropay list
@@ -728,16 +728,21 @@ async function deskStaff(req) {
   if (until <= Date.now()) throw new HttpError(403, 'הגישה כבויה כרגע. האחראי צריך לסמן ✓ ברשימת הצוות');
   return { phone, until, name: cleanText(st.name, 60) || 'ללא שם' };
 }
+// Encrypted, not only signed: the card id inside opens the member's whole card, so the page must not be able to read it
+async function deskCrypt(ctx) {
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('desk-ticket:' + ctx.env.SESSION_SECRET));
+  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
 async function deskTicket(ctx, staff, id) {
-  const b = b64urlText(JSON.stringify({ i: id, s: staff.phone, e: Date.now() + DESK_TICKET }));
-  return b + '.' + await ctx.hmac('desk:' + b);
+  const iv = crypto.getRandomValues(new Uint8Array(12)), text = new TextEncoder().encode(JSON.stringify({ i: id, s: staff.phone, e: Date.now() + DESK_TICKET }).padEnd(240));   // one length for all
+  return b64url(iv) + '.' + b64url(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await deskCrypt(ctx), text));
 }
 async function deskId(ctx, staff, ticket) {
-  const [b, sig] = String(ticket || '').split('.');
-  if (b && sig && safeEqual(sig, await ctx.hmac('desk:' + b))) {
-    const { i, s, e } = JSON.parse(fromB64urlText(b));
+  try {
+    const [iv, data] = String(ticket || '').split('.').map(x => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
+    const { i, s, e } = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await deskCrypt(ctx), data)));
     if (s === staff.phone && e > Date.now()) return i;
-  }
+  } catch (e) { /* not one of ours */ }
   throw new HttpError(410, 'עבר זמן מאז הסריקה. צריך לסרוק שוב');
 }
 // The member, and the card that holds the entries (a shared punch card: the other member's), each with its update time
@@ -769,7 +774,7 @@ async function deskView(ctx, staff, id) {
   return {
     ticket: await deskTicket(ctx, staff, id), name: String(c.m.name || ''), photo: PHOTO_RE.test(c.m.photo || '') ? c.m.photo : '', balance: c.balance,
     shared: c.partner ? String(c.partner.name || '').trim().split(/\s+/)[0].slice(0, 40) : '', before: t ? { at: hhmmIL(t.timestamp), couple: t.entryType === 'couple' } : null,
-    card: !!c.m.nfcTag, free: Number(c.m.vipSlots) > 0 || Number(c.m.marathonSlots) > 0, price, size: DESK_CARD
+    free: Number(c.m.vipSlots) > 0 || Number(c.m.marathonSlots) > 0, price, size: DESK_CARD
   };
 }
 // Saves everything of one action together or not at all, and only if nobody changed the card meanwhile. The same request sent
@@ -878,17 +883,6 @@ async function desk(ctx, req, b) {
     return deskView(ctx, staff, id);
   }
 
-  // An NFC card for a member who has none. Replacing a card is left to the regular staff. Only here the page sees the card's address, to write it.
-  const url = t => SITE_ORIGIN + '/user.html?id=' + id + '&c=' + t;
-  if (b.act === 'card' || b.act === 'linked') {
-    const c = await deskCard(ctx, id), t = String(b.c || '');
-    if (b.act === 'linked' && /^[a-z0-9]{16}$/.test(t) && c.m.nfcTag === url(t)) return deskView(ctx, staff, id);   // sent twice
-    if (c.m.nfcTag) throw new HttpError(409, 'לחבר הזה כבר יש כרטיס. החלפת כרטיס עושים אצל הצוות הקבוע');
-    if (b.act === 'card') { const x = [...crypto.getRandomValues(new Uint8Array(16))].map(v => 'abcdefghijklmnopqrstuvwxyz234567'[v & 31]).join(''); return { url: url(x), c: x }; }
-    if (!/^[a-z0-9]{16}$/.test(t)) throw new HttpError(400, 'בקשה לא תקינה');
-    await ctx.fsCommit([change(id, c.time, { nfcTag: url(t) }), log('k' + crypto.randomUUID().replace(/-/g, ''), id, '📱 שיוך כרטיס NFC')], 'desk card');
-    return deskView(ctx, staff, id);
-  }
   throw new HttpError(400, 'בקשה לא תקינה');
 }
 

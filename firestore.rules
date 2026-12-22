@@ -214,13 +214,11 @@ service cloud.firestore {
         && (!changed.hasAny(['sharedHolder']) || !('sharedHolder' in newData) || newData.sharedHolder == true);
     }
 
-    // The Worker for temporary staff (/api/desk): takes 1-2 entries off, adds one punch card (11), or links a first card. Nothing else.
+    // The Worker for temporary staff (/api/desk): takes 1-2 entries off, or adds one punch card (11). Nothing else.
     function deskMemberOk(newData, oldData) {
       let changed = newData.diff(oldData).affectedKeys();
       return changed.hasOnly(['balance']) && newData.balance is int && newData.balance >= 0
-          && (newData.balance == oldData.get('balance', 0) - 1 || newData.balance == oldData.get('balance', 0) - 2 || newData.balance == oldData.get('balance', 0) + 11)
-        || changed.hasOnly(['nfcTag']) && oldData.get('nfcTag', null) == null && newData.nfcTag is string
-          && newData.nfcTag.matches('^https://club[.]gadibitton[.]co[.]il/user[.]html[?]id=[A-Za-z0-9_.-]+&c=[a-z0-9]{16}$');
+          && (newData.balance == oldData.get('balance', 0) - 1 || newData.balance == oldData.get('balance', 0) - 2 || newData.balance == oldData.get('balance', 0) + 11);
     }
     function deskRecord(d) { return d.terminal is string && d.terminal.matches('^צוות זמני: .+') && !('canceledAt' in d); }
 
