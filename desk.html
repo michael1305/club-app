@@ -39,7 +39,14 @@
         .bal { font-size: 1.15rem; }
         .note { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: #fff3d6; font-weight: 700; }
         .done { margin: 0 0 14px; padding: 14px; border-radius: 16px; background: var(--green); color: #fff; font-size: 1.2rem; font-weight: 800; text-align: center; }
-        video { display: block; width: 100%; max-height: 60vh; border-radius: 16px; background: #000; object-fit: cover; }
+        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+        .tabs button { min-height: 54px; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); font-size: 1.15rem; font-weight: 800; cursor: pointer; }
+        .tabs button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+        #cam { height: 44vh; min-height: 240px; border-radius: 16px; background: #000; overflow: hidden; }
+        video { display: block; width: 100%; height: 100%; object-fit: cover; }
+        #nfc { display: grid; place-items: center; height: 44vh; min-height: 240px; border-radius: 16px; background: #faf7f1; font-size: 5rem; }
+        #scan-msg { text-align: center; font-size: 1.1rem; color: var(--ink); }
+        .link { display: block; margin: 4px auto 0; min-height: 48px; padding: 8px 14px; border: 0; background: none; color: var(--muted); font-size: 1rem; text-decoration: underline; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -52,17 +59,15 @@
         <p class="done" id="done" role="status" hidden></p>
 
         <div id="s-scan">
-            <section class="card">
-                <h2>חבר מועדון</h2>
-                <div id="cam" hidden><video id="video" playsinline muted></video><canvas id="canvas" hidden></canvas></div>
-                <button class="b red" id="cam-btn" type="button">📷 סריקת קוד מהאפליקציה</button>
-                <button class="b" id="nfc-btn" type="button">📱 קריאת כרטיס מועדון</button>
-                <p class="hint" id="scan-msg" role="status">החבר מראה את קוד הכניסה באפליקציה, או מצמיד את הכרטיס לגב הטלפון.</p>
-                <form id="phone-form">
-                    <label for="p-phone">אין קוד או כרטיס? מספר הטלפון של החבר</label>
-                    <input type="text" id="p-phone" inputmode="tel" maxlength="20" dir="ltr" autocomplete="off" required>
-                    <button class="b" type="submit">פתיחת הכרטיס</button>
-                </form>
+            <section class="card" id="c-scan">
+                <div class="tabs">
+                    <button type="button" id="t-qr" aria-pressed="true">📷 QR</button>
+                    <button type="button" id="t-nfc" aria-pressed="false">📱 NFC</button>
+                </div>
+                <div id="cam"><video id="video" playsinline muted></video><canvas id="canvas" hidden></canvas></div>
+                <div id="nfc" aria-hidden="true" hidden>📱</div>
+                <p class="hint" id="scan-msg" role="status"></p>
+                <button class="b red" id="again-btn" type="button" hidden>להפעיל שוב</button>
             </section>
             <section class="card" id="c-new" hidden>
                 <button class="b" id="new-btn" type="button" style="margin-top:0">➕ הוספת חבר חדש</button>
@@ -78,6 +83,13 @@
                     <button class="b" type="button" id="new-cancel">ביטול</button>
                 </form>
             </section>
+            <button class="link" id="phone-btn" type="button">לחבר אין קוד או כרטיס?</button>
+            <form class="card" id="phone-form" hidden>
+                <label for="p-phone" style="margin-top:0">מספר הטלפון של החבר</label>
+                <input type="text" id="p-phone" inputmode="tel" maxlength="20" dir="ltr" autocomplete="off" required>
+                <button class="b" type="submit">חיפוש החבר</button>
+                <button class="b" type="button" id="phone-cancel">חזרה לסריקה</button>
+            </form>
         </div>
 
         <div id="s-member" hidden>
@@ -148,6 +160,7 @@
                         if (e.status === 401 || e.status === 403) { location.reload(); return false; }
                         if (e.status === 410) next();
                         else if (member && data.ticket) { try { show(await call({ act: 'view', ticket: member.ticket })); } catch (x) { next(); } }
+                        if (!member) scan();
                         return false;
                     }
                 }
@@ -158,7 +171,7 @@
         function say(text) { $('done').textContent = text || ''; $('done').hidden = !text; }
         function show(v, doneText) {
             member = v;
-            stopCam(); stopNfc();
+            stopScan();
             say(doneText);
             $('m-name').textContent = v.name;
             $('m-bal').textContent = 'יתרה: ' + entries(v.balance) + (v.shared ? ' (משותפת עם ' + v.shared + ')' : '');
@@ -184,9 +197,10 @@
             member = null;
             say('');
             $('m-photo').removeAttribute('src'); $('m-name').textContent = '';
-            $('phone-form').reset(); $('new-form').reset(); codeStep(false); $('new-form').hidden = true; $('new-btn').hidden = false;
+            $('phone-form').reset(); $('new-form').reset(); codeStep(false); $('new-form').hidden = $('phone-form').hidden = true; $('new-btn').hidden = $('phone-btn').hidden = $('c-scan').hidden = false; $('c-new').hidden = !maySell;
             $('s-member').hidden = true; $('s-scan').hidden = false;
             scrollTo(0, 0);
+            scan();
         }
 
         // ---------- scan ----------
@@ -199,22 +213,36 @@
             } catch (e) { /* not a link */ }
             return null;
         }
-        let stream = null, lastBad = 0;
-        async function startCam() {
-            stopNfc();
-            try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
-            catch (e) { $('scan-msg').textContent = 'אי אפשר לפתוח את המצלמה. צריך לאשר מצלמה בהגדרות הטלפון.'; return; }
-            $('cam').hidden = false; $('cam-btn').textContent = 'סגירת המצלמה';
+        // The scanner opens by itself, in the way chosen last: the camera (QR) or the cards (NFC)
+        let mode = 'qr', stream = null, lastBad = 0, turn = 0;
+        const HINT = { qr: 'החבר מראה את קוד הכניסה באפליקציה.', nfc: 'צריך להצמיד את כרטיס המועדון לגב הטלפון.' };
+        const scanning = () => !$('main').hidden && !$('s-scan').hidden && !$('c-scan').hidden && !document.hidden;
+        function stopScan() { turn++; stopCam(); stopNfc(); }
+        function scan(to) {
+            stopScan();
+            if (to) mode = to;
+            $('t-qr').setAttribute('aria-pressed', mode === 'qr'); $('t-nfc').setAttribute('aria-pressed', mode === 'nfc');
+            $('cam').hidden = mode !== 'qr'; $('nfc').hidden = mode !== 'nfc';
+            if (!scanning()) return;
+            $('again-btn').hidden = true; $('scan-msg').textContent = HINT[mode];
+            if (mode === 'qr') startCam(turn); else startNfc(turn);
+        }
+        function failed(text) { stopScan(); $('scan-msg').textContent = text; $('again-btn').hidden = false; }
+        async function startCam(my) {
+            let got;
+            try { got = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
+            catch (e) { if (my === turn) failed('אי אפשר לפתוח את המצלמה. צריך לאשר מצלמה בהגדרות הטלפון.'); return; }
+            if (my !== turn) { got.getTracks().forEach(t => t.stop()); return; }   // moved on while the camera was opening
+            stream = got;
             $('video').srcObject = stream; $('video').play().catch(() => {});
-            requestAnimationFrame(frame);
+            requestAnimationFrame(() => frame(my));
         }
         function stopCam() {
             if (stream) stream.getTracks().forEach(t => t.stop());
-            stream = null;
-            $('cam').hidden = true; $('cam-btn').textContent = '📷 סריקת קוד מהאפליקציה';
+            stream = null; $('video').srcObject = null;
         }
-        function frame() {
-            if (!stream) return;
+        function frame(my) {
+            if (!stream || my !== turn) return;
             const v = $('video'), c = $('canvas');
             if (v.readyState === v.HAVE_ENOUGH_DATA && !busy) {
                 c.width = v.videoWidth; c.height = v.videoHeight;
@@ -223,11 +251,11 @@
                 const code = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
                 if (code && code.data) {
                     const what = read(code.data);
-                    if (what) { stopCam(); act({ act: 'open', ...what }); return; }
+                    if (what) { stopScan(); act({ act: 'open', ...what }); return; }
                     if (Date.now() - lastBad > 4000) { lastBad = Date.now(); $('scan-msg').textContent = 'זה לא קוד כניסה של המועדון.'; }
                 }
             }
-            requestAnimationFrame(frame);
+            requestAnimationFrame(() => frame(my));
         }
 
         // ---------- NFC: Chrome on Android, or the app (Capacitor plugin). Same as app.js, without the rest of the club screen ----------
@@ -242,12 +270,10 @@
         function stopNfc() {
             const f = stopReader; stopReader = null;
             if (f) f();
-            $('nfc-btn').textContent = '📱 קריאת כרטיס מועדון';
         }
-        async function startNfc() {
-            stopCam();
+        async function startNfc(my) {
             const got = (texts, serial) => {
-                if (!stopReader || busy) return;
+                if (my !== turn || !stopReader || busy) return;
                 const what = texts.map(read).find(x => x && x.id);
                 act({ act: 'open', ...(what || { serial: serial || '' }), nfc: true });
             };
@@ -258,25 +284,31 @@
                         const tag = ev && ev.tag || {};
                         got((tag.ndefMessage || []).map(recordText), Array.isArray(tag.id) ? tag.id.map(b => (b & 0xff).toString(16).padStart(2, '0')).join(':') : '');
                     });
-                    stopReader = () => { Promise.resolve(l.remove()).catch(() => {}); native.stopScanning().catch(() => {}); };
+                    const off = () => { Promise.resolve(l.remove()).catch(() => {}); native.stopScanning().catch(() => {}); };
+                    if (my !== turn) { Promise.resolve(l.remove()).catch(() => {}); return; }
+                    stopReader = off;
                     await native.startScanning(isIos() ? { invalidateAfterFirstRead: true, alertMessage: 'קרבו את כרטיס המועדון לחלק העליון של האייפון' } : { invalidateAfterFirstRead: false });
                 } else if ('NDEFReader' in window) {
                     const ac = new AbortController(), nd = new NDEFReader();
                     await nd.scan({ signal: ac.signal });
+                    if (my !== turn) { ac.abort(); return; }
                     stopReader = () => ac.abort();
                     nd.onreading = ev => got([...ev.message.records].filter(r => ['url', 'text'].includes(r.recordType)).map(r => new TextDecoder(r.encoding || 'utf-8').decode(r.data)), ev.serialNumber);
                     nd.onreadingerror = () => { $('scan-msg').textContent = 'הכרטיס לא נקרא. צריך להצמיד שוב.'; };
-                } else { $('scan-msg').textContent = 'הטלפון הזה לא קורא כרטיסים כאן. אפשר לסרוק את הקוד מהאפליקציה.'; return; }
-                $('nfc-btn').textContent = 'עצירת הקריאה';
-                $('scan-msg').textContent = 'ממתין לכרטיס. צריך להצמיד אותו לגב הטלפון.';
-            } catch (e) { stopNfc(); $('scan-msg').textContent = 'קריאת הכרטיס לא נפתחה. צריך לבדוק ש-NFC פעיל בטלפון.'; }
+                } else $('scan-msg').textContent = 'הטלפון הזה לא קורא כרטיסים כאן. אפשר לסרוק את הקוד מהאפליקציה עם QR.';
+                // on an iPhone the reading window closes after a card or a minute, so there is always a way to open it again
+                if (my === turn && isIos()) $('again-btn').hidden = false;
+            } catch (e) { if (my === turn) failed('קריאת הכרטיס לא נפתחה. צריך לבדוק ש-NFC פעיל בטלפון.'); }
         }
         // ---------- buttons ----------
-        $('cam-btn').addEventListener('click', () => stream ? stopCam() : startCam());
-        $('nfc-btn').addEventListener('click', () => stopReader ? stopNfc() : startNfc());
+        $('t-qr').addEventListener('click', () => scan('qr'));
+        $('t-nfc').addEventListener('click', () => scan('nfc'));
+        $('again-btn').addEventListener('click', () => scan());
         $('next-btn').addEventListener('click', next);
-        $('new-btn').addEventListener('click', () => { stopCam(); stopNfc(); $('new-btn').hidden = true; $('new-form').hidden = false; $('n-first').focus(); });
+        $('new-btn').addEventListener('click', () => { stopScan(); $('c-scan').hidden = $('phone-btn').hidden = $('phone-form').hidden = $('new-btn').hidden = true; $('new-form').hidden = false; $('n-first').focus(); });
         $('new-cancel').addEventListener('click', next);
+        $('phone-btn').addEventListener('click', () => { stopScan(); $('c-scan').hidden = $('c-new').hidden = $('phone-btn').hidden = true; $('phone-form').hidden = false; $('p-phone').focus(); });
+        $('phone-cancel').addEventListener('click', next);
         $('phone-form').addEventListener('submit', e => { e.preventDefault(); act({ act: 'open', phone: $('p-phone').value.trim() }); });
         // First the code is sent to the member's phone, then the same form asks for it
         let codeSent = false;
@@ -308,7 +340,7 @@
             if (!(await askYes('התקבלו ₪' + v.price + (method === 'cash' ? ' במזומן' : ' באשראי') + ' מ' + v.name + '?\nיתווספו ' + v.size + ' כניסות.', 'כן, התקבל'))) return;
             act({ act: 'sell', method, invoice: $('sell-invoice').checked, ticket: v.ticket }, 'הכרטיסייה נוספה ✓');
         }));
-        document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) stopScan(); else if (!busy) scan(); });
 
         requireAdmin(async () => {
             try {
@@ -317,6 +349,7 @@
                 maySell = h.sell === true;
                 $('c-new').hidden = $('c-sell').hidden = !maySell;
                 $('main').hidden = false;
+                scan();
             } catch (e) { $('blocked-msg').textContent = e.message; $('blocked').hidden = false; }
         });
     </script>
