@@ -703,7 +703,8 @@ async function staffUser(ctx, phone) {
 }
 
 // ---------------- temporary staff (desk.html) ----------------
-// Role 'desk' on the staff list, only while switched on (activeUntil). firestore.rules give this role nothing at all: everything
+// Two roles on the staff list: 'deskscan' (opens a member and records an entry, nothing else) and 'desk' (also sells punch cards
+// and adds members). Only while switched on (activeUntil). firestore.rules give these roles nothing at all: everything
 // goes through here, one member at a time, and only a member whose card or entry code was just scanned, whose full phone number was typed,
 // or who was just added. There is no search by name or by part of a number, and no list. The page gets a ticket for that member, never the card id (which opens the card).
 // Every record carries the worker's name in `terminal`; there is no way to cancel, change or delete anything from here.
@@ -724,9 +725,9 @@ async function deskStaff(req) {
   if (r.status === 403 || r.status === 404) throw new HttpError(403, 'המספר הזה כבר לא ברשימת הצוות');
   if (!r.ok) throw new Error('desk staff: ' + r.status);
   const st = docData(await r.json()), until = Date.parse(st.activeUntil || '') || 0;
-  if (st.role !== 'desk') throw new HttpError(403, 'העמוד הזה פתוח רק לצוות זמני');
+  if (st.role !== 'desk' && st.role !== 'deskscan') throw new HttpError(403, 'העמוד הזה פתוח רק לצוות זמני');
   if (until <= Date.now()) throw new HttpError(403, 'הגישה כבויה כרגע. האחראי צריך לסמן ✓ ברשימת הצוות');
-  return { phone, until, name: cleanText(st.name, 60) || 'ללא שם' };
+  return { phone, until, sell: st.role === 'desk', name: cleanText(st.name, 60) || 'ללא שם' };
 }
 // Encrypted, not only signed: the card id inside opens the member's whole card, so the page must not be able to read it
 async function deskCrypt(ctx) {
@@ -797,7 +798,9 @@ async function desk(ctx, req, b) {
   const create = (path, doc) => ({ update: { name: name(path), fields: fields(doc) }, currentDocument: { exists: false } });
   const change = (id, time, doc) => ({ update: { name: name('members/' + id), fields: fields(doc) }, updateMask: { fieldPaths: Object.keys(doc) }, currentDocument: { updateTime: time } });
   const log = (logId, memberId, label) => create('memberLog/' + logId, { id: logId, memberId, label: label.slice(0, 290), terminal, timestamp: now });
-  if (b.act === 'hello') return { name: staff.name, until: staff.until };
+  if (b.act === 'hello') return { name: staff.name, until: staff.until, sell: staff.sell };
+  // Everything but opening a member and recording an entry is only for those who may sell
+  if (!staff.sell && !['open', 'view', 'enter'].includes(b.act)) throw new HttpError(403, 'אין לך הרשאה לפעולה הזו. צריך לפנות לצוות הקבוע');
 
   if (b.act === 'open') {
     await hit(ctx, 'desk-open-' + who, 400, 3600e3, 'יותר מדי סריקות, נא לנסות שוב בעוד שעה');
@@ -903,7 +906,7 @@ async function staffCheck(ctx, b) {
   // a scanner shows the back office button only while switched on (staff list ✓, activeUntil)
   const out = { staff: true, phone, role: st.role || 'admin' };
   if (out.role === 'door') out.active = Date.parse(st.activeUntil || '') > Date.now();
-  if (out.role === 'desk') out.active = Date.parse(st.activeUntil || '') > Date.now();   // temporary staff: the same
+  if (out.role === 'desk' || out.role === 'deskscan') out.active = Date.parse(st.activeUntil || '') > Date.now();   // temporary staff: the same
   return out;
 }
 

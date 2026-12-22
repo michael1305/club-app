@@ -64,7 +64,7 @@
                     <button class="b" type="submit">פתיחת הכרטיס</button>
                 </form>
             </section>
-            <section class="card">
+            <section class="card" id="c-new" hidden>
                 <button class="b" id="new-btn" type="button" style="margin-top:0">➕ הוספת חבר חדש</button>
                 <form id="new-form" hidden>
                     <h2>חבר חדש</h2>
@@ -92,7 +92,7 @@
                     <button class="b green" type="button" data-enter="couple">זוג<br>(2 כניסות)</button>
                 </div>
             </section>
-            <section class="card">
+            <section class="card" id="c-sell" hidden>
                 <button class="b" id="sell-btn" type="button" style="margin-top:0">💳 רכישת כרטיסייה</button>
                 <div id="sell-box" hidden>
                     <h2>רכישת כרטיסייה</h2>
@@ -115,13 +115,13 @@
     <script src="jsQR.js"></script>
     <script src="ask.js?v=1"></script>
     <script src="keyboard.js?v=2"></script>
-    <script src="admin-auth.js?v=22"></script>
+    <script src="admin-auth.js?v=23"></script>
     <script>
         // Temporary staff. This page reads nothing from the database: everything goes through the Worker (/api/desk), which checks
         // the role, the time and every number, and answers about one scanned member at a time.
         const API = 'https://club-contest-api.contest-api.workers.dev/api/desk';
         const $ = id => document.getElementById(id);
-        let member = null, busy = false;
+        let member = null, busy = false, maySell = false;   // maySell: for the screen only, the Worker decides
 
         async function call(data) {
             const user = _adminApp().auth().currentUser;
@@ -167,7 +167,7 @@
             if (okPhoto) $('m-photo').src = v.photo; else $('m-photo').removeAttribute('src');
             const note = v.free ? 'לחבר הזה יש כניסה חופשית. את הכניסה רושמים אצל הצוות הקבוע.'
                 : v.before ? 'כבר נרשמה כניסה הערב בשעה ' + v.before.at + (v.before.couple ? ' (זוג)' : '') + '.'
-                : v.balance < 1 ? 'אין כניסות בכרטיס. צריך לרכוש כרטיסייה.' : '';
+                : v.balance < 1 ? maySell ? 'אין כניסות בכרטיס. צריך לרכוש כרטיסייה.' : 'אין כניסות בכרטיס. צריך להפנות את החבר למי שמוכר כרטיסיות.' : '';
             $('m-note').textContent = note;
             $('m-note').hidden = !note || !!doneText;
             $('c-enter').hidden = v.free || v.balance < 1;
@@ -314,6 +314,8 @@
             try {
                 const h = await call({ act: 'hello' });
                 $('until').textContent = 'עד ' + new Date(h.until).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+                maySell = h.sell === true;
+                $('c-new').hidden = $('c-sell').hidden = !maySell;
                 $('main').hidden = false;
             } catch (e) { $('blocked-msg').textContent = e.message; $('blocked').hidden = false; }
         });

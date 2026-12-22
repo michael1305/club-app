@@ -229,10 +229,10 @@
     const showFab = (on, role, active) => {
         const f = $('staff-fab'); if (!f) return;
         f.hidden = !getStored() || !(on || isAdminDevice())   // nobody identified in the app: no staff button
-            || (['door', 'desk'].includes(role) && !active);                  // a scanner switched off (staff list ✓): no button
-        f.textContent = on && role === 'guests' ? '🎫 הזמנת אורחים' : on && role === 'desk' ? '🎟️ צוות זמני' : '⚙️ משרד אחורי';
+            || (['door', 'desk', 'deskscan'].includes(role) && !active);                  // a scanner switched off (staff list ✓): no button
+        f.textContent = on && role === 'guests' ? '🎫 הזמנת אורחים' : on && ['desk', 'deskscan'].includes(role) ? '🎟️ צוות זמני' : '⚙️ משרד אחורי';
         // club-only and scanner staff work only in the club screen: straight there, no stop at the back office
-        f.href = on && role === 'guests' ? 'guest.html' : on && role === 'desk' ? 'desk.html' : on && (role === 'club' || role === 'door') ? 'admin.html' : 'office.html';
+        f.href = on && role === 'guests' ? 'guest.html' : on && ['desk', 'deskscan'].includes(role) ? 'desk.html' : on && (role === 'club' || role === 'door') ? 'admin.html' : 'office.html';
     };
     (async () => {
         const id = getStored(), KEY = 'club_staff_check';
@@ -240,7 +240,7 @@
         try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* none */ }
         const mine = !!id && c.id === id;
         showFab(mine && c.staff, c.role, c.active && c.until > Date.now());
-        if (!id || mine && c.at && !['door', 'desk'].includes(c.role) && Date.now() - c.at < 600e3) return;   // a scanner is asked each time (switched on/off)
+        if (!id || mine && c.at && !['door', 'desk', 'deskscan'].includes(c.role) && Date.now() - c.at < 600e3) return;   // a scanner is asked each time (switched on/off)
         try {
             const r = await fetch('https://club-contest-api.contest-api.workers.dev/api/staff/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId: id }) });
             if (!r.ok) return;

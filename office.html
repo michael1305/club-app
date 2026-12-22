@@ -263,12 +263,12 @@
                     <h2>הוספת איש צוות</h2>
                     <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
                     <div class="field"><span>טלפון נייד</span><input type="text" inputmode="tel" id="stf-phone" maxlength="20" dir="ltr" required></div>
-                    <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="team">גישה מלאה + רואה את הצוות</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option><option value="door">סורק כניסות בלבד</option><option value="desk">צוות זמני (כניסות, כרטיסיות, חבר חדש)</option></select></div>
+                    <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="team">גישה מלאה + רואה את הצוות</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option><option value="door">סורק כניסות בלבד</option><option value="deskscan">צוות זמני: סריקה בלבד</option><option value="desk">צוות זמני: סריקה ומכירה</option></select></div>
                     <div class="field"><span>עמוד פתיחה</span><select id="stf-landing"><option value="home">נפתח בראשי</option><option value="club">נפתח במועדון</option><option value="guests">נפתח באורחים</option></select></div>
                     <button class="btn red" type="submit">➕ הוספה לצוות</button>
                 </form>
                 <p class="hint" id="stf-msg" role="status"></p>
-                <p class="hint"><b>מועדון בלבד:</b> חברים, תשלומים, כניסות, אורחים, מבצעים והתראות.<br><b>תוכן ומצעד בלבד:</b> תוכן האפליקציה, הריקודים שלי, אתר ההרקדות והמצעד. אפשר לסמן לכל אחד גם את רשימות הדיוור.<br><b>צוות זמני:</b> עמוד נפרד, פעיל 4 שעות בכל הדלקה. פותחים חבר בסריקה או לפי מספר טלפון מלא, רושמים כניסה או מוכרים כרטיסייה של 11, ואפשר להוסיף חבר חדש עם קוד SMS. בלי רשימת החברים ובלי דוחות.</p>
+                <p class="hint"><b>מועדון בלבד:</b> חברים, תשלומים, כניסות, אורחים, מבצעים והתראות.<br><b>תוכן ומצעד בלבד:</b> תוכן האפליקציה, הריקודים שלי, אתר ההרקדות והמצעד. אפשר לסמן לכל אחד גם את רשימות הדיוור.<br><b>צוות זמני:</b> עמוד נפרד, פעיל 4 שעות בכל הדלקה. <b>סריקה בלבד:</b> פותחים חבר בסריקה או לפי מספר טלפון מלא, ורושמים כניסה. <b>סריקה ומכירה:</b> גם מוכרים כרטיסייה של 11, ומוסיפים חבר חדש עם קוד SMS. בלי רשימת החברים ובלי דוחות.</p>
                 <h2 style="margin-top:26px" id="stf-title">מי בצוות עכשיו</h2>
                 <div id="stf-list"><p class="hint">טוען...</p></div>
             </div>
@@ -291,7 +291,7 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script>setTimeout(() => document.documentElement.classList.remove('booting'), 6000);   // never stay blank if something fails</script>
-<script src="admin-auth.js?v=22"></script>
+<script src="admin-auth.js?v=23"></script>
 <script src="mailing-store.js?v=1"></script>
 <script>MailingStore.guard(_adminApp().auth());   // remembered mailing files: deleted after a week and on sign-out</script>
 <script src="dance-fill.js?v=3"></script>
@@ -303,8 +303,8 @@
     // The existing back-office screens open inside the shell (same login: they all use the
     // "admin" Firebase app session from admin-auth.js).
     // ?v= forces a fresh copy (an old cached admin.html broke out of the frame)
-    const FV = '20';
-    const FRAMES = { mailing: 'mailing.html?v=14', signups: 'admin.html?full=1&dash=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
+    const FV = '21';
+    const FRAMES = { mailing: 'mailing.html?v=15', signups: 'admin.html?full=1&dash=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
     const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', signups: 'נרשמים', usage: 'שימוש באפליקציה', mailing: 'רשימות דיוור', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
     let db = null;
 
@@ -761,8 +761,8 @@
     // ---------- staff list: staff/{phone} (firestore.rules staffOwner() decides who may edit) ----------
     const normPhone = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return /^05\d{8}$/.test(d) ? d : ''; };
     const OWNER_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];   // same as staffOwner() in firestore.rules
-    const ROLES = [['admin', 'גישה מלאה'], ['team', 'גישה מלאה + רואה את הצוות'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד'], ['door', 'סורק כניסות בלבד'], ['desk', 'צוות זמני (כניסות, כרטיסיות, חבר חדש)']];
-    const timed = r => ['door', 'desk'].includes(roleOf(r));   // work only while switched on
+    const ROLES = [['admin', 'גישה מלאה'], ['team', 'גישה מלאה + רואה את הצוות'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד'], ['door', 'סורק כניסות בלבד'], ['deskscan', 'צוות זמני: סריקה בלבד'], ['desk', 'צוות זמני: סריקה ומכירה']];
+    const timed = r => ['door', 'desk', 'deskscan'].includes(roleOf(r));   // work only while switched on
     // "team" is saved as role admin + team:true
     const roleOf = r => r.team && (r.role || 'admin') === 'admin' ? 'team' : r.role || 'admin';
     const roleData = v => ({ role: v === 'team' ? 'admin' : v, team: v === 'team' });
@@ -803,10 +803,11 @@
                     '</div></details>';
             };
             const byName = (x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'he');
-            const doors = rows.filter(r => roleOf(r) === 'door').sort(byName), desks = rows.filter(r => roleOf(r) === 'desk').sort(byName), others = rows.filter(r => !timed(r)).sort(byName);
+            const doors = rows.filter(r => roleOf(r) === 'door').sort(byName), scans = rows.filter(r => roleOf(r) === 'deskscan').sort(byName), desks = rows.filter(r => roleOf(r) === 'desk').sort(byName), others = rows.filter(r => !timed(r)).sort(byName);
             $('stf-list').innerHTML = !rows.length ? '<p class="hint">עדיין אין אף אחד ברשימה. מוסיפים כאן למעלה.</p>' :
                 (doors.length ? '<h3 class="stf-group">🔍 סורקי כניסות (' + doors.length + ')</h3>' + doors.map(row).join('') : '') +
-                (desks.length ? '<h3 class="stf-group">🎟️ צוות זמני (' + desks.length + ')</h3>' + desks.map(row).join('') : '') +
+                (scans.length ? '<h3 class="stf-group">📷 צוות זמני: סריקה בלבד (' + scans.length + ')</h3>' + scans.map(row).join('') : '') +
+                (desks.length ? '<h3 class="stf-group">🎟️ צוות זמני: סריקה ומכירה (' + desks.length + ')</h3>' + desks.map(row).join('') : '') +
                 (others.length ? '<h3 class="stf-group">👥 צוות (' + others.length + ')</h3>' + others.map(row).join('') : '');
         } catch (e) { $('stf-list').innerHTML = '<p class="hint">הרשימה לא נטענה: ' + esc(e.code || e.message) + '</p>'; }
     }
@@ -817,7 +818,7 @@
         try {
             const ref = db.collection('staff').doc(phone);
             if ((await ref.get()).exists) { $('stf-msg').textContent = 'המספר כבר ברשימה'; return; }
-            const isDoor = ['door', 'desk'].includes($('stf-role').value);   // a scanner or temporary staff added now works right away, for 4 hours
+            const isDoor = ['door', 'desk', 'deskscan'].includes($('stf-role').value);   // a scanner or temporary staff added now works right away, for 4 hours
             await ref.set({ name, ...roleData($('stf-role').value), landing: $('stf-landing').value, addedAt: new Date().toISOString(), ...(isDoor ? { activeUntil: firebase.firestore.Timestamp.fromMillis(Date.now() + DOOR_HOURS * 3600e3) } : {}) });
             $('stf-form').reset(); $('stf-msg').textContent = name + ' נוסף לצוות ✓';
             loadStaff();

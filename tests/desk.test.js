@@ -10,7 +10,7 @@ const fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (phone, dom = 'club-staff.local') => 'h.' + b64({ email: 's' + phone + '-abc123@' + dom }) + '.sig';
 const doorKey = id => crypto.createHash('sha256').update('door:' + id).digest('hex').slice(0, 24);
-const DESK = '0500000001', OFF = '0500000002', DOOR = '0500000003', FULL = '0500000004', GONE = '0500000005';
+const DESK = '0500000001', OFF = '0500000002', DOOR = '0500000003', FULL = '0500000004', GONE = '0500000005', SCAN = '0500000006';
 let sent = [], db, ver, conflictOnce, dropAnswer, counts;
 const put = (p, o) => { db[p] = { o, t: 't' + ++ver }; };
 function reset() {
@@ -18,6 +18,7 @@ function reset() {
   const soon = new Date(Date.now() + 3600e3).toISOString();
   put('staff/' + DESK, { name: 'דנה', role: 'desk', activeUntil: soon });
   put('staff/' + OFF, { name: 'כבוי', role: 'desk', activeUntil: new Date(Date.now() - 1000).toISOString() });
+  put('staff/' + SCAN, { name: 'רון', role: 'deskscan', activeUntil: soon });
   put('staff/' + DOOR, { name: 'סורק', role: 'door', activeUntil: soon });
   put('staff/' + FULL, { name: 'מלא', role: 'admin' });
   put('settings/main', { singlePrice: '300' });
@@ -171,6 +172,15 @@ global.fetch = async (url, o = {}) => {
   await t('a phone that is taken, a bad phone and a bad name are refused before an SMS', async () => {
     const x = await run({ act: 'code', ...NEW, phone: '0521111111' }); assert.strictEqual(x.s, 409); assert(!x.b.error.includes('אבי')); assert.strictEqual((await run({ act: 'code', ...NEW, phone: '0522222222' })).s, 409);
     for (const b of [{ phone: '+33612345678' }, { phone: '1' }, { first: 'א' }, { last: '' }, { last: '05' }]) assert.strictEqual((await run({ act: 'code', ...NEW, ...b })).s, 400); assert.strictEqual(sent.length, 0);
+  });
+  await t('"scan only": opens a member and records an entry; no sale, no new member, no SMS', async () => {
+    const tok = jwt(SCAN); assert.strictEqual((await run({ act: 'hello' }, tok)).b.sell, false); assert.strictEqual((await run({ act: 'hello' })).b.sell, true);
+    const v = (await run({ act: 'open', door: doorKey('mem1') }, tok)).b; assert.strictEqual(v.name, 'אבי כהן'); assert.strictEqual((await run({ act: 'open', phone: '0521111111' }, tok)).s, 200);
+    const id = rid(); assert.strictEqual((await run({ act: 'enter', kind: 'single', ticket: v.ticket, rid: id }, tok)).b.balance, 2); assert.strictEqual(db['checkins/k' + id].o.terminal, 'צוות זמני: רון');
+    const before = JSON.stringify(db), seller = (await open('mem1')).ticket;
+    for (const b of [{ act: 'sell', method: 'cash' }, { act: 'code', ...NEW }, { act: 'add', ...NEW, code: '123456' }, { act: 'zzz' }, {}]) for (const ticket of [v.ticket, seller]) assert.strictEqual((await run({ ...b, ticket, rid: rid(), sell: true, role: 'desk' }, tok)).s, 403, JSON.stringify(b));
+    assert.strictEqual(JSON.stringify(db), before); assert.strictEqual(sent.length, 0);
+    db['staff/' + SCAN].o.activeUntil = new Date(Date.now() - 1000).toISOString(); assert.strictEqual((await run({ act: 'open', door: doorKey('mem1') }, tok)).s, 403);
   });
   await t('no card address is ever given: linking a card is left to the regular staff', async () => {
     const v = await open('mem2'); for (const act of ['card', 'linked']) assert.strictEqual((await run({ act, c: 'a'.repeat(16), ticket: v.ticket })).s, 400); assert.strictEqual(db['members/mem2'].o.nfcTag, null);

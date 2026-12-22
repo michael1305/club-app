@@ -189,13 +189,15 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
 // 2026-12-22: "צוות זמני" (desk) staff: no database access at all; the Worker works on one scanned member at a time
 {
   const code = rulesCode.split('\n').map(l => l.replace(/\/\/.*$/, '')).join('\n');
-  check('rules: temporary staff appear in no rule (only as an allowed value on the staff list)', (code.match(/'desk'/g) || []).length === 1 && !/staffIs\('desk'\)/.test(code));
+  check('rules: temporary staff appear in no rule (only as an allowed value on the staff list)', (code.match(/'desk'/g) || []).length === 1 && (code.match(/'deskscan'/g) || []).length === 1 && !/staffIs\('desk/.test(code));
   check('rules: the Worker may only take 1-2 entries off, or add exactly 11, for temporary staff', code.includes("(newData.balance == oldData.get('balance', 0) - 1 || newData.balance == oldData.get('balance', 0) - 2 || newData.balance == oldData.get('balance', 0) + 11)")
     && code.includes("return changed.hasOnly(['balance']) && newData.balance is int && newData.balance >= 0") && !/nfcTag|punchCard/.test(code.slice(code.indexOf('function deskMemberOk('), code.indexOf('function deskRecord('))));
   check('rules: what the Worker records for temporary staff carries their name and is never a cancel', code.includes("d.terminal.matches('^צוות זמני: .+') && !('canceledAt' in d)")
     && /contestBot\(\) && paymentCreateOk\([^\n]*deskRecord\(request\.resource\.data\) && request\.resource\.data\.quantity == 11;/.test(code));
   const i = worker.indexOf('async function desk(ctx, req, b) {'), d = worker.slice(i, worker.indexOf('\n}\n', i)), st = worker.slice(worker.indexOf('async function deskStaff(req)'), worker.indexOf('async function deskTicket('));
-  check('worker: temporary staff are checked before anything else, role and time', i > 0 && d.split('\n')[1].includes('await deskStaff(req)') && st.includes("st.role !== 'desk'") && st.includes('until <= Date.now()') && st.includes("Authorization: 'Bearer ' + jwt"));
+  check('worker: temporary staff are checked before anything else, role and time', i > 0 && d.split('\n')[1].includes('await deskStaff(req)') && st.includes("if (st.role !== 'desk' && st.role !== 'deskscan') throw") && st.includes('until <= Date.now()') && st.includes("Authorization: 'Bearer ' + jwt"));
+  { const gate = d.indexOf("if (!staff.sell && !['open', 'view', 'enter'].includes(b.act)) throw new HttpError(403");
+    check('worker: "scan only" temporary staff are stopped before any sale or new member', st.includes("sell: st.role === 'desk',") && gate > 0 && ["b.act === 'open'", "b.act === 'code'", "b.act === 'sell'", 'fsNewMember('].every(x => d.indexOf(x) > gate)); }
   check('worker: temporary staff cannot delete, cancel or set a price', !/delete:|canceledAt|b\.(amount|price|quantity|balance)/.test(d));
   const v = worker.slice(worker.indexOf('async function deskView('), worker.indexOf('async function deskSave('));
   check('worker: temporary staff never get a phone, email, birth date or card id', !/m\.(phone|email|birthDate|city|id)\b|\bid:/.test(v));
@@ -203,7 +205,7 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
   check('worker: the desk ticket is encrypted, and no answer to temporary staff holds a card address or id', /async function deskTicket\([\s\S]*?crypto\.subtle\.encrypt\(\{ name: 'AES-GCM', iv \}/.test(worker) && /async function deskId\([\s\S]*?crypto\.subtle\.decrypt\(/.test(worker) && !/user\.html|SITE_ORIGIN|return \{[^}]*\b(id|url)\b/.test(d));
   const page = read('desk.html');
   check('desk.html reads no database and writes no HTML from data', !/\.collection\(|firestore\.googleapis\.com\/v1|innerHTML|insertAdjacentHTML|document\.write/.test(page));
-  check('sign-in: temporary staff are kept on desk.html, and out when switched off', read('admin-auth.js').includes("desk: /\\/desk\\.html$/") && read('admin-auth.js').includes("if (staffRole === 'door' || staffRole === 'desk') {"));
+  check('sign-in: temporary staff are kept on desk.html, and out when switched off', read('admin-auth.js').includes("desk: /\\/desk\\.html$/") && read('admin-auth.js').includes("if (['door', 'desk', 'deskscan'].includes(staffRole)) {") && read('admin-auth.js').includes("deskscan: /\\/desk\\.html$/"));
   check('worker: temporary staff add a member only with the code sent to that phone', d.indexOf("await useCode(ctx, 'clubRegOtps', 'desk', phone, code)") > 0 && d.indexOf("await useCode(ctx, 'clubRegOtps', 'desk', phone, code)") < d.indexOf('ctx.fsNewMember(') && !/return \{[^}]*\bcode\b/.test(d));
   check('worker: temporary staff open a member by a whole phone number only, counted per hour', d.includes("const phone = normalizePhone(b.phone);") && d.indexOf("hit(ctx, 'desk-phone-' + who") < d.indexOf('memberByPhone(ctx, phone);'));
 }

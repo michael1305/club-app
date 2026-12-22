@@ -79,7 +79,7 @@ service cloud.firestore {
       let until = get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('activeUntil', null);
       return until is timestamp && until > request.time;
     }
-    // role 'desk' (temporary staff, desk.html) appears in no rule on purpose: it may do nothing here. Everything it does goes
+    // roles 'desk' and 'deskscan' (temporary staff, desk.html) appear in no rule on purpose: they may do nothing here. Everything goes
     // through the Worker (/api/desk), which checks the role and the time (activeUntil) and works on one scanned member at a time.
     function clubStaff() { return isAdmin() || staffIs('club'); }
     // Everything except the club (members, payments, check-ins)
@@ -111,7 +111,7 @@ service cloud.firestore {
         && request.resource.data.get('team', false) is bool
         && request.resource.data.get('mailing', false) is bool
         && request.resource.data.get('landing', 'home') in ['home', 'club', 'guests']
-        && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests', 'door', 'desk']
+        && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests', 'door', 'desk', 'deskscan']
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
         && (!('owner' in request.resource.data) || request.resource.data.owner is bool)
         && isDateishBounded(request.resource.data.addedAt, 40);

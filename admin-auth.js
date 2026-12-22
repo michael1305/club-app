@@ -38,7 +38,7 @@ let staffMailing = false;   // content staff who may also open the mailing lists
 let staffTeam = false;   // may see the staff list (staffViewer() in firestore.rules)
 const _TEAM_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];
 let staffRole = 'admin', staffLanding = 'home';   // landing: the page office.html opens on
-const _ROLE_PAGES = { desk: /\/desk\.html$/, door: /\/(office|admin)\.html$/,guests: /guest\.html$/, club: /\/(office|admin|guest)\.html$/, content: /\/(office|contest-admin)\.html$/ };
+const _ROLE_PAGES = { desk: /\/desk\.html$/, deskscan: /\/desk\.html$/, door: /\/(office|admin)\.html$/,guests: /guest\.html$/, club: /\/(office|admin|guest)\.html$/, content: /\/(office|contest-admin)\.html$/ };
 
 // Who is signed in, for display: the phone (SMS users are s<phone>-xxxx@club-staff.local) or the email
 function adminWho(user) {
@@ -182,7 +182,7 @@ function requireAdmin(onReady) {
                 staffMailing = !!(st && st.mailing) && staffRole === 'content';
                 staffLanding = (st && st.landing) || 'home';
                 // A scanner or temporary staff works only while switched on in the staff list (the rules check the same time)
-                if (staffRole === 'door' || staffRole === 'desk') {
+                if (['door', 'desk', 'deskscan'].includes(staffRole)) {
                     const left = (st && st.activeUntil || 0) - Date.now();
                     // Switched off: they stay signed in (no new SMS next time) but see only this screen;
                     // the rules lock the data anyway. It checks again every minute.
@@ -201,7 +201,7 @@ function requireAdmin(onReady) {
                     setTimeout(() => location.reload(), Math.min(left + 1000, 2e9));   // time is up: back to the screen above
                 }
                 const pages = _ROLE_PAGES[staffRole];
-                if (pages && !pages.test(location.pathname) && !(staffMailing && /\/mailing\.html$/.test(location.pathname))) { location.replace(staffRole === 'guests' ? 'guest.html' : staffRole === 'desk' ? 'desk.html' : 'office.html'); return; }
+                if (pages && !pages.test(location.pathname) && !(staffMailing && /\/mailing\.html$/.test(location.pathname))) { location.replace(staffRole === 'guests' ? 'guest.html' : staffRole.startsWith('desk') ? 'desk.html' : 'office.html'); return; }
                 document.documentElement.classList.toggle('guests-only', staffRole === 'guests');
                 document.documentElement.classList.toggle('door-only', staffRole === 'door');
             }
