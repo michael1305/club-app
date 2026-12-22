@@ -789,6 +789,22 @@ service cloud.firestore {
         && request.resource.data.checkedAt == request.time;
       allow create, delete: if false;
     }
+    // The numbers in the owner's three WhatsApp communities, without names (owner's request, 2026-12-22): c1 is the one the link leads to.
+    // Only mailing staff read or replace them, a list is replaced only by a newer file, and nothing is deleted from the app.
+    match /waCommunities/{doc} {
+      function goodList() {
+        return doc in ['c1', 'c2', 'c3']
+          && request.resource.data.keys().hasOnly(['phones', 'at', 'savedAt'])
+          && request.resource.data.phones is list && request.resource.data.phones.size() > 0 && request.resource.data.phones.size() <= 20000
+          && request.resource.data.at is string
+          && request.resource.data.at.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$')
+          && request.resource.data.savedAt == request.time;
+      }
+      allow read: if isAdmin() || mailingStaff();
+      allow create: if (isAdmin() || mailingStaff()) && goodList();
+      allow update: if (isAdmin() || mailingStaff()) && goodList() && request.resource.data.at >= resource.data.at;
+      allow delete: if false;
+    }
     // Who already got a WhatsApp invitation to the community (sent by hand from mailing.html): the card id and the time, nothing else.
     // Deleting = "it was not sent after all".
     match /whatsappInvites/{memberId} {

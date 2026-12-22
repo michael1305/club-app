@@ -139,7 +139,7 @@
     const CH = {
         email: { icon: '✉️', name: 'מייל', key: 'אימייל', start: '2026-12-14T14:41:45Z', file: 'קובץ הדיוור העדכני', hint: 'אפשר לבחור את קובץ הדיוור כדי להוריד מהרשימה את מי שכבר נמצא בו.' },
         sms: { icon: '💬', name: 'SMS', key: 'טלפון', start: '2026-12-14T14:41:45Z', file: 'רשימת המאסטר ממיקרופיי', hint: 'במיקרופיי: ניהול רשימות, צפייה באנשי הקשר, ייצוא כל הרשומות. את הקובץ שירד בוחרים כאן.' },
-        whatsapp: { icon: '🟢', name: 'וואטסאפ', key: 'טלפון', start: '2026-12-14T14:43:22Z', file: 'קהילת הוואטסאפ', hint: 'מספיק קובץ אחד: של הקהילה שהלינק מוביל אליה, "מחול ישראלי". מי שנמצא בשתי הקהילות האחרות כבר מוכר למערכת.' }
+        whatsapp: { icon: '🟢', name: 'וואטסאפ', key: 'טלפון', start: '2026-12-14T14:43:22Z', file: 'קהילת הוואטסאפ', hint: 'מספיק קובץ אחד: של הקהילה שהלינק מוביל אליה, "מחול ישראלי". שתי הקהילות האחרות כבר שמורות במערכת.' }
     };
     // The owner's communities by their names in WhatsApp. The first is the one the link leads to, and its file sets the "up to date" time
     const COMMUNITIES = ['מחול ישראלי', 'מחול ישראלי - גדי ביטון', 'גדי ביטון - מחול ישראלי'];
@@ -157,7 +157,7 @@
     const split = l => 'ישראל ' + l.filter(REGIONS.il[1]).length + ' · חו"ל ' + l.filter(REGIONS.abroad[1]).length;
     const marks = {}, lists = {}, blocked = {}, known = {};
     let saved = '';                           // WhatsApp: what happened to the last file
-    let communities = Object.create(null);   // WhatsApp: the files chosen so far, one per community
+    const communities = Object.create(null);   // WhatsApp: the last list of each community, saved in waCommunities
     const kept = {};                          // when the remembered files of a channel will be deleted ('' = could not be stored)
     let busy = false, uid = '';
     let marksReady = false;
@@ -198,6 +198,14 @@
             const k = await db.collection('mailingKnown').get({ source: 'server' });
             k.forEach(d => { const x = d.data(); if (CH[d.id] && Array.isArray(x.ids) && !isNaN(new Date(x.at))) known[d.id] = { ids: new Set(x.ids), at: x.at }; });
         } catch (e) {}
+        // The last list of each community: numbers only, for every device (owner's request, 2026-12-22)
+        try {
+            (await db.collection('waCommunities').get({ source: 'server' })).forEach(d => {
+                const x = d.data(), g = COMMUNITIES[Number(d.id.slice(1)) - 1], at = new Date(x.at).getTime(); if (!g || !Array.isArray(x.phones) || isNaN(at)) return;
+                communities[g] = { at, list: { has: new Set(x.phones.map(C.phone).filter(Boolean)), removed: new Set(), groups: new Set([g]) } };
+            });
+            if (Object.keys(communities).length) lists.whatsapp = merge(Object.values(communities));
+        } catch (e) { /* the known cards still count */ }
         try {
             const v = new Map();
             (await db.collection('whatsappInvites').get({ source: 'server' })).forEach(d => { const at = d.data().at; v.set(d.id, at && at.toMillis ? at.toMillis() : 0); });
@@ -227,21 +235,23 @@
     // What is saved, or a newer file of the main community that could not be saved. Whoever joined later still looks missing
     const waAt = () => Math.max(known.whatsapp ? new Date(known.whatsapp.at).getTime() : 0, communities[COMMUNITIES[0]] ? communities[COMMUNITIES[0]].at : 0);
     const waFile = () => waAt() ? 'מעודכן ל־' + when(waAt()) + '. אם מישהו הצטרף לקהילה אחרי השעה הזו, כדאי להביא קובץ חדש.' + (saved ? ' ' + saved : '') : '';
-    // Which club cards are in the chosen communities, saved for every device: card ids and the file's time, never a number from the file
+    // Saves the chosen lists, and which club cards are in them: whoever leaves a community later is still not invited again
     async function remember(read) {
         const ids = C.idsIn(members, merge(read)).filter(id => !known.whatsapp.ids.has(id));
-        const main = read.filter(x => x.list.groups.has(COMMUNITIES[0])).map(x => Math.min(x.at, Date.now()));
+        const main = read.filter(x => x.list.groups.has(COMMUNITIES[0])).map(x => x.at);
         const at = new Date(Math.max(new Date(known.whatsapp.at).getTime(), ...main)).toISOString(), FV = firebase.firestore.FieldValue;
         const data = { at, checkedAt: FV.serverTimestamp() }; if (ids.length) data.ids = FV.arrayUnion(...ids);
-        await db.collection('mailingKnown').doc('whatsapp').update(data);
+        const batch = db.batch();
+        for (const x of read) batch.set(db.collection('waCommunities').doc('c' + (COMMUNITIES.indexOf([...x.list.groups][0]) + 1)), { phones: [...x.list.has], at: new Date(x.at).toISOString(), savedAt: FV.serverTimestamp() });
+        batch.update(db.collection('mailingKnown').doc('whatsapp'), data);
+        await batch.commit();
         ids.forEach(id => known.whatsapp.ids.add(id)); known.whatsapp.at = at;
-        return ids.length;
     }
     function render() {
         Object.keys(CH).forEach(c => { res[c] = c === 'whatsapp' ? C.community(members, known[c] ? known[c].ids : new Set(), invited, lists[c] || null) : C.compare(members, c, markOf(c), lists[c] || null, stop, known[c] && known[c].ids); });
         const x = CH[ch], r = res[ch], list = lists[ch], wa = ch === 'whatsapp', waReady = invitedReady && !!known.whatsapp;
         $('file-title').textContent = 'השוואה ל' + x.file;
-        $('file-hint').textContent = x.hint + (wa ? ' הקובץ לא עולה לשום מקום. נשמר במערכת רק מי מחברי המועדון נמצא בו, ומתי הקובץ ירד.' : ' הקובץ לא עולה לשום מקום. ה' + (ch === 'email' ? 'כתובות' : 'מספרים') + ' שבו, בלי שמות, נשמרים בדפדפן הזה לשבוע, או עד היציאה מהמשרד האחורי.');
+        $('file-hint').textContent = x.hint + (wa ? ' הקובץ החדש מחליף את הקודם. נשמרים במערכת רק מספרי הטלפון שבו, בלי שמות, ורק מי שמורשה לדיוור רואה אותם.' : ' הקובץ לא עולה לשום מקום. ה' + (ch === 'email' ? 'כתובות' : 'מספרים') + ' שבו, בלי שמות, נשמרים בדפדפן הזה לשבוע, או עד היציאה מהמשרד האחורי.');
         $('pick').textContent = '📂 בחירת קובץ מהמחשב';
         $('drop-title').textContent = 'לגרור לכאן את הקובץ';
         $('clear').hidden = !list || wa;
@@ -411,7 +421,7 @@
         return XLSX.read(s, { ...opt, type: 'string' });
     }
     $('pick').addEventListener('click', () => $('file').click());
-    $('clear').addEventListener('click', () => { delete lists[ch]; delete blocked[ch]; if (ch === 'whatsapp') communities = Object.create(null); keep(ch, []); render(); });
+    $('clear').addEventListener('click', () => { delete lists[ch]; delete blocked[ch]; keep(ch, []); render(); });
     $('file').addEventListener('change', () => { const files = [...$('file').files]; $('file').value = ''; take(files); });
 
     // Dragging: a file dropped beside the area must not open in the browser instead of the screen
@@ -431,18 +441,26 @@
             for (const f of files) {
                 const wb = readBook(await f.arrayBuffer());
                 const list = C.readList(wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) })), c);
-                read.push({ list, at: f.lastModified, saved: Date.now(), file: f.name });
+                read.push({ list, at: Math.min(f.lastModified, Date.now()), saved: Date.now(), file: f.name });
             }
             const empty = read.find(x => !x.list.has.size), noGroup = c === 'whatsapp' && read.find(x => x.list.groups.size !== 1 || !COMMUNITIES.includes([...x.list.groups][0]));
             if (empty) blocked[c] = 'לא נמצאו בקובץ ' + empty.file + ' ' + (c === 'email' ? 'כתובות מייל' : 'מספרי טלפון') + '. אולי נבחר קובץ אחר?';
             else if (noGroup) blocked[c] = 'הקובץ ' + noGroup.file + ' הוא לא ייצוא של אחת משלוש הקהילות שלנו, ולכן לא נוסף. אם שם הקהילה השתנה בוואטסאפ, צריך לעדכן אותו גם כאן.';
             else if (c !== 'whatsapp') { lists[c] = merge(read); if (c === 'sms') kinds = null; keep(c, read); }
-            else read.forEach(x => { const g = [...x.list.groups][0], had = communities[g]; if (!had || had.at <= x.at) communities[g] = x; });
-            if (c === 'whatsapp' && !blocked[c]) {
-                lists[c] = merge(Object.values(communities)); keep(c, Object.values(communities));
-                try { const n = await remember(read); keep(c, []);   // saved in the system: the numbers need not stay in this browser
-                    saved = 'נשמר במערכת ✓ ' + (n ? (n === 1 ? 'נוסף חבר מועדון אחד שנמצא' : 'נוספו ' + num(n) + ' מחברי המועדון שנמצאים') + ' בקהילה.' : 'אין חברי מועדון נוספים בקהילה.'); }
-                catch (e) { saved = 'הקובץ נקרא, אבל לא נשמר במערכת. המספרים שבו נשארו בינתיים רק בדפדפן הזה. כדאי לבחור אותו שוב.'; }
+            else {
+                // one file per community, the newest; a file older than the saved one changes nothing
+                const best = {}; read.forEach(x => { const g = [...x.list.groups][0]; if (!best[g] || best[g].at <= x.at) best[g] = x; });
+                const use = Object.entries(best).filter(([g, x]) => !communities[g] || communities[g].at <= x.at);
+                const count = g => communities[g] ? communities[g].list.has : new Set();
+                if (!use.length) saved = 'במערכת כבר שמור קובץ חדש יותר, ולכן לא השתנה כלום.';
+                else {
+                    const fresh = use.reduce((n, [g, x]) => n + [...x.list.has].filter(k => !count(g).has(k)).length, 0);
+                    try {
+                        await remember(use.map(u => u[1]));
+                        use.forEach(([g, x]) => { communities[g] = x; }); lists[c] = merge(Object.values(communities));
+                        saved = 'נשמר במערכת ✓ ' + (fresh ? fresh === 1 ? 'מספר אחד חדש מאז הקובץ הקודם.' : num(fresh) + ' מספרים חדשים מאז הקובץ הקודם.' : 'אין מספרים חדשים מאז הקובץ הקודם.');
+                    } catch (e) { saved = 'הקובץ לא נשמר, ולכן לא השתנה כלום. כדאי לבחור אותו שוב.'; }
+                }
             }
             if (blocked[c] && lists[c]) blocked[c] += ' ההשוואה ממשיכה עם הקבצים הקודמים.';
         } catch (e) { blocked[c] = 'לא הצלחנו לקרוא את הקובץ.' + (lists[c] ? ' ההשוואה ממשיכה עם הקבצים הקודמים.' : ''); }
@@ -452,12 +470,10 @@
     const until = parts => Math.min(...parts.map(x => x.saved)) + STORE.DAYS * 864e5;
     function keep(c, parts) { kept[c] = STORE.save(uid, c, parts) && parts.length ? until(parts) : ''; }
     function restore() {
-        Object.keys(CH).forEach(c => {
+        keep('whatsapp', []);   // saved in the system since 2026-12-22, not in the browser
+        ['email', 'sms'].forEach(c => {
             const parts = STORE.load(uid, c, c === 'email' ? C.email : C.phone); if (!parts.length) return;
-            kept[c] = until(parts);
-            if (c !== 'whatsapp') { lists[c] = merge(parts); return; }
-            parts.forEach(x => { const g = [...x.list.groups][0]; if (COMMUNITIES.includes(g)) communities[g] = x; });
-            if (Object.keys(communities).length) lists[c] = merge(Object.values(communities));
+            kept[c] = until(parts); lists[c] = merge(parts);
         });
     }
     function merge(parts) {
