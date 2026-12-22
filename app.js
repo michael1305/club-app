@@ -696,7 +696,7 @@ function showMemberDetails(id) {
                     ${partner ? `<div style="font-size:0.9rem;font-weight:700;margin-top:4px">👫 כרטיסייה משותפת עם ${escHtml(partner.name)}${partner.sharedHolder ? ' (רשומה עליו/ה)' : ''}</div>` : ''}
                 </div>
             </div>
-            <button class="btn btn-success btn-block" style="padding:16px;font-size:1.1rem;margin-bottom:10px" onclick="closeModal();doCheckin('${id}')">✓ בצע כניסה (אין כרטיס ביד)</button>
+            <button class="btn btn-success btn-block" style="padding:16px;font-size:1.1rem;margin-bottom:10px" onclick="closeModal();doCheckin('${id}',true)">✓ בצע כניסה (אין כרטיס ביד)</button>
             <div class="btn-group-title">🎟️ כניסות ויתרה</div>
             <div class="btn-pairs">
                 <button class="btn btn-primary" style="padding:14px" onclick="closeModal();showAddEntriesFor('${id}')">➕ הוספת כניסות</button>
@@ -1286,7 +1286,7 @@ function renderCheckinMembers() {
                 </div>
             </div>
             <div class="card-actions">
-                <button class="btn btn-success" onclick="doCheckin('${m.id}')">✓ כניסה</button>
+                <button class="btn btn-success" onclick="doCheckin('${m.id}',true)">✓ כניסה</button>
             </div>
         </div>
     `).join('');
@@ -1354,10 +1354,11 @@ function performBirthdayCheckin(memberId) {
     restartQrScannerIfActive();
 }
 
-function doCheckin(memberId) {
+// byHand: a staff member tapped a button. Only a scan can repeat by itself, so only a scan waits 5 seconds.
+function doCheckin(memberId, byHand) {
     if (_checkinOverlayMemberId) return;
     const now = Date.now();
-    if (memberId === _lastCheckinMemberId && now - _lastCheckinMemberTs < 5000) {
+    if (!byHand && memberId === _lastCheckinMemberId && now - _lastCheckinMemberTs < 5000) {
         // The same code again right away: not counted twice, and say so instead of looking frozen
         const just = _tonight(memberId);
         if (just && now - (_lastNfcDupToast || 0) > 2500) { _lastNfcDupToast = now; showToast('הכניסה כבר נרשמה ב-' + _hhmm(just.timestamp)); }
@@ -1442,8 +1443,14 @@ function closeCheckinOverlay() {
     hideCheckinOverlay();
 }
 
-function performCheckinFromOverlay(entryType) {
-    const mid = _checkinOverlayMemberId;
+async function performCheckinFromOverlay(entryType) {
+    const mid = _checkinOverlayMemberId, before = _tonight(mid);
+    // A second entry the same evening (one card, two people) is allowed, but only after a clear yes
+    if (before) {
+        const m = getMembers().find(x => x.id === mid), cost = entryType === 'couple' ? 2 : 1;
+        if (!(await askYes(`⚠️ ${m ? m.name : 'המשתתף'} כבר נכנס/ה הערב בשעה ${_hhmm(before.timestamp)} (${before.entryType === 'couple' ? 'זוגית' : 'בודדת'}).\n\nלאשר כניסה נוספת? ${cost === 2 ? 'יירדו עוד 2 כניסות' : 'תרד עוד כניסה אחת'} מהיתרה.`, 'כניסה נוספת', 'ביטול'))) return;
+        if (_checkinOverlayMemberId !== mid) return;
+    }
     hideCheckinOverlay();
     performCheckin(mid, entryType);
 }
