@@ -128,7 +128,7 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=23"></script>
-<script src="mailing-core.js?v=11"></script>
+<script src="mailing-core.js?v=12"></script>
 <script src="mailing-store.js?v=1"></script>
 <script src="mailing-sms.js?v=2"></script>
 <script src="mailing-block.js?v=1"></script>
@@ -187,7 +187,7 @@
     }
     async function load() {
         const leaving = new Set((await query('deletionRequests', ['memberId'])).rows.map(d => d.id));
-        const m = await query('members', ['name', 'email', 'phone', 'city', 'country', 'createdAt', 'marketingConsent', 'consentText', 'consentAt', 'mailEmail', 'mailSms', 'mailWhatsapp']);
+        const m = await query('members', ['name', 'lastName', 'email', 'phone', 'city', 'country', 'createdAt', 'marketingConsent', 'consentText', 'consentAt', 'mailEmail', 'mailSms', 'mailWhatsapp']);
         if (!m.rows.length || !m.at) throw new Error('לא התקבלו חברים');
         members = m.rows.map(x => ({ ...x, leaving: leaving.has(x.id) })); readAt = m.at;
         try {
@@ -284,6 +284,9 @@
         // WhatsApp: without the invitations and the known members the list would hold people who already joined
         const ready = !wa || waReady;
         $('download').disabled = !ready || (ch === 'sms' && !stopReady) || !['add', 'decide', 'remove', 'old'].some(g => r[g].length);
+        // Email: the file holds exactly the people on the screen. "To decide" is not a list to import, each one is checked by hand
+        $('download').textContent = ch === 'email' ? '📥 הורדת קובץ למערכת הדיוור' : '📥 הורדה לאקסל';
+        if (ch === 'email') $('download').disabled = group === 'decide' || !rows.length;
         $('done').hidden = wa;   // here every invitation is marked by itself
         $('done').disabled = wa || !ready || !marksReady || (ch === 'sms' && !stopReady) || !(r.add.length + r.decide.length);
         $('micropay').hidden = ch !== 'sms'; $('micropay').disabled = busy || !marksReady || !stopReady;
@@ -491,6 +494,13 @@
 
     $('download').addEventListener('click', async () => {
         const c = ch, r = res[c]; $('download').disabled = true;
+        if (c === 'email') {
+            const list = r[group].filter(REGIONS[region][1]), d = new Date(), p = n => String(n).padStart(2, '0'), a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([C.mailFile(list, group === 'remove' ? 'no' : 'yes')], { type: 'application/vnd.ms-excel' }));
+            a.download = 'דיוור-מייל-' + groupsOf(c)[group][0].replace(/ /g, '-') + (region === 'all' ? '' : region === 'il' ? '-ישראל' : '-חול') + '-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xls';
+            document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+            render(); $('msg').textContent = 'הקובץ ירד ✓ ' + num(list.length) + (list.length === 1 ? ' כתובת.' : ' כתובות.'); return;
+        }
         try {
             await loadXlsx();
             const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };

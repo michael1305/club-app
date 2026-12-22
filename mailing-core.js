@@ -107,7 +107,7 @@
             if (!k) { if (c === 'yes') noKey++; continue; }
             const into = c === 'yes' ? yes : off, at = new Date(m.consentAt || 0).getTime() || 0;
             // the same phone or email on two cards: the latest consent
-            if (!into.has(k) || into.get(k).at < at) into.set(k, { id: m.id, key: k, at, name: m.name || '', city: m.city || (m.country !== 'ישראל' && m.country) || '', abroad: abroad(m, ch), joined: String(m.createdAt || '').slice(0, 10) });
+            if (!into.has(k) || into.get(k).at < at) into.set(k, { id: m.id, key: k, at, name: m.name || '', last: m.lastName || '', phone: phone(m.phone), city: m.city || (m.country !== 'ישראל' && m.country) || '', abroad: abroad(m, ch), joined: String(m.createdAt || '').slice(0, 10) });
         }
         const r = { add: [], decide: [], remove: [], old: [], noKey, inFile: 0, known: 0, skipped: 0 };
         for (const [k, p] of yes) {
@@ -157,6 +157,21 @@
     // Excel must never run a member's text as a formula
     const safeCell = v => { const s = String(v == null ? '' : v).replace(/[\x00-\x1f]/g, ''); return /^[=+\-@]/.test(s) ? "'" + s : s; };
 
-    const api = { consent, abroad, phone, email, isIL, showPhone, readList, phonesIn, byStatus, DEAD, compare, community, idsIn, inviteQueue, inviteLink, safeCell };
+    // The file the mail system imports, exactly as its own example: tab-separated UTF-16 text named .xls, 16 columns.
+    // wants: 'yes' or 'no', the words that system uses. What the club does not send there (address, birthday) stays empty.
+    const MAIL_HEAD = ['דואר אלקטרוני', 'שם משפחה', 'שם פרטי', 'שם מלא', 'כתובת', 'עיר', 'טלפון נייד', 'טלפון', 'פקס', 'מיקוד', 'סיסמא', 'מעוניין בהודעות דואר', 'חברה', 'תאריך יום הולדת', 'תאריך יום הולדת', 'תאריך יום הולדת'];
+    function mailFile(people, wants) {
+        const rows = people.map(p => {
+            // as nameParts() in app.js: an older card holds only the full name, and its last word is the family name
+            const full = String(p.name || '').trim().replace(/\s+/g, ' '), known = String(p.last || '').trim().replace(/\s+/g, ' ');
+            const last = known && full.endsWith(' ' + known) ? known : full.includes(' ') ? full.slice(full.lastIndexOf(' ') + 1) : '';
+            return [p.key, last, full.slice(0, full.length - last.length).trim(), full, '', p.city, p.phone ? showPhone(p.phone) : '', '', '', '', '', wants, '', '', '', ''].map(v => safeCell(v).replace(/"/g, '״'));
+        });
+        const text = '\uFEFF' + [MAIL_HEAD, ...rows].map(r => r.join('\t') + '\r\n').join(''), out = new Uint8Array(text.length * 2);
+        for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); out[2 * i] = c & 255; out[2 * i + 1] = c >> 8; }
+        return out;
+    }
+
+    const api = { mailFile, consent, abroad, phone, email, isIL, showPhone, readList, phonesIn, byStatus, DEAD, compare, community, idsIn, inviteQueue, inviteLink, safeCell };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MailingCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

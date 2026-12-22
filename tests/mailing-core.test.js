@@ -24,6 +24,18 @@ t('handled but missing from the file is shown apart', () => { const f = C.readLi
 t('only the phone column is read when there is one', () => { const f = C.readList([{ name: 'x', rows: [['טלפון', 'מספר חבר'], ['0500000001', 512345678]] }], 'sms'); assert.equal(f.has.size, 1); });
 t('communities are counted by name', () => assert.equal(C.readList([{ name: 'a', rows: [['מספר נייד', 'שם קבוצה'], ['972500000001', 'A'], ['972500000002', 'A']] }, { name: 'b', rows: [['מספר נייד', 'שם קבוצה'], ['972500000001', 'B']] }], 'whatsapp').groups.size, 2));
 t('a number abroad saved without its country code still matches', () => { const f = C.readList([{ name: 'x', rows: [['טלפון'], ['2025550123']] }], 'whatsapp'); assert.equal(C.compare([m(1, { phone: '+1 202 555 0123' })], 'whatsapp', MARK, f).inFile, 1); });
+// 2026-12-22, owner's request: the email download is the mail system's own import format (his example file)
+t('the file for the mail system: UTF-16, 16 columns, yes or no', () => {
+    const r = C.compare([m(1, { name: 'Dana Bar Lev', lastName: 'Bar Lev', city: 'X\tY' }), m(2, { name: '=Evil "A"' })], 'email', MARK, null), b = Buffer.from(C.mailFile(r.add, 'yes'));
+    assert.deepEqual([b[0], b[1]], [0xff, 0xfe]);
+    const text = b.toString('utf16le').slice(1), rows = text.split('\r\n'); assert.equal(rows.pop(), '');
+    const cells = rows.map(x => x.split('\t')); assert.equal(cells.length, 3); cells.forEach(c => assert.equal(c.length, 16));
+    assert.equal(cells[0].join('|'), 'דואר אלקטרוני|שם משפחה|שם פרטי|שם מלא|כתובת|עיר|טלפון נייד|טלפון|פקס|מיקוד|סיסמא|מעוניין בהודעות דואר|חברה|תאריך יום הולדת|תאריך יום הולדת|תאריך יום הולדת');
+    const a = cells.find(c => c[0] === 'p1@example.com'), e = cells.find(c => c[0] === 'p2@example.com');
+    assert.deepEqual([a[1], a[2], a[3], a[5], a[11]], ['Bar Lev', 'Dana', 'Dana Bar Lev', 'XY', 'yes']); assert.equal(C.phone(a[6]), C.phone('0500000001'));
+    assert(e[3].startsWith("'=") && !text.includes('"'));
+    assert.equal(Buffer.from(C.mailFile([], 'no')).length, 314);   // the empty file is the example, byte for byte
+});
 t('no valid email is counted, not listed', () => { const r = C.compare([m(1, { email: 'none' })], 'email', MARK, null); assert.equal(r.add.length, 0); assert.equal(r.noKey, 1); });
 t('Excel never gets a formula', () => ['=1+1', '+1', '-1', '@x', '\t=1'].forEach(v => assert.ok(C.safeCell(v).startsWith("'"))));
 t('living abroad: the country stands in for the town', () => { const c = o => C.compare([m(1, o)], 'email', MARK, null).add[0].city; assert.equal(c({ country: 'צרפת' }), 'צרפת'); assert.equal(c({ country: 'ישראל' }), ''); assert.equal(c({ country: 'ישראל', city: 'חיפה' }), 'חיפה'); });
