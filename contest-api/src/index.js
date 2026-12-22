@@ -21,7 +21,7 @@
 //   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
 //   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
 //   POST /api/club/card-sms (Bearer Firebase sign-in of club staff) {memberId} → SMS with the card link to the member, from Micropay
-//   POST /api/desk (Bearer Firebase sign-in of temporary staff) {act: hello|open|view|enter|sell|move|add|card|linked, ...} → the desk.html page, one scanned member at a time
+//   POST /api/desk (Bearer Firebase sign-in of temporary staff) {act: hello|open|view|enter|sell|code|add|card|linked, ...} → the desk.html page, one scanned member at a time
 //   POST /api/mailing/consenters (Bearer MAILING_REPORT_TOKEN) → members who agreed to marketing mail, for the owner's own report
 //   POST /api/mailing/micropay (Bearer Firebase sign-in of staff) {add, off: member ids} → updates the SMS list in Micropay
 //   POST /api/mailing/sms (Bearer Firebase sign-in of an owner) {act: list|add|trial|send|cancel, text, phone, phones, id, at} → SMS to the whole Micropay list
@@ -309,7 +309,7 @@ async function voteMember(ctx, b) {
   const name = cleanText(m.name, 80), email = cleanText(m.email, 120).toLowerCase();
   const details = { name, phone, email, city: cleanText((!abroad && m.city) || (m.country !== 'ישראל' && m.country), 60) };
   if (abroad && m.registeredSelf && !m.emailVerifiedAt) return { ...details, needEmail: true };
-  if (!(abroad || m.phoneVerifiedAt || !(m.registeredSelf || m.addedByDesk))) return details;   // a phone nobody proved still gets an SMS code
+  if (!(abroad || m.phoneVerifiedAt || !m.registeredSelf)) return details;
   const tester = await isTester(ctx, phone);
   const voter = (await ctx.fsGet('contestVoters/' + phone)) || {};
   const st = await voteState(ctx), test = tester || st.testing;
@@ -704,8 +704,8 @@ async function staffUser(ctx, phone) {
 
 // ---------------- temporary staff (desk.html) ----------------
 // Role 'desk' on the staff list, only while switched on (activeUntil). firestore.rules give this role nothing at all: everything
-// goes through here, one member at a time, and only a member whose card or entry code was just scanned (or who was just added).
-// There is no search and no list. The page gets a ticket for that member, never the card id (which opens the card).
+// goes through here, one member at a time, and only a member whose card or entry code was just scanned, whose full phone number was typed,
+// or who was just added. There is no search by name or by part of a number, and no list. The page gets a ticket for that member, never the card id (which opens the card).
 // Every record carries the worker's name in `terminal`; there is no way to cancel, change or delete anything from here.
 const DESK_CARD = 11, DESK_TICKET = 20 * 60e3, DESK_RID = /^[0-9a-f]{32}$/;
 async function doorKeyOf(id) {   // the same formula as doorCode() in app.js and user.html
@@ -769,7 +769,7 @@ async function deskView(ctx, staff, id) {
   return {
     ticket: await deskTicket(ctx, staff, id), name: String(c.m.name || ''), photo: PHOTO_RE.test(c.m.photo || '') ? c.m.photo : '', balance: c.balance,
     shared: c.partner ? String(c.partner.name || '').trim().split(/\s+/)[0].slice(0, 40) : '', before: t ? { at: hhmmIL(t.timestamp), couple: t.entryType === 'couple' } : null,
-    moved: c.m.punchCardMigrated == null ? null : Number(c.m.punchCardMigrated) || 0, card: !!c.m.nfcTag, free: Number(c.m.vipSlots) > 0 || Number(c.m.marathonSlots) > 0, price, size: DESK_CARD
+    card: !!c.m.nfcTag, free: Number(c.m.vipSlots) > 0 || Number(c.m.marathonSlots) > 0, price, size: DESK_CARD
   };
 }
 // Saves everything of one action together or not at all, and only if nobody changed the card meanwhile. The same request sent
@@ -798,7 +798,15 @@ async function desk(ctx, req, b) {
     await hit(ctx, 'desk-open-' + who, 400, 3600e3, 'יותר מדי סריקות, נא לנסות שוב בעוד שעה');
     const door = String(b.door || ''), given = String(b.id || ''), serial = String(b.serial || '').toLowerCase(), unknown = () => new HttpError(404, 'הקוד או הכרטיס לא מזוהים');
     let id = '';
-    if (/^[0-9a-f]{24}$/.test(door)) { for (const m of await ctx.fsFind('members', 'doorKey', [door], ['name'])) if (await doorKeyOf(m.id) === door) id = m.id; }
+    if (b.phone !== undefined) {   // the whole number, as the member says it
+      const phone = normalizePhone(b.phone);
+      if (!phone) throw new HttpError(400, 'צריך מספר נייד ישראלי מלא, 10 ספרות');
+      await hit(ctx, 'desk-phone-' + who, 100, 3600e3, 'יותר מדי חיפושים לפי טלפון, נא לנסות שוב בעוד שעה');
+      const m = await memberByPhone(ctx, phone);
+      if (!m) throw new HttpError(404, 'המספר הזה לא רשום במועדון');
+      if (m.shared) throw new HttpError(409, 'כמה חברים רשומים עם המספר הזה. צריך לסרוק את הקוד או את הכרטיס');
+      id = m.id;
+    } else if (/^[0-9a-f]{24}$/.test(door)) { for (const m of await ctx.fsFind('members', 'doorKey', [door], ['name'])) if (await doorKeyOf(m.id) === door) id = m.id; }
     else if (/^[A-Za-z0-9_.-]{4,100}$/.test(given) && !/^\.+$/.test(given)) {
       const m = await ctx.fsGet('members/' + given); if (!m) throw unknown();
       // The same as the door scan (_nfcCardCheck in app.js): a card that was unlinked or replaced no longer works
@@ -813,21 +821,33 @@ async function desk(ctx, req, b) {
     return deskView(ctx, staff, id);
   }
 
-  if (b.act === 'add') {
+  // A new member: the code goes to their phone, and they tell it to the worker
+  if (b.act === 'code' || b.act === 'add') {
     const first = cleanText(b.first, 50), last = cleanText(b.last, 50), phone = normalizePhone(b.phone);
     if (first.length < 2 || last.length < 2 || /\d/.test(first + last)) throw new HttpError(400, 'צריך שם פרטי ושם משפחה');
     if (!phone) throw new HttpError(400, 'צריך מספר נייד ישראלי, 10 ספרות');
-    await hit(ctx, 'desk-add-' + who, 60, 3600e3, 'נוספו יותר מדי חברים בשעה האחרונה, נא לפנות לאחראי');
-    const taken = () => new HttpError(409, 'המספר הזה כבר רשום במועדון. צריך לסרוק את הכרטיס או את הקוד מהאפליקציה, או לפנות לצוות הקבוע');
+    const taken = () => new HttpError(409, 'המספר הזה כבר רשום במועדון. אפשר לפתוח את הכרטיס לפי מספר הטלפון');
     if (await ctx.fsGet('phones/' + phone) || await memberByPhone(ctx, phone)) throw taken();
+    if (b.act === 'code') {
+      await hit(ctx, 'desk-add-' + who, 60, 3600e3, 'נשלחו יותר מדי קודים בשעה האחרונה, נא לפנות לאחראי');
+      await hitDay(ctx, 'reg-day', REG_DAILY_SMS_CAP);
+      const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+      const rec = await newCode(ctx, 'clubRegOtps', 'desk', phone, code);
+      await sendSms(ctx, phone, `מועדון מחול ישראלי\nקוד ההצטרפות שלך: ${code}\nיש למסור אותו לצוות בכניסה. תקף ל-10 דקות`, () => ctx.fsSet('clubRegOtps/' + phone, { ...rec, sentAt: 0 }).catch(() => {}));
+      return { ok: true };
+    }
+    const code = String(b.code || '').replace(/\D/g, '');
+    if (code.length !== 6) throw new HttpError(400, 'צריך את הקוד מה-SMS, 6 ספרות');
+    const otp = await useCode(ctx, 'clubRegOtps', 'desk', phone, code);
+    await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });   // one use
     const id = Date.now().toString(36) + [...crypto.getRandomValues(new Uint8Array(9))].map(x => x.toString(36).padStart(2, '0')).join('');
-    if (!(await ctx.fsNewMember({ id, name: first + ' ' + last, lastName: last, phone, balance: 0, createdAt: now, addedByDesk: true }, phone))) throw taken();
+    if (!(await ctx.fsNewMember({ id, name: first + ' ' + last, lastName: last, phone, balance: 0, createdAt: now, phoneVerifiedAt: now }, phone))) throw taken();
     await ctx.fsCommit([log('k' + id, id, '➕ נוסף למועדון')], 'desk add log').catch(e => console.error(e.message));   // the member is saved already
     return deskView(ctx, staff, id);
   }
 
   const id = await deskId(ctx, staff, b.ticket);
-  if (['enter', 'sell', 'move'].includes(b.act) && !(typeof b.rid === 'string' && DESK_RID.test(b.rid))) throw new HttpError(400, 'בקשה לא תקינה');
+  if (['enter', 'sell'].includes(b.act) && !(typeof b.rid === 'string' && DESK_RID.test(b.rid))) throw new HttpError(400, 'בקשה לא תקינה');
   const rid = 'k' + b.rid;
   if (b.act === 'view') return deskView(ctx, staff, id);
 
@@ -855,19 +875,6 @@ async function desk(ctx, req, b) {
       create('payments/' + rid, { id: rid, memberId: id, quantity: DESK_CARD, amount, paymentMethod: b.method, note: '', terminal, date: now, ...(b.invoice === true ? { wantsInvoice: true } : {}), ...(c.holder.id !== id ? { card: c.holder.id } : {}) }),
       ...(c.partner ? [log(rid + 'p', c.partner.id, `💳 רכישה בכרטיס של ${cleanText(c.m.name, 100)}: ${DESK_CARD} כניסות (יתרה משותפת)`)] : [])
     ]);
-    return deskView(ctx, staff, id);
-  }
-
-  // What was left on an old paper punch card, without a payment
-  if (b.act === 'move') {
-    const n = b.n;
-    if (!Number.isInteger(n) || n < 1 || n > 100) throw new HttpError(400, 'צריך מספר כניסות בין 1 ל־100');
-    await deskSave(ctx, id, 'memberLog/' + rid, async c => {
-      if (c.m.punchCardMigrated != null && b.again !== true) throw new HttpError(409, 'לחבר הזה כבר הועברה כרטיסייה (' + (Number(c.m.punchCardMigrated) || 0) + ' כניסות)');
-      const mine = { punchCardMigrated: n, punchCardMigratedAt: now }, add = { balance: c.balance + n }, label = '🎟️ העברה מכרטיסייה: ' + n + ' כניסות';
-      return [...(c.holder.id === id ? [change(id, c.time, { ...mine, ...add })] : [change(id, c.time, mine), change(c.holder.id, c.holder.time, add)]),
-        log(rid, id, label), ...(c.partner ? [log(rid + 'p', c.partner.id, label + ' (בכרטיס של ' + cleanText(c.m.name, 100) + ', יתרה משותפת)')] : [])];
-    });
     return deskView(ctx, staff, id);
   }
 

@@ -11,10 +11,10 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (phone, dom = 'club-staff.local') => 'h.' + b64({ email: 's' + phone + '-abc123@' + dom }) + '.sig';
 const doorKey = id => crypto.createHash('sha256').update('door:' + id).digest('hex').slice(0, 24);
 const DESK = '0500000001', OFF = '0500000002', DOOR = '0500000003', FULL = '0500000004', GONE = '0500000005';
-let db, ver, conflictOnce, dropAnswer, counts;
+let sent = [], db, ver, conflictOnce, dropAnswer, counts;
 const put = (p, o) => { db[p] = { o, t: 't' + ++ver }; };
 function reset() {
-  db = {}; ver = 0; conflictOnce = null; dropAnswer = false; counts = {};
+  db = {}; ver = 0; sent = []; conflictOnce = null; dropAnswer = false; counts = {};
   const soon = new Date(Date.now() + 3600e3).toISOString();
   put('staff/' + DESK, { name: 'דנה', role: 'desk', activeUntil: soon });
   put('staff/' + OFF, { name: 'כבוי', role: 'desk', activeUntil: new Date(Date.now() - 1000).toISOString() });
@@ -31,6 +31,7 @@ function reset() {
 }
 global.fetch = async (url, o = {}) => {
   const j = (b, status = 200) => new Response(JSON.stringify(b), { status }), auth = (o.headers || {}).Authorization || '';
+  if (url.startsWith('https://www.micropay.co.il/extApi/scheduleSms.php')) { const q = new URL(url).searchParams; sent.push([q.get('list'), q.get('msg')]); return new Response('OK 1'); }
   if (url.includes('signInWithPassword')) return j({ idToken: 'bot', expiresIn: '3600' });
   const p = decodeURIComponent(url.split('/documents')[1] || '');
   const doc = (k) => ({ name: 'x/documents/' + k, fields: fields(db[k].o), updateTime: db[k].t });
@@ -55,6 +56,7 @@ global.fetch = async (url, o = {}) => {
     if (q.orderBy) ks.sort((a, b) => db[a].o.timestamp < db[b].o.timestamp ? 1 : -1);
     return j(ks.length ? ks.slice(0, q.limit).map(k => ({ document: doc(k) })) : [{}]);
   }
+  if (o.method === 'PATCH') { const [k, q] = p.slice(1).split('?'); assert(/^(clubRegOtps|contestVoters)\//.test(k), 'plain write: ' + k); if (q && (q.includes('exists=false') ? db[k] : !db[k] || !q.includes(db[k].t))) return j({}, 409); put(k, Object.fromEntries(Object.entries(JSON.parse(o.body).fields).map(([a, v]) => [a, dec(v)]))); return j({}); }
   if (!o.method) return db[p.slice(1)] ? j(doc(p.slice(1))) : j({}, 404);
   throw new Error('unexpected address ' + url);
 };
@@ -74,15 +76,15 @@ global.fetch = async (url, o = {}) => {
   await t('nobody, a stranger, other roles and a switched-off worker get nothing', async () => {
     const before = JSON.stringify(db);
     for (const [tok, s] of [['', 401], ['abc', 401], [jwt(DESK, 'gmail.com'), 403], [jwt(GONE), 403], [jwt(OFF), 403], [jwt(DOOR), 403], [jwt(FULL), 403], ['h.' + b64({ email: 's' + DESK + '-abc123@club-staff.local' }) + '.forged', 401]])
-      for (const act of ['hello', 'open', 'view', 'enter', 'sell', 'move', 'add', 'card', 'linked', 'zzz']) assert.strictEqual((await run({ act, id: 'mem1', first: 'אא', last: 'בב', phone: '0529999999' }, tok)).s, s, tok + act);
+      for (const act of ['hello', 'open', 'view', 'enter', 'sell', 'move', 'code', 'add', 'card', 'linked', 'zzz']) assert.strictEqual((await run({ act, id: 'mem1', first: 'אא', last: 'בב', phone: '0529999999' }, tok)).s, s, tok + act);
     assert.strictEqual(JSON.stringify(db), before);
   });
   await t('an entry code opens one member, and no phone, email, birth date or card id comes back', async () => {
     const v = await open('mem1'); assert.strictEqual(v.name, 'אבי כהן'); assert.strictEqual(v.balance, 3); assert.strictEqual(v.price, 300);
     const { ticket, ...rest } = v, s = JSON.stringify(rest); for (const x of ['0521111111', 'a@b.co', '1980', 'user.html', 'mem1', doorKey('mem1')]) assert(!s.includes(x), x);
   });
-  await t('there is no search: a name, a phone, a part of a code or an unknown code finds nobody', async () => {
-    for (const b of [{}, { door: 'אבי' }, { door: doorKey('mem1').slice(0, 23) }, { door: doorKey('zz') }, { id: '0521111111' }, { id: '../staff/x' }, { id: '..' }, { serial: '%' }, { serial: '04:a1:b2' }, { door: { a: 1 } }]) assert.strictEqual((await run({ act: 'open', ...b })).s, 404, JSON.stringify(b));
+  await t('there is no search: a name, a part of a code or an unknown code finds nobody', async () => {
+    for (const b of [{}, { door: 'אבי' }, { door: doorKey('mem1').slice(0, 23) }, { door: doorKey('zz') }, { id: '../staff/x' }, { id: '..' }, { serial: '%' }, { serial: '04:a1:b2' }, { door: { a: 1 } }]) assert.strictEqual((await run({ act: 'open', ...b })).s, 404, JSON.stringify(b));
   });
   await t('a planted code of another member is refused', async () => { db['members/mem2'].o.doorKey = doorKey('zz9'); assert.strictEqual((await run({ act: 'open', door: doorKey('zz9') })).s, 404); });
   await t('cards: the linked one opens; replaced and unlinked do not; an old one opens by its serial', async () => {
@@ -101,7 +103,6 @@ global.fetch = async (url, o = {}) => {
     const v = await open('mem1'), b = { act: 'enter', kind: 'single', ticket: v.ticket, rid: rid() }; dropAnswer = true;
     assert.strictEqual((await run(b)).s, 500); assert.strictEqual((await run(b)).b.balance, 2); assert.strictEqual(list('checkins/').length, 1);
     const s = { act: 'sell', method: 'cash', ticket: v.ticket, rid: rid() }; await run(s); await run(s); assert.strictEqual(bal('mem1'), 13); assert.strictEqual(list('payments/').length, 1);
-    const m = { act: 'move', n: 4, ticket: v.ticket, rid: rid() }; await run(m); await run(m); assert.strictEqual(bal('mem1'), 17);
   });
   await t('a second entry the same evening only after approval', async () => {
     const v = await open('mem1'); await run({ act: 'enter', kind: 'single', ticket: v.ticket, rid: rid() });
@@ -125,17 +126,20 @@ global.fetch = async (url, o = {}) => {
     for (const method of ['punchcard', '', undefined]) assert.strictEqual((await run({ act: 'sell', method, ticket: v.ticket, rid: rid() })).s, 400);
     put('settings/main', {}); assert.strictEqual((await run({ act: 'sell', method: 'cash', ticket: v.ticket, rid: rid() })).s, 409); assert.strictEqual(bal('mem2'), 11);
   });
-  await t('a paper card: 1 to 100, again only after approval, no payment, in the history', async () => {
-    const v = await open('mem2'); for (const x of [0, -1, 101, 1.5, '7', null]) assert.strictEqual((await run({ act: 'move', n: x, ticket: v.ticket, rid: rid() })).s, 400);
-    const a = await run({ act: 'move', n: 7, ticket: v.ticket, rid: rid() }); assert.strictEqual(a.b.balance, 7); assert.strictEqual(a.b.moved, 7);
-    assert.strictEqual((await run({ act: 'move', n: 7, ticket: v.ticket, rid: rid() })).s, 409); assert.strictEqual((await run({ act: 'move', n: 2, again: true, ticket: v.ticket, rid: rid() })).b.balance, 9);
-    assert.strictEqual(list('payments/').length, 0); assert(list('memberLog/').every(k => db[k].o.terminal === 'צוות זמני: דנה')); assert.strictEqual(list('memberLog/').length, 2);
+  await t('a paper card cannot be typed in: there is no such action', async () => {
+    const v = await open('mem2'), before = JSON.stringify(db['members/mem2']); assert.strictEqual((await run({ act: 'move', n: 7, ticket: v.ticket, rid: rid() })).s, 400); assert.strictEqual(JSON.stringify(db['members/mem2']), before);
   });
+  await t('a whole phone number opens one member; a part, an unknown or a doubled one does not', async () => {
+    for (const phone of ['0521111111', '052-1111111', '+972521111111']) assert.strictEqual((await run({ act: 'open', phone })).b.name, 'אבי כהן');
+    for (const phone of ['052', '1111111', '052111111', 'אבי', '', null, { a: 1 }]) assert.strictEqual((await run({ act: 'open', phone })).s, 400);
+    assert.strictEqual((await run({ act: 'open', phone: '0529999999' })).s, 404);
+    put('members/twin', { id: 'twin', name: 'תאום', phone: '0521111111', balance: 1 }); assert.strictEqual((await run({ act: 'open', phone: '0521111111' })).s, 409);
+  });
+  await t('phone lookups are limited per hour', async () => { for (let i = 0; i < 100; i++) await run({ act: 'open', phone: '0529999999' }); assert.strictEqual((await run({ act: 'open', phone: '0521111111' })).s, 429); });
   await t('a shared card: everything goes to the one balance, both histories', async () => {
     const v = await open('h2'); assert.strictEqual(v.balance, 8); assert.strictEqual(v.shared, 'יעל');
     const id = rid(); await run({ act: 'enter', kind: 'couple', ticket: v.ticket, rid: id }); assert.strictEqual(bal('h1'), 6); assert.strictEqual(bal('h2'), 0); assert.strictEqual(db['checkins/k' + id].o.card, 'h1');
     await run({ act: 'sell', method: 'cash', ticket: v.ticket, rid: rid() }); assert.strictEqual(bal('h1'), 17);
-    await run({ act: 'move', n: 3, ticket: v.ticket, rid: rid() }); assert.strictEqual(bal('h1'), 20); assert.strictEqual(db['members/h2'].o.punchCardMigrated, 3);
     assert(list('memberLog/').some(k => db[k].o.memberId === 'h1')); assert.strictEqual(bal('h2'), 0);
   });
   await t('a ticket: not forged, not of another worker, not after 20 minutes', async () => {
@@ -146,17 +150,25 @@ global.fetch = async (url, o = {}) => {
     const now = Date.now; Date.now = () => now() + 21 * 60e3; try { assert.strictEqual((await run({ ...b, ticket: v.ticket, rid: rid() })).s, 410); } finally { Date.now = now; }
     assert.strictEqual(bal('mem1'), 3);
   });
-  await t('a new member: name and phone only, balance 0, marked as not proven', async () => {
-    const a = await run({ act: 'add', first: 'נועה', last: 'כץ', phone: '052-333 4444', balance: 99, vipSlots: 3, marketingConsent: true }); assert.strictEqual(a.b.name, 'נועה כץ'); assert.strictEqual(a.b.balance, 0);
+  const NEW = { first: 'נועה', last: 'כץ', phone: '052-333 4444' }, smsCode = () => /\d{6}/.exec(sent.at(-1)[1])[0];
+  await t('a new member: only with the code sent to that phone; name and phone, balance 0', async () => {
+    const c = await run({ act: 'code', ...NEW }); assert.deepStrictEqual(c, { s: 200, b: { ok: true } }); assert.strictEqual(sent[0][0], '0523334444');
+    const good = smsCode(), wrong = good === '123456' ? '123457' : '123456';
+    for (const code of [undefined, '', '12345', wrong]) assert.strictEqual((await run({ act: 'add', ...NEW, code })).s, 400);
+    assert.strictEqual((await run({ act: 'add', ...NEW, phone: '0523334445', code: good })).s, 400);   // the code of another phone
+    assert.strictEqual(list('members/').length, 6);
+    const a = await run({ act: 'add', ...NEW, code: good, balance: 99, vipSlots: 3, marketingConsent: true }); assert.strictEqual(a.b.name, 'נועה כץ'); assert.strictEqual(a.b.balance, 0);
     const k = list('members/').find(x => db[x].o.phone === '0523334444'), m = db[k].o;
-    assert.deepStrictEqual(Object.keys(m).sort(), ['addedByDesk', 'balance', 'createdAt', 'doorKey', 'id', 'lastName', 'name', 'phone']); assert.strictEqual(m.doorKey, doorKey(m.id)); assert(db['phones/0523334444']);
-    assert.strictEqual((await run({ act: 'open', door: doorKey(m.id) })).b.name, 'נועה כץ'); assert(list('memberLog/').some(x => db[x].o.memberId === m.id));
-    assert(!JSON.stringify({ ...a.b, ticket: '' }).includes(m.id));
+    assert.deepStrictEqual(Object.keys(m).sort(), ['balance', 'createdAt', 'doorKey', 'id', 'lastName', 'name', 'phone', 'phoneVerifiedAt']); assert.strictEqual(m.doorKey, doorKey(m.id)); assert(db['phones/0523334444']);
+    assert.strictEqual((await run({ act: 'open', door: doorKey(m.id) })).b.name, 'נועה כץ'); assert(list('memberLog/').some(x => db[x].o.memberId === m.id)); assert(!JSON.stringify({ ...a.b, ticket: '' }).includes(m.id));
   });
-  await t('a phone that is taken, a bad phone and a bad name are refused, and nobody is shown', async () => {
-    const x = await run({ act: 'add', first: 'נועה', last: 'כץ', phone: '0521111111' }); assert.strictEqual(x.s, 409); assert(!x.b.error.includes('אבי'));
-    assert.strictEqual((await run({ act: 'add', first: 'נועה', last: 'כץ', phone: '0522222222' })).s, 409);   // no phones entry, found on the member
-    for (const b of [{ phone: '+33612345678' }, { phone: '1' }, { first: 'א' }, { last: '' }, { last: '05' }]) assert.strictEqual((await run({ act: 'add', first: 'נועה', last: 'כץ', phone: '0523334444', ...b })).s, 400);
+  await t('five wrong codes close the code; a second SMS within a minute is refused', async () => {
+    await run({ act: 'code', ...NEW }); const good = smsCode(), wrong = good === '123456' ? '123457' : '123456'; assert.strictEqual((await run({ act: 'code', ...NEW })).s, 429); assert.strictEqual(sent.length, 1);
+    for (let i = 0; i < 5; i++) await run({ act: 'add', ...NEW, code: wrong }); assert.strictEqual((await run({ act: 'add', ...NEW, code: good })).s, 400); assert.strictEqual(list('members/').length, 6);
+  });
+  await t('a phone that is taken, a bad phone and a bad name are refused before an SMS', async () => {
+    const x = await run({ act: 'code', ...NEW, phone: '0521111111' }); assert.strictEqual(x.s, 409); assert(!x.b.error.includes('אבי')); assert.strictEqual((await run({ act: 'code', ...NEW, phone: '0522222222' })).s, 409);
+    for (const b of [{ phone: '+33612345678' }, { phone: '1' }, { first: 'א' }, { last: '' }, { last: '05' }]) assert.strictEqual((await run({ act: 'code', ...NEW, ...b })).s, 400); assert.strictEqual(sent.length, 0);
   });
   await t('a first card can be linked; an existing one is never replaced', async () => {
     const v = await open('mem2'), c = (await run({ act: 'card', ticket: v.ticket })).b; assert(/^https:\/\/club\.gadibitton\.co\.il\/user\.html\?id=mem2&c=[a-z0-9]{16}$/.test(c.url));
@@ -164,11 +176,6 @@ global.fetch = async (url, o = {}) => {
     assert.strictEqual((await run({ act: 'linked', c: c.c, ticket: v.ticket })).b.card, true); assert.strictEqual(db['members/mem2'].o.nfcTag, c.url);
     assert.strictEqual((await run({ act: 'linked', c: c.c, ticket: v.ticket })).s, 200);
     const w = await open('mem1'); assert.strictEqual((await run({ act: 'card', ticket: w.ticket })).s, 409); assert.strictEqual((await run({ act: 'linked', c: c.c, ticket: w.ticket })).s, 409);
-  });
-  await t('voting: a member added at the desk still has to prove the phone', async () => {
-    const vote = async id => (await worker.fetch(new Request('https://w/api/vote/member', { method: 'POST', body: JSON.stringify({ memberId: id }) }), ENV)).json();
-    await run({ act: 'add', first: 'נועה', last: 'כץ', phone: '0523334444' }); const k = list('members/').find(x => db[x].o.addedByDesk);
-    assert(!(await vote(k.split('/')[1])).token);
   });
   console.error = err; console.log(n + ' checks passed');
 })().catch(e => { console.log(e); process.exit(1); });
