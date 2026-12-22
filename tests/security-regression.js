@@ -203,6 +203,12 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
   check('worker: temporary staff never get a phone, email, birth date or card id', !/m\.(phone|email|birthDate|city|id)\b|\bid:/.test(v));
   // found in the review of 2026-12-22, before release: a signed ticket could be decoded to the card id, which opens the whole card
   check('worker: the desk ticket is encrypted, and no answer to temporary staff holds a card address or id', /async function deskTicket\([\s\S]*?crypto\.subtle\.encrypt\(\{ name: 'AES-GCM', iv \}/.test(worker) && /async function deskId\([\s\S]*?crypto\.subtle\.decrypt\(/.test(worker) && !/user\.html|SITE_ORIGIN|return \{[^}]*\b(id|url)\b/.test(d));
+  // 2026-12-22, found by the owner: tapping a card (even a cancelled one) turned the staff phone into that member's phone
+  { const home = read('home.js').replace(/\r/g, ''), user = read('user.html').replace(/\r/g, '');
+    check('the phone leads: a card or a link never changes who a phone belongs to, only the SMS code does', home.includes('if (bySms) setStored(id);') && (home.match(/\bsetStored\(/g) || []).length === 2 && (user.match(/setItem\('club_member_id'/g) || []).length === 1
+      && user.includes("if (!mine && !cardCancelled() && localStorage.getItem('club_admin_device') !== '1') localStorage.setItem('club_member_id', id);"));
+    check('a cancelled card stays cancelled when the app opens it (its number goes along)', (home.match(/acceptId\(id, false, (c|cardNo\(u\))\)/g) || []).length === 3 && !/acceptId\(id\)/.test(home) && home.includes("(c ? '&c=' + encodeURIComponent(c) : '')")); }
+  check('worker: temporary staff add a member only with a city and a real birth date', d.includes("birthDate = birthDay(b.birthDate)") && d.indexOf("if (!birthDate) throw") > 0 && d.indexOf("if (!birthDate) throw") < d.indexOf("await sendSms("));
   const page = read('desk.html');
   check('desk.html reads no database and writes no HTML from data', !/\.collection\(|firestore\.googleapis\.com\/v1|innerHTML|insertAdjacentHTML|document\.write/.test(page));
   check('sign-in: temporary staff are kept on desk.html, and out when switched off', read('admin-auth.js').includes("desk: /\\/desk\\.html$/") && read('admin-auth.js').includes("if (['door', 'desk', 'deskscan'].includes(staffRole)) {") && read('admin-auth.js').includes("deskscan: /\\/desk\\.html$/"));

@@ -375,15 +375,19 @@ async function clubRegister(ctx, b) {
   }
   return { id, ...(await staffLogin(ctx, phone)) };
 }
+// A real birth date (yyyy-mm-dd, age 3 to 110), or ''
+function birthDay(v) {
+  const s = /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '', born = new Date(s + 'T00:00:00Z');
+  return s && !isNaN(born) && born.toISOString().slice(0, 10) === s && s >= (new Date().getFullYear() - 110) + '-01-01' && born <= Date.now() - 2.99 * 365.25 * 864e5 ? s : '';
+}
 // Checks the form and builds the member. verified: the phone was proven by SMS (Israel); otherwise abroad, where the city is optional
 function newMember(m, phone, verified) {
   const name = cleanText(m.name, 110), city = cleanText(m.city, 60), country = cleanText(m.country, 60), email = cleanText(m.email, 190);
-  const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(String(m.birthDate || '')) ? m.birthDate : '';
+  const birthDate = birthDay(m.birthDate);
   if (name.length < 2) throw new HttpError(400, 'נא להזין שם מלא');
   if (/[0-9]/.test(name)) throw new HttpError(400, 'השם לא יכול להכיל מספרים');   // e.g. the phone's autofill put a number there
   if (city.length < 2 && (!country || country === 'ישראל')) throw new HttpError(400, 'נא להזין יישוב מגורים');
-  const year = new Date().getFullYear(), born = new Date(birthDate + 'T00:00:00Z');
-  if (!birthDate || isNaN(born) || born.toISOString().slice(0, 10) !== birthDate || birthDate < (year - 110) + '-01-01' || born > Date.now() - 2.99 * 365.25 * 864e5) throw new HttpError(400, 'נא להזין תאריך לידה');
+  if (!birthDate) throw new HttpError(400, 'נא להזין תאריך לידה');
   if (email && !MAIL_RE.test(email)) throw new HttpError(400, 'נא להזין כתובת אימייל');
   if (/\d/.test(city)) throw new HttpError(400, 'נא להזין יישוב מגורים');
   if (!m.terms) throw new HttpError(400, 'יש לסמן את אישור מדיניות הפרטיות');
@@ -834,6 +838,9 @@ async function desk(ctx, req, b) {
     const first = cleanText(b.first, 50), last = cleanText(b.last, 50), phone = normalizePhone(b.phone);
     if (first.length < 2 || last.length < 2 || /\d/.test(first + last)) throw new HttpError(400, 'צריך שם פרטי ושם משפחה');
     if (!phone) throw new HttpError(400, 'צריך מספר נייד ישראלי, 10 ספרות');
+    const city = cleanText(b.city, 60), birthDate = birthDay(b.birthDate);
+    if (city.length < 2 || /\d/.test(city)) throw new HttpError(400, 'צריך עיר');
+    if (!birthDate) throw new HttpError(400, 'צריך תאריך לידה');
     const taken = () => new HttpError(409, 'המספר הזה כבר רשום במועדון. אפשר לפתוח את הכרטיס לפי מספר הטלפון');
     if (await ctx.fsGet('phones/' + phone) || await memberByPhone(ctx, phone)) throw taken();
     if (b.act === 'code') {
@@ -849,7 +856,7 @@ async function desk(ctx, req, b) {
     const otp = await useCode(ctx, 'clubRegOtps', 'desk', phone, code);
     await ctx.fsSet('clubRegOtps/' + phone, { ...otp, codeHash: '', attempts: 5 });   // one use
     const id = Date.now().toString(36) + [...crypto.getRandomValues(new Uint8Array(9))].map(x => x.toString(36).padStart(2, '0')).join('');
-    if (!(await ctx.fsNewMember({ id, name: first + ' ' + last, lastName: last, phone, balance: 0, createdAt: now, phoneVerifiedAt: now }, phone))) throw taken();
+    if (!(await ctx.fsNewMember({ id, name: first + ' ' + last, lastName: last, phone, city, country: 'ישראל', birthDate, balance: 0, createdAt: now, phoneVerifiedAt: now }, phone))) throw taken();
     await ctx.fsCommit([log('k' + id, id, '➕ נוסף למועדון')], 'desk add log').catch(e => console.error(e.message));   // the member is saved already
     return deskView(ctx, staff, id);
   }

@@ -153,16 +153,17 @@ global.fetch = async (url, o = {}) => {
     const now = Date.now; Date.now = () => now() + 21 * 60e3; try { assert.strictEqual((await run({ ...b, ticket: v.ticket, rid: rid() })).s, 410); } finally { Date.now = now; }
     assert.strictEqual(bal('mem1'), 3);
   });
-  const NEW = { first: 'נועה', last: 'כץ', phone: '052-333 4444' }, smsCode = () => /\d{6}/.exec(sent.at(-1)[1])[0];
+  const NEW = { first: 'נועה', last: 'כץ', phone: '052-333 4444', city: 'חיפה', birthDate: '1980-12-31' }, smsCode = () => /\d{6}/.exec(sent.at(-1)[1])[0];
   await t('a new member: only with the code sent to that phone; name and phone, balance 0', async () => {
     const c = await run({ act: 'code', ...NEW }); assert.deepStrictEqual(c, { s: 200, b: { ok: true } }); assert.strictEqual(sent[0][0], '0523334444');
     const good = smsCode(), wrong = good === '123456' ? '123457' : '123456';
     for (const code of [undefined, '', '12345', wrong]) assert.strictEqual((await run({ act: 'add', ...NEW, code })).s, 400);
     assert.strictEqual((await run({ act: 'add', ...NEW, phone: '0523334445', code: good })).s, 400);   // the code of another phone
     assert.strictEqual(list('members/').length, 6);
-    const a = await run({ act: 'add', ...NEW, code: good, balance: 99, vipSlots: 3, marketingConsent: true }); assert.strictEqual(a.b.name, 'נועה כץ'); assert.strictEqual(a.b.balance, 0);
+    const a = await run({ act: 'add', ...NEW, code: good, balance: 99, vipSlots: 3, marketingConsent: true }); assert.strictEqual(a.b.name, 'נועה כץ'); assert.strictEqual(a.b.balance, 0); assert(!/חיפה|1980/.test(JSON.stringify(a.b)));
+    { const m = Object.entries(db).find(([k, v]) => k.startsWith('members/') && v.o.name === 'נועה כץ')[1].o; assert.deepStrictEqual([m.city, m.country, m.birthDate], ['חיפה', 'ישראל', '1980-12-31']); }
     const k = list('members/').find(x => db[x].o.phone === '0523334444'), m = db[k].o;
-    assert.deepStrictEqual(Object.keys(m).sort(), ['balance', 'createdAt', 'doorKey', 'id', 'lastName', 'name', 'phone', 'phoneVerifiedAt']); assert.strictEqual(m.doorKey, doorKey(m.id)); assert(db['phones/0523334444']);
+    assert.deepStrictEqual(Object.keys(m).sort(), ['balance', 'birthDate', 'city', 'country', 'createdAt', 'doorKey', 'id', 'lastName', 'name', 'phone', 'phoneVerifiedAt']); assert.strictEqual(m.doorKey, doorKey(m.id)); assert(db['phones/0523334444']);
     assert.strictEqual((await run({ act: 'open', door: doorKey(m.id) })).b.name, 'נועה כץ'); assert(list('memberLog/').some(x => db[x].o.memberId === m.id)); assert(!JSON.stringify(a.b).includes(m.id) && !Buffer.from(a.b.ticket.split('.')[1], 'base64url').toString('latin1').includes(m.id));
   });
   await t('five wrong codes close the code; a second SMS within a minute is refused', async () => {
@@ -171,7 +172,7 @@ global.fetch = async (url, o = {}) => {
   });
   await t('a phone that is taken, a bad phone and a bad name are refused before an SMS', async () => {
     const x = await run({ act: 'code', ...NEW, phone: '0521111111' }); assert.strictEqual(x.s, 409); assert(!x.b.error.includes('אבי')); assert.strictEqual((await run({ act: 'code', ...NEW, phone: '0522222222' })).s, 409);
-    for (const b of [{ phone: '+33612345678' }, { phone: '1' }, { first: 'א' }, { last: '' }, { last: '05' }]) assert.strictEqual((await run({ act: 'code', ...NEW, ...b })).s, 400); assert.strictEqual(sent.length, 0);
+    for (const b of [{ phone: '+33612345678' }, { phone: '1' }, { first: 'א' }, { last: '' }, { last: '05' }, { city: '' }, { city: 'רחוב 5' }, { birthDate: '' }, { birthDate: '1980-02-31' }, { birthDate: '2026-01-01' }, { birthDate: '1700-01-01' }]) assert.strictEqual((await run({ act: 'code', ...NEW, ...b })).s, 400); assert.strictEqual(sent.length, 0);
   });
   await t('"scan only": opens a member and records an entry; no sale, no new member, no SMS', async () => {
     const tok = jwt(SCAN); assert.strictEqual((await run({ act: 'hello' }, tok)).b.sell, false); assert.strictEqual((await run({ act: 'hello' })).b.sell, true);

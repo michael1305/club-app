@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="הכרטיסייה שלי">
     <link rel="apple-touch-icon" href="icon-192.png">
     <title>הכרטיסייה שלי</title>
-    <script src="i18n.js?v=54"></script>
+    <script src="i18n.js?v=55"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <link rel="stylesheet" href="style.css?v=17">
     <!-- open the connections to Google now, in parallel with the scripts - the card opens faster after an NFC tap -->
@@ -548,6 +548,13 @@
                 e.target.value = '';
             });
 
+            function cardCancelled() {
+                const cardToken = params.get('c');
+                if (!cardToken) return false;
+                let linked = null;
+                try { linked = _member.nfcTag ? new URL(_member.nfcTag).searchParams.get('c') : null; } catch (e) {}
+                return linked !== cardToken;
+            }
             function render() {
                 if (!_memberLoaded) return; // keep the "loading" text; avoids a flash of "not found"
                 if (!_member) {
@@ -563,14 +570,9 @@
                 }
                 // Opened from an NFC card (link carries &c=<token>): only the card currently
                 // linked to the member opens it; an unlinked or replaced card is cancelled.
-                const cardToken = params.get('c');
-                if (cardToken) {
-                    let linked = null;
-                    try { linked = _member.nfcTag ? new URL(_member.nfcTag).searchParams.get('c') : null; } catch (e) {}
-                    if (linked !== cardToken) {
-                        content.innerHTML = '<div class="not-found"><h2>הכרטיס בוטל</h2><p>כרטיס זה כבר לא בתוקף. לפרטים אפשר לפנות לצוות בהרקדה.</p></div>';
-                        return;
-                    }
+                if (cardCancelled()) {
+                    content.innerHTML = '<div class="not-found"><h2>הכרטיס בוטל</h2><p>כרטיס זה כבר לא בתוקף. לפרטים אפשר לפנות לצוות בהרקדה.</p></div>';
+                    return;
                 }
                 // A shared punch card: the balance and the other member's first name come from our server (uShared)
                 const shared = _member.sharedPair && _shared && _shared.shared ? _shared : null;
@@ -642,6 +644,7 @@
                                 <p><span>SMS:</span> <button type="button" id="u-sms" class="u-delete">${mailOn('mailSms') ? 'הסרה מהרשימה' : 'הצטרפות לרשימה'}</button></p>
                                 ${_member.email ? `<p><span>דוא"ל:</span> <button type="button" id="u-email" class="u-delete">${mailOn('mailEmail') ? 'הסרה מהרשימה' : 'הצטרפות לרשימה'}</button></p>` : ''}
                             </details>` : ''}
+                            ${isProfile ? '<div style="margin-top:6px"><button type="button" class="u-delete" id="btn-switch">זה לא הכרטיס שלי</button></div>' : ''}
                             <div style="margin-top:6px"><a class="u-delete" href="privacy.html">פרטיות</a> · <a class="u-delete" href="accessibility.html">הצהרת נגישות</a></div>
                         </div>
                     </div>
@@ -652,6 +655,7 @@
                 document.getElementById('btn-qr')?.addEventListener('click', uShowQr);
                 document.getElementById('btn-install')?.addEventListener('click', uInstall);
                 document.getElementById('btn-delete-account')?.addEventListener('click', uDeleteAccount);
+                document.getElementById('btn-switch')?.addEventListener('click', uSwitch);
                 document.getElementById('u-sms')?.addEventListener('click', () => uSetMail({ mailSms: !mailOn('mailSms') }));
                 document.getElementById('u-email')?.addEventListener('click', () => uSetMail({ mailEmail: !mailOn('mailEmail') }));
                 // Just registered (punch-card swap at the door): open the entry QR right away
@@ -753,14 +757,32 @@
             function uGoBack() { location.href = 'index.html'; }
             window.uGoBack = uGoBack;
 
+            // The phone leads, not the card: opening a card never changes who this phone belongs to. Only a phone that belongs to
+            // nobody yet remembers the member, and never from a cancelled card. A staff phone is set only by the SMS code (home.js).
+            let _switched = false;
+            function remember(exists) {
+                if (_switched) return;
+                try {
+                    const mine = localStorage.getItem('club_member_id');
+                    if (!exists) { if (mine === id) localStorage.removeItem('club_member_id'); return; }
+                    if (!mine && !cardCancelled() && localStorage.getItem('club_admin_device') !== '1') localStorage.setItem('club_member_id', id);
+                } catch (e) { /* private mode */ }
+            }
+            // "זה לא הכרטיס שלי": the phone forgets the member, and the home page asks for the right number with an SMS code
+            async function uSwitch() {
+                if (!await uAsk('להחליף את החבר בטלפון הזה?', 'הכרטיס עצמו לא משתנה. אחר כך מתחברים בדף הבית עם מספר הטלפון הנכון וקוד ב-SMS.', 'כן, להחליף', 'ביטול')) return;
+                _switched = true;
+                try { localStorage.removeItem('club_member_id'); localStorage.removeItem('club_staff_check'); } catch (e) { /* private mode */ }
+                location.href = 'index.html';
+            }
+
             // Sign in anonymously, then start Firestore listeners
             firebase.auth().signInAnonymously().then(() => {
                 db.collection('members').doc(id).onSnapshot(doc => {
                     _member = doc.exists ? doc.data() : null;
                     _memberLoaded = true;
                     uShared();
-                    // Remember this member on the device so the app home opens straight to their card.
-                    try { if (doc.exists) localStorage.setItem('club_member_id', id); else if (localStorage.getItem('club_member_id') === id) localStorage.removeItem('club_member_id'); } catch (e) {}
+                    remember(doc.exists);
                     render();
                 }, () => {
                     content.innerHTML = '<div class="not-found"><h2>שגיאת חיבור</h2><p>נא לנסות שוב מאוחר יותר</p></div>';

@@ -239,7 +239,7 @@
         let c = {};
         try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* none */ }
         const mine = !!id && c.id === id;
-        showFab(mine && c.staff, c.role, c.active && c.until > Date.now());
+        showFab(mine && c.staff, mine ? c.role : '', c.active);   // the last answer, until the server answers (the page itself checks again)
         if (!id || mine && c.at && !['door', 'desk', 'deskscan'].includes(c.role) && Date.now() - c.at < 600e3) return;   // a scanner is asked each time (switched on/off)
         try {
             const r = await fetch('https://club-contest-api.contest-api.workers.dev/api/staff/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId: id }) });
@@ -275,7 +275,8 @@
         img.style.userSelect = 'none';
     });
 
-    function goCard(id) { location.href = 'user.html?id=' + encodeURIComponent(id); }
+    // c: the physical card's own number. It must go along, or a cancelled card would open
+    function goCard(id, c) { location.href = 'user.html?id=' + encodeURIComponent(id) + (c ? '&c=' + encodeURIComponent(c) : ''); }
 
     function openEntry() {
         const id = getStored();
@@ -1072,9 +1073,11 @@
         const m = /[?&]id=([A-Za-z0-9]{6,80})(?:[&#]|$)/.exec(String(text || ''));
         return m ? m[1] : null;
     }
+    const cardNo = text => (/[?&]c=([A-Za-z0-9_-]{1,80})(?:[&#]|$)/.exec(String(text || '')) || [])[1] || '';
 
-    // Only trust an id once the member document really exists.
-    async function acceptId(id, bySms) {
+    // Only trust an id once the member document really exists. Only the SMS code sets who this phone belongs to;
+    // a card or a link just opens the card page (which remembers the member only on a phone that belongs to nobody).
+    async function acceptId(id, bySms, c) {
         try {
             const db = await getDb();
             const doc = await db.collection('members').doc(id).get();
@@ -1083,9 +1086,9 @@
             status('שגיאת חיבור — נא לנסות שוב.', true);
             return false;
         }
-        setStored(id);
+        if (bySms) setStored(id);
         closeIdentify();
-        if (!bySms) goCard(id);
+        if (!bySms) goCard(id, c);
         else if (idForEntry && CARDS_LIVE) openEntry();
         else location.reload();   // back to the home page, now with the name and photo
         return true;
@@ -1109,7 +1112,7 @@
         const handle = u => {
             const page = pageFromLink(u);
             if (page) { location.href = page; return; }
-            const id = idFromText(u); if (id) acceptId(id);
+            const id = idFromText(u); if (id) acceptId(id, false, cardNo(u));
         };
         try { app.addListener('appUrlOpen', e => handle(e && e.url)); } catch (e) { /* ignore */ }
         // The launch link stays the same for the app's whole run, so handle it only once —
@@ -1163,8 +1166,8 @@
             });
             nativeNfcListener = await n.addListener('nfcEvent', async ev => {
                 const recs = (ev && ev.tag && ev.tag.ndefMessage) || [];
-                let id = null;
-                for (const r of recs) { id = idFromText(recordText(r)); if (id) break; }
+                let id = null, c = '';
+                for (const r of recs) { id = idFromText(recordText(r)); if (id) { c = cardNo(recordText(r)); break; } }
                 // Android: stopping now would hand the card (still on the phone) to the system, which
                 // opens its link in Chrome. Keep the reader on; the card page turns it off a moment later.
                 const android = window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'android';
@@ -1175,7 +1178,7 @@
                 } else {
                     await stopNativeNfc();
                 }
-                if (id) acceptId(id);
+                if (id) acceptId(id, false, c);
                 else status('הכרטיס לא משויך לכרטיסייה. אפשר לפנות אלינו לשיוך.', true);
             });
             status('יש להצמיד את הכרטיס לחלק העליון של גב הטלפון...');
@@ -1206,14 +1209,15 @@
             await ndef.scan({ signal: nfcAbort.signal });
             status('יש להצמיד את הכרטיס לגב הטלפון...');
             ndef.onreading = ev => {
-                let id = null;
+                let id = null, c = '';
                 for (const r of ev.message.records) {
                     if (r.recordType === 'url' || r.recordType === 'text') {
-                        id = idFromText(new TextDecoder(r.encoding || 'utf-8').decode(r.data));
-                        if (id) break;
+                        const text = new TextDecoder(r.encoding || 'utf-8').decode(r.data);
+                        id = idFromText(text);
+                        if (id) { c = cardNo(text); break; }
                     }
                 }
-                if (id) acceptId(id);
+                if (id) acceptId(id, false, c);
                 else status('הכרטיס לא משויך לכרטיסייה. אפשר לפנות אלינו לשיוך.', true);
             };
             ndef.onreadingerror = () => status('שגיאה בקריאת הכרטיס — נא לנסות שוב.', true);

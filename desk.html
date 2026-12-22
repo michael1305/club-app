@@ -76,6 +76,8 @@
                     <label for="n-first">שם פרטי</label><input type="text" id="n-first" maxlength="50" autocomplete="off" required>
                     <label for="n-last">שם משפחה</label><input type="text" id="n-last" maxlength="50" autocomplete="off" required>
                     <label for="n-phone">טלפון נייד</label><input type="text" id="n-phone" inputmode="tel" maxlength="20" dir="ltr" autocomplete="off" required>
+                    <label for="n-city">עיר</label><input type="text" id="n-city" maxlength="60" placeholder="מקלידים 2 אותיות ובוחרים" autocomplete="off" required><select id="n-country" hidden></select>
+                    <label for="n-birth">תאריך לידה</label><input type="date" id="n-birth">
                     <div id="n-code-box" hidden>
                         <label for="n-code">הקוד שהחבר קיבל ב־SMS</label><input type="text" id="n-code" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="off">
                     </div>
@@ -125,6 +127,7 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="jsQR.js"></script>
+    <script src="cities.js?v=6"></script>
     <script src="ask.js?v=1"></script>
     <script src="keyboard.js?v=2"></script>
     <script src="admin-auth.js?v=23"></script>
@@ -197,7 +200,7 @@
             member = null;
             say('');
             $('m-photo').removeAttribute('src'); $('m-name').textContent = '';
-            $('phone-form').reset(); $('new-form').reset(); codeStep(false); $('new-form').hidden = $('phone-form').hidden = true; $('new-btn').hidden = $('phone-btn').hidden = $('c-scan').hidden = false; $('c-new').hidden = !maySell;
+            $('phone-form').reset(); $('new-form').reset(); $('n-birth-text').dispatchEvent(new Event('input')); $('n-city').dispatchEvent(new Event('input')); codeStep(false); $('new-form').hidden = $('phone-form').hidden = true; $('new-btn').hidden = $('phone-btn').hidden = $('c-scan').hidden = false; $('c-new').hidden = !maySell;
             $('s-member').hidden = true; $('s-scan').hidden = false;
             scrollTo(0, 0);
             scan();
@@ -217,15 +220,18 @@
         let mode = 'qr', stream = null, lastBad = 0, turn = 0;
         const HINT = { qr: 'החבר מראה את קוד הכניסה באפליקציה.', nfc: 'צריך להצמיד את כרטיס המועדון לגב הטלפון.' };
         const scanning = () => !$('main').hidden && !$('s-scan').hidden && !$('c-scan').hidden && !document.hidden;
-        function stopScan() { turn++; stopCam(); stopNfc(); }
+        // The card reader stays on all the time the page is open (not on an iPhone, which opens a window for each card): changing to NFC
+        // takes no time, and the phone itself never grabs a card and opens the member's page.
+        function stopScan() { turn++; stopCam(); if (isIos() || document.hidden) stopNfc(); }
         function scan(to) {
             stopScan();
             if (to) mode = to;
             $('t-qr').setAttribute('aria-pressed', mode === 'qr'); $('t-nfc').setAttribute('aria-pressed', mode === 'nfc');
             $('cam').hidden = mode !== 'qr'; $('nfc').hidden = mode !== 'nfc';
             if (!scanning()) return;
-            $('again-btn').hidden = true; $('scan-msg').textContent = HINT[mode];
-            if (mode === 'qr') startCam(turn); else startNfc(turn);
+            $('again-btn').hidden = true; $('scan-msg').textContent = mode === 'nfc' && !stopReader ? 'רגע, קורא הכרטיסים נפתח...' : HINT[mode];
+            if (mode === 'qr') startCam(turn);
+            if (mode === 'nfc' || !isIos()) startNfc(turn, mode === 'qr');
         }
         function failed(text) { stopScan(); $('scan-msg').textContent = text; $('again-btn').hidden = false; }
         async function startCam(my) {
@@ -235,7 +241,7 @@
             if (my !== turn) { got.getTracks().forEach(t => t.stop()); return; }   // moved on while the camera was opening
             stream = got;
             $('video').srcObject = stream; $('video').play().catch(() => {});
-            requestAnimationFrame(() => frame(my));
+            frame(my);
         }
         function stopCam() {
             if (stream) stream.getTracks().forEach(t => t.stop());
@@ -245,9 +251,10 @@
             if (!stream || my !== turn) return;
             const v = $('video'), c = $('canvas');
             if (v.readyState === v.HAVE_ENOUGH_DATA && !busy) {
-                c.width = v.videoWidth; c.height = v.videoHeight;
+                const k = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight));   // a big picture makes the whole phone slow
+                c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
                 const x = c.getContext('2d', { willReadFrequently: true });
-                x.drawImage(v, 0, 0);
+                x.drawImage(v, 0, 0, c.width, c.height);
                 const code = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
                 if (code && code.data) {
                     const what = read(code.data);
@@ -255,7 +262,7 @@
                     if (Date.now() - lastBad > 4000) { lastBad = Date.now(); $('scan-msg').textContent = 'זה לא קוד כניסה של המועדון.'; }
                 }
             }
-            requestAnimationFrame(() => frame(my));
+            setTimeout(() => frame(my), 120);   // leaves the phone free for taps between two looks
         }
 
         // ---------- NFC: Chrome on Android, or the app (Capacitor plugin). Same as app.js, without the rest of the club screen ----------
@@ -266,39 +273,50 @@
             if (t === 0x55) return (['', 'http://www.', 'https://www.', 'http://', 'https://'][bytes[0]] || '') + dec(bytes.slice(1));
             return t === 0x54 ? dec(bytes.slice(1 + (bytes[0] & 0x3f))) : dec(bytes);
         }
-        let stopReader = null;
+        let stopReader = null, opening = null, lastCard = '', lastCardAt = 0;
         function stopNfc() {
             const f = stopReader; stopReader = null;
             if (f) f();
         }
-        async function startNfc(my) {
+        // quiet: next to the camera, only where the phone already allowed it; no messages
+        async function startNfc(my, quiet) {
+            try {
+                if (!stopReader) {
+                    if (quiet && !_nativeNfc() && !(await navigator.permissions.query({ name: 'nfc' }).then(p => p.state === 'granted', () => false))) return;
+                    if (!stopReader) await (opening = opening || openReader().finally(() => { opening = null; }));
+                    if (document.hidden) stopNfc();
+                }
+                if (my !== turn || quiet) return;
+                $('scan-msg').textContent = stopReader ? HINT.nfc : 'הטלפון הזה לא קורא כרטיסים כאן. אפשר לסרוק את הקוד מהאפליקציה עם QR.';
+                // on an iPhone the reading window closes after a card or a minute, so there is always a way to open it again
+                if (isIos()) $('again-btn').hidden = false;
+            } catch (e) { if (my === turn && !quiet) failed('קריאת הכרטיס לא נפתחה. צריך לבדוק ש-NFC פעיל בטלפון.'); }
+        }
+        async function openReader() {
             const got = (texts, serial) => {
-                if (my !== turn || !stopReader || busy) return;
-                const what = texts.map(read).find(x => x && x.id);
+                if (!stopReader || busy || !scanning()) return;
+                const what = texts.map(read).find(x => x && x.id), card = serial || (what && what.id + what.c) || '';
+                if (card && card === lastCard && Date.now() - lastCardAt < 3000) return;   // the same card, still on the phone
+                lastCard = card; lastCardAt = Date.now();
                 act({ act: 'open', ...(what || { serial: serial || '' }), nfc: true });
             };
             const native = _nativeNfc();
-            try {
-                if (native) {
-                    const l = await native.addListener('nfcEvent', ev => {
-                        const tag = ev && ev.tag || {};
-                        got((tag.ndefMessage || []).map(recordText), Array.isArray(tag.id) ? tag.id.map(b => (b & 0xff).toString(16).padStart(2, '0')).join(':') : '');
-                    });
-                    const off = () => { Promise.resolve(l.remove()).catch(() => {}); native.stopScanning().catch(() => {}); };
-                    if (my !== turn) { Promise.resolve(l.remove()).catch(() => {}); return; }
-                    stopReader = off;
-                    await native.startScanning(isIos() ? { invalidateAfterFirstRead: true, alertMessage: 'קרבו את כרטיס המועדון לחלק העליון של האייפון' } : { invalidateAfterFirstRead: false });
-                } else if ('NDEFReader' in window) {
-                    const ac = new AbortController(), nd = new NDEFReader();
-                    await nd.scan({ signal: ac.signal });
-                    if (my !== turn) { ac.abort(); return; }
-                    stopReader = () => ac.abort();
-                    nd.onreading = ev => got([...ev.message.records].filter(r => ['url', 'text'].includes(r.recordType)).map(r => new TextDecoder(r.encoding || 'utf-8').decode(r.data)), ev.serialNumber);
-                    nd.onreadingerror = () => { $('scan-msg').textContent = 'הכרטיס לא נקרא. צריך להצמיד שוב.'; };
-                } else $('scan-msg').textContent = 'הטלפון הזה לא קורא כרטיסים כאן. אפשר לסרוק את הקוד מהאפליקציה עם QR.';
-                // on an iPhone the reading window closes after a card or a minute, so there is always a way to open it again
-                if (my === turn && isIos()) $('again-btn').hidden = false;
-            } catch (e) { if (my === turn) failed('קריאת הכרטיס לא נפתחה. צריך לבדוק ש-NFC פעיל בטלפון.'); }
+            if (native) {
+                const l = await native.addListener('nfcEvent', ev => {
+                    const tag = ev && ev.tag || {};
+                    got((tag.ndefMessage || []).map(recordText), Array.isArray(tag.id) ? tag.id.map(b => (b & 0xff).toString(16).padStart(2, '0')).join(':') : '');
+                });
+                const off = () => { Promise.resolve(l.remove()).catch(() => {}); native.stopScanning().catch(() => {}); };
+                stopReader = off;
+                try { await native.startScanning(isIos() ? { invalidateAfterFirstRead: true, alertMessage: 'קרבו את כרטיס המועדון לחלק העליון של האייפון' } : { invalidateAfterFirstRead: false }); }
+                catch (e) { if (stopReader === off) stopNfc(); throw e; }
+            } else if ('NDEFReader' in window) {
+                const ac = new AbortController(), nd = new NDEFReader();
+                await nd.scan({ signal: ac.signal });
+                stopReader = () => ac.abort();
+                nd.onreading = ev => got([...ev.message.records].filter(r => ['url', 'text'].includes(r.recordType)).map(r => new TextDecoder(r.encoding || 'utf-8').decode(r.data)), ev.serialNumber);
+                nd.onreadingerror = () => { if (scanning() && !busy) $('scan-msg').textContent = 'הכרטיס לא נקרא. צריך להצמיד שוב.'; };
+            }
         }
         // ---------- buttons ----------
         $('t-qr').addEventListener('click', () => scan('qr'));
@@ -312,16 +330,21 @@
         $('phone-form').addEventListener('submit', e => { e.preventDefault(); act({ act: 'open', phone: $('p-phone').value.trim() }); });
         // First the code is sent to the member's phone, then the same form asks for it
         let codeSent = false;
+        cityField($('n-city'), $('n-country')); dateField($('n-birth'));   // the same fields as in the registration page
         function codeStep(on) {
             codeSent = on;
             $('n-code-box').hidden = !on; $('n-code').value = '';
-            ['n-first', 'n-last', 'n-phone'].forEach(id => { $(id).readOnly = on; });
+            ['n-first', 'n-last', 'n-phone', 'n-city', 'n-birth-text'].forEach(id => { $(id).readOnly = on; }); $('n-birth').disabled = on;
             $('n-go').textContent = on ? 'הוספה למועדון' : 'שליחת קוד לחבר';
         }
         $('new-form').addEventListener('submit', async e => {
             e.preventDefault();
             if (busy) return;
-            const data = { first: $('n-first').value.trim(), last: $('n-last').value.trim(), phone: $('n-phone').value.trim() };
+            const city = cityName($('n-city').value), birthDate = $('n-birth').value;
+            if (!city) { await tellUser('לא מצאנו יישוב בשם הזה. צריך להקליד 2 אותיות ולבחור מהרשימה.'); $('n-city').focus(); return; }
+            if (!birthDate) { await tellUser('צריך תאריך לידה מלא, למשל 31/12/1980.'); $('n-birth-text').focus(); return; }
+            $('n-city').value = city;
+            const data = { first: $('n-first').value.trim(), last: $('n-last').value.trim(), phone: $('n-phone').value.trim(), city, birthDate };
             if (codeSent) { act({ act: 'add', ...data, code: $('n-code').value.trim() }, 'נוסף למועדון ✓'); return; }
             busy = true; $('n-go').disabled = true;
             const keyboardReady = keepKeyboard();

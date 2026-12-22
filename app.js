@@ -1563,8 +1563,9 @@ function scanQrFrame() {
     const ctx = canvas.getContext('2d');
 
     if (video.readyState === video.HAVE_ENOUGH_DATA) {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+        const k = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));   // a big picture makes the whole phone slow
+        canvas.width = Math.round(video.videoWidth * k);
+        canvas.height = Math.round(video.videoHeight * k);
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
@@ -1581,7 +1582,7 @@ function scanQrFrame() {
             }
         }
     }
-    requestAnimationFrame(scanQrFrame);
+    setTimeout(scanQrFrame, 120);   // leaves the phone free for taps between two looks
 }
 
 function stopQrScanner() {
@@ -1696,14 +1697,18 @@ function startNfc() {
         return;
     }
 
-    stopNfc();
-
-    nfcAbortController = new AbortController();
+    // The old reader is turned off only when the new one is on: in a gap the phone itself takes a card that is still on it and opens its page
+    const old = nfcAbortController, ac = new AbortController();
+    nfcAbortController = ac;
+    if (old) ac.signal.addEventListener('abort', () => old.abort());
     const ndef = new NDEFReader();
-    ndef.scan({ signal: nfcAbortController.signal }).then(() => {
+    ndef.scan({ signal: ac.signal }).then(() => {
+        if (old) old.abort();
+        if (nfcAbortController !== ac) return;
         _setNfcUi(true);
 
         ndef.onreading = event => {
+            if (ac.signal.aborted) return;
             const serial = event.serialNumber;
             const now = Date.now();
             if (serial != null && serial === _lastNfcSerial && now - _lastNfcSerialTs < 8000) {
@@ -1721,6 +1726,8 @@ function startNfc() {
             showCheckinResult('שגיאה בקריאת הכרטיס. נסה שוב.', false);
         };
     }).catch(err => {
+        if (old) old.abort();
+        if (nfcAbortController && nfcAbortController !== ac) return;   // a newer reader took over
         const wasIntentional = nfcAbortController === null; // stopNfc() already nulled it
         nfcAbortController = null;
         if (err.name === 'AbortError' && !wasIntentional) {
