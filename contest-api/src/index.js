@@ -21,6 +21,7 @@
 //   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
 //   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
 //   POST /api/club/card-sms (Bearer Firebase sign-in of club staff) {memberId} → SMS with the card link to the member, from Micropay
+//   POST /api/desk (Bearer Firebase sign-in of temporary staff) {act: hello|open|view|enter|sell|move|add|card|linked, ...} → the desk.html page, one scanned member at a time
 //   POST /api/mailing/consenters (Bearer MAILING_REPORT_TOKEN) → members who agreed to marketing mail, for the owner's own report
 //   POST /api/mailing/micropay (Bearer Firebase sign-in of staff) {add, off: member ids} → updates the SMS list in Micropay
 //   POST /api/mailing/sms (Bearer Firebase sign-in of an owner) {act: list|add|trial|send|cancel, text, phone, phones, id, at} → SMS to the whole Micropay list
@@ -91,6 +92,7 @@ export default {
       if (path === '/api/club/register-abroad' && req.method === 'POST') return json(200, await clubRegisterAbroad(ctx, await body(req)));
       if (path === '/api/club/leave' && req.method === 'POST') return json(200, await clubLeave(ctx, await body(req)));
       if (path === '/api/club/card-sms' && req.method === 'POST') return json(200, await clubCardSms(ctx, req, await body(req)));
+      if (path === '/api/desk' && req.method === 'POST') return json(200, await desk(ctx, req, await body(req)));
       if (path === '/api/club/shared' && req.method === 'POST') return json(200, await clubShared(ctx, req, await body(req)));
       if (path === '/api/yt-latest' && req.method === 'GET') return json(200, await ytLatest());
       if (path === '/api/dances' && req.method === 'GET') return new Response(await dancesPage(ctx, new URL(req.url).searchParams.get('page') || ''), { headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
@@ -307,7 +309,7 @@ async function voteMember(ctx, b) {
   const name = cleanText(m.name, 80), email = cleanText(m.email, 120).toLowerCase();
   const details = { name, phone, email, city: cleanText((!abroad && m.city) || (m.country !== 'ישראל' && m.country), 60) };
   if (abroad && m.registeredSelf && !m.emailVerifiedAt) return { ...details, needEmail: true };
-  if (!(abroad || m.phoneVerifiedAt || !m.registeredSelf)) return details;
+  if (!(abroad || m.phoneVerifiedAt || !(m.registeredSelf || m.addedByDesk))) return details;   // a phone nobody proved still gets an SMS code
   const tester = await isTester(ctx, phone);
   const voter = (await ctx.fsGet('contestVoters/' + phone)) || {};
   const st = await voteState(ctx), test = tester || st.testing;
@@ -700,6 +702,189 @@ async function staffUser(ctx, phone) {
   return { email: u.email, password: u.password };
 }
 
+// ---------------- temporary staff (desk.html) ----------------
+// Role 'desk' on the staff list, only while switched on (activeUntil). firestore.rules give this role nothing at all: everything
+// goes through here, one member at a time, and only a member whose card or entry code was just scanned (or who was just added).
+// There is no search and no list. The page gets a ticket for that member, never the card id (which opens the card).
+// Every record carries the worker's name in `terminal`; there is no way to cancel, change or delete anything from here.
+const DESK_CARD = 11, DESK_TICKET = 20 * 60e3, DESK_RID = /^[0-9a-f]{32}$/;
+async function doorKeyOf(id) {   // the same formula as doorCode() in app.js and user.html
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('door:' + id)));
+  return [...h.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function deskStaff(req) {
+  const jwt = (/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(req.headers.get('Authorization') || '') || [])[1];
+  if (!jwt) throw new HttpError(401, 'צריך להתחבר מחדש');
+  let phone = '';
+  try { phone = (/^s(05\d{8})-[a-z0-9]+@club-staff\.local$/.exec(JSON.parse(fromB64urlText(jwt.split('.')[1])).email) || [])[1] || ''; } catch (e) { /* refused below */ }
+  if (!phone) throw new HttpError(403, 'העמוד הזה פתוח רק לצוות זמני');
+  // Asked with the caller's own sign-in: Firestore checks the token, and the rules show this entry only to the person it belongs to
+  const r = await fetch(`${FS_BASE}/staff/${phone}`, { headers: { Authorization: 'Bearer ' + jwt } });
+  if (r.status === 401) throw new HttpError(401, 'צריך להתחבר מחדש');
+  if (r.status === 403 || r.status === 404) throw new HttpError(403, 'המספר הזה כבר לא ברשימת הצוות');
+  if (!r.ok) throw new Error('desk staff: ' + r.status);
+  const st = docData(await r.json()), until = Date.parse(st.activeUntil || '') || 0;
+  if (st.role !== 'desk') throw new HttpError(403, 'העמוד הזה פתוח רק לצוות זמני');
+  if (until <= Date.now()) throw new HttpError(403, 'הגישה כבויה כרגע. האחראי צריך לסמן ✓ ברשימת הצוות');
+  return { phone, until, name: cleanText(st.name, 60) || 'ללא שם' };
+}
+async function deskTicket(ctx, staff, id) {
+  const b = b64urlText(JSON.stringify({ i: id, s: staff.phone, e: Date.now() + DESK_TICKET }));
+  return b + '.' + await ctx.hmac('desk:' + b);
+}
+async function deskId(ctx, staff, ticket) {
+  const [b, sig] = String(ticket || '').split('.');
+  if (b && sig && safeEqual(sig, await ctx.hmac('desk:' + b))) {
+    const { i, s, e } = JSON.parse(fromB64urlText(b));
+    if (s === staff.phone && e > Date.now()) return i;
+  }
+  throw new HttpError(410, 'עבר זמן מאז הסריקה. צריך לסרוק שוב');
+}
+// The member, and the card that holds the entries (a shared punch card: the other member's), each with its update time
+async function deskCard(ctx, id) {
+  const m = await ctx.fsRaw('members/' + id);
+  if (!m) throw new HttpError(404, 'הכרטיס לא נמצא');
+  let holder = { ...m, id }, partner = null;
+  if (typeof m.data.sharedPair === 'string' && m.data.sharedPair) {
+    const other = (await ctx.fsFind('members', 'sharedPair', [m.data.sharedPair], ['name', 'sharedHolder'])).filter(x => x.id !== id);
+    if (other.length === 1 && !!other[0].sharedHolder !== !!m.data.sharedHolder) {
+      partner = other[0];
+      if (partner.sharedHolder) holder = { ...(await ctx.fsRaw('members/' + partner.id)), id: partner.id };
+    }
+  }
+  return { id, m: m.data, time: m.time, holder, partner, balance: Math.max(0, Number(holder.data.balance) || 0) };
+}
+// The latest entry of the last 10 hours, or null. From the member's own copy, where a cancelled entry is removed
+async function deskTonight(ctx, id) {
+  const r = await fetch(`${FS_BASE}/members/${id}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + await ctx.botToken(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'checkins' }], where: { fieldFilter: { field: { fieldPath: 'timestamp' }, op: 'GREATER_THAN', value: { stringValue: new Date(Date.now() - 10 * 3600e3).toISOString() } } }, orderBy: [{ field: { fieldPath: 'timestamp' }, direction: 'DESCENDING' }], limit: 1 } }) });
+  if (!r.ok) throw new Error('desk tonight: ' + r.status);
+  const d = (await r.json()).find(x => x.document);
+  return d ? docData(d.document) : null;
+}
+const hhmmIL = t => new Date(t).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
+// What the page may show about this one member. No phone, address, birth date or id.
+async function deskView(ctx, staff, id) {
+  const c = await deskCard(ctx, id), t = await deskTonight(ctx, id), price = Number(((await ctx.fsGet('settings/main')) || {}).singlePrice) || 0;
+  return {
+    ticket: await deskTicket(ctx, staff, id), name: String(c.m.name || ''), photo: PHOTO_RE.test(c.m.photo || '') ? c.m.photo : '', balance: c.balance,
+    shared: c.partner ? String(c.partner.name || '').trim().split(/\s+/)[0].slice(0, 40) : '', before: t ? { at: hhmmIL(t.timestamp), couple: t.entryType === 'couple' } : null,
+    moved: c.m.punchCardMigrated == null ? null : Number(c.m.punchCardMigrated) || 0, card: !!c.m.nfcTag, free: Number(c.m.vipSlots) > 0 || Number(c.m.marathonSlots) > 0, price, size: DESK_CARD
+  };
+}
+// Saves everything of one action together or not at all, and only if nobody changed the card meanwhile. The same request sent
+// twice (rid) is saved once. build(card) → the writes; it checks the balance again on every try.
+async function deskSave(ctx, id, done, build) {
+  for (let i = 0; i < 3; i++) {
+    if (await ctx.fsGet(done)) return;
+    const writes = await build(await deskCard(ctx, id));
+    const r = await fetch(FS_BASE.replace(/\/documents$/, '/documents:commit'), { method: 'POST', headers: { Authorization: 'Bearer ' + await ctx.botToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) });
+    if (r.ok) return;
+    if (![400, 403, 409, 429].includes(r.status)) throw new Error('desk save: ' + r.status);
+    console.error('desk save', r.status, i);
+  }
+  throw new HttpError(503, 'השמירה לא הצליחה. צריך לבדוק את היתרה ולנסות שוב');
+}
+async function desk(ctx, req, b) {
+  const staff = await deskStaff(req), terminal = 'צוות זמני: ' + staff.name, now = new Date().toISOString();
+  const who = (await ctx.hmac('desk:' + staff.phone)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
+  const name = p => FS_BASE.split('/v1/')[1] + '/' + p, fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, toFs(v)]));
+  const create = (path, doc) => ({ update: { name: name(path), fields: fields(doc) }, currentDocument: { exists: false } });
+  const change = (id, time, doc) => ({ update: { name: name('members/' + id), fields: fields(doc) }, updateMask: { fieldPaths: Object.keys(doc) }, currentDocument: { updateTime: time } });
+  const log = (logId, memberId, label) => create('memberLog/' + logId, { id: logId, memberId, label: label.slice(0, 290), terminal, timestamp: now });
+  if (b.act === 'hello') return { name: staff.name, until: staff.until };
+
+  if (b.act === 'open') {
+    await hit(ctx, 'desk-open-' + who, 400, 3600e3, 'יותר מדי סריקות, נא לנסות שוב בעוד שעה');
+    const door = String(b.door || ''), given = String(b.id || ''), serial = String(b.serial || '').toLowerCase(), unknown = () => new HttpError(404, 'הקוד או הכרטיס לא מזוהים');
+    let id = '';
+    if (/^[0-9a-f]{24}$/.test(door)) { for (const m of await ctx.fsFind('members', 'doorKey', [door], ['name'])) if (await doorKeyOf(m.id) === door) id = m.id; }
+    else if (/^[A-Za-z0-9_.-]{4,100}$/.test(given) && !/^\.+$/.test(given)) {
+      const m = await ctx.fsGet('members/' + given); if (!m) throw unknown();
+      // The same as the door scan (_nfcCardCheck in app.js): a card that was unlinked or replaced no longer works
+      if (b.nfc === true || b.c) {
+        let want = null; try { want = new URL(m.nfcTag).searchParams.get('c'); } catch (e) { /* an old card, linked by its serial number */ }
+        if (!m.nfcTag) throw new HttpError(409, 'הכרטיס הזה בוטל. צריך לפנות לצוות הקבוע');
+        if (want && want !== String(b.c || '')) throw new HttpError(409, 'זה כרטיס ישן שהוחלף בכרטיס חדש. הכרטיס לא בתוקף');
+      }
+      id = given;
+    } else if (/^([0-9a-f]{2}:){3,9}[0-9a-f]{2}$/.test(serial)) { const f = await ctx.fsFind('members', 'nfcTag', [serial], ['name']); if (f.length === 1) id = f[0].id; }
+    if (!id) throw unknown();
+    return deskView(ctx, staff, id);
+  }
+
+  if (b.act === 'add') {
+    const first = cleanText(b.first, 50), last = cleanText(b.last, 50), phone = normalizePhone(b.phone);
+    if (first.length < 2 || last.length < 2 || /\d/.test(first + last)) throw new HttpError(400, 'צריך שם פרטי ושם משפחה');
+    if (!phone) throw new HttpError(400, 'צריך מספר נייד ישראלי, 10 ספרות');
+    await hit(ctx, 'desk-add-' + who, 60, 3600e3, 'נוספו יותר מדי חברים בשעה האחרונה, נא לפנות לאחראי');
+    const taken = () => new HttpError(409, 'המספר הזה כבר רשום במועדון. צריך לסרוק את הכרטיס או את הקוד מהאפליקציה, או לפנות לצוות הקבוע');
+    if (await ctx.fsGet('phones/' + phone) || await memberByPhone(ctx, phone)) throw taken();
+    const id = Date.now().toString(36) + [...crypto.getRandomValues(new Uint8Array(9))].map(x => x.toString(36).padStart(2, '0')).join('');
+    if (!(await ctx.fsNewMember({ id, name: first + ' ' + last, lastName: last, phone, balance: 0, createdAt: now, addedByDesk: true }, phone))) throw taken();
+    await ctx.fsCommit([log('k' + id, id, '➕ נוסף למועדון')], 'desk add log').catch(e => console.error(e.message));   // the member is saved already
+    return deskView(ctx, staff, id);
+  }
+
+  const id = await deskId(ctx, staff, b.ticket);
+  if (['enter', 'sell', 'move'].includes(b.act) && !(typeof b.rid === 'string' && DESK_RID.test(b.rid))) throw new HttpError(400, 'בקשה לא תקינה');
+  const rid = 'k' + b.rid;
+  if (b.act === 'view') return deskView(ctx, staff, id);
+
+  if (b.act === 'enter') {
+    if (!['single', 'couple'].includes(b.kind)) throw new HttpError(400, 'בקשה לא תקינה');
+    const cost = b.kind === 'couple' ? 2 : 1;
+    await deskSave(ctx, id, 'members/' + id + '/checkins/' + rid, async c => {
+      if (Number(c.m.vipSlots) > 0 || Number(c.m.marathonSlots) > 0) throw new HttpError(409, 'לחבר הזה יש כניסה חופשית. צריך לפנות לצוות הקבוע');
+      const t = b.again === true ? null : await deskTonight(ctx, id);
+      if (t) throw new HttpError(409, 'כבר נרשמה כניסה הערב בשעה ' + hhmmIL(t.timestamp));
+      if (c.balance < cost) throw new HttpError(409, 'אין מספיק כניסות בכרטיס');
+      const doc = { id: rid, memberId: id, entryType: b.kind, terminal, timestamp: now, ...(c.holder.id !== id ? { card: c.holder.id } : {}) };
+      return [change(c.holder.id, c.holder.time, { balance: c.balance - cost }), create('checkins/' + rid, doc), create('members/' + id + '/checkins/' + rid, doc)];
+    });
+    return deskView(ctx, staff, id);
+  }
+
+  // One punch card at the price in the settings. The page chooses only how it was paid.
+  if (b.act === 'sell') {
+    if (!['cash', 'credit'].includes(b.method)) throw new HttpError(400, 'צריך לבחור מזומן או אשראי');
+    const amount = Number(((await ctx.fsGet('settings/main')) || {}).singlePrice) || 0;
+    if (!(amount > 0)) throw new HttpError(409, 'לא הוגדר מחיר לכרטיסייה. צריך לפנות לצוות הקבוע');
+    await deskSave(ctx, id, 'payments/' + rid, async c => [
+      change(c.holder.id, c.holder.time, { balance: c.balance + DESK_CARD }),
+      create('payments/' + rid, { id: rid, memberId: id, quantity: DESK_CARD, amount, paymentMethod: b.method, note: '', terminal, date: now, ...(b.invoice === true ? { wantsInvoice: true } : {}), ...(c.holder.id !== id ? { card: c.holder.id } : {}) }),
+      ...(c.partner ? [log(rid + 'p', c.partner.id, `💳 רכישה בכרטיס של ${cleanText(c.m.name, 100)}: ${DESK_CARD} כניסות (יתרה משותפת)`)] : [])
+    ]);
+    return deskView(ctx, staff, id);
+  }
+
+  // What was left on an old paper punch card, without a payment
+  if (b.act === 'move') {
+    const n = b.n;
+    if (!Number.isInteger(n) || n < 1 || n > 100) throw new HttpError(400, 'צריך מספר כניסות בין 1 ל־100');
+    await deskSave(ctx, id, 'memberLog/' + rid, async c => {
+      if (c.m.punchCardMigrated != null && b.again !== true) throw new HttpError(409, 'לחבר הזה כבר הועברה כרטיסייה (' + (Number(c.m.punchCardMigrated) || 0) + ' כניסות)');
+      const mine = { punchCardMigrated: n, punchCardMigratedAt: now }, add = { balance: c.balance + n }, label = '🎟️ העברה מכרטיסייה: ' + n + ' כניסות';
+      return [...(c.holder.id === id ? [change(id, c.time, { ...mine, ...add })] : [change(id, c.time, mine), change(c.holder.id, c.holder.time, add)]),
+        log(rid, id, label), ...(c.partner ? [log(rid + 'p', c.partner.id, label + ' (בכרטיס של ' + cleanText(c.m.name, 100) + ', יתרה משותפת)')] : [])];
+    });
+    return deskView(ctx, staff, id);
+  }
+
+  // An NFC card for a member who has none. Replacing a card is left to the regular staff. Only here the page sees the card's address, to write it.
+  const url = t => SITE_ORIGIN + '/user.html?id=' + id + '&c=' + t;
+  if (b.act === 'card' || b.act === 'linked') {
+    const c = await deskCard(ctx, id), t = String(b.c || '');
+    if (b.act === 'linked' && /^[a-z0-9]{16}$/.test(t) && c.m.nfcTag === url(t)) return deskView(ctx, staff, id);   // sent twice
+    if (c.m.nfcTag) throw new HttpError(409, 'לחבר הזה כבר יש כרטיס. החלפת כרטיס עושים אצל הצוות הקבוע');
+    if (b.act === 'card') { const x = [...crypto.getRandomValues(new Uint8Array(16))].map(v => 'abcdefghijklmnopqrstuvwxyz234567'[v & 31]).join(''); return { url: url(x), c: x }; }
+    if (!/^[a-z0-9]{16}$/.test(t)) throw new HttpError(400, 'בקשה לא תקינה');
+    await ctx.fsCommit([change(id, c.time, { nfcTag: url(t) }), log('k' + crypto.randomUUID().replace(/-/g, ''), id, '📱 שיוך כרטיס NFC')], 'desk card');
+    return deskView(ctx, staff, id);
+  }
+  throw new HttpError(400, 'בקשה לא תקינה');
+}
+
 // ---------------- back office login for staff ----------------
 // staff/{phone} is edited only by the owners (office.html → צוות). The SMS code proves the phone; then
 // staffAuth/{uid} ties that person's own Firebase user to it. firestore.rules isStaff() needs BOTH docs,
@@ -717,6 +902,7 @@ async function staffCheck(ctx, b) {
   // a scanner shows the back office button only while switched on (staff list ✓, activeUntil)
   const out = { staff: true, phone, role: st.role || 'admin' };
   if (out.role === 'door') out.active = Date.parse(st.activeUntil || '') > Date.now();
+  if (out.role === 'desk') out.active = Date.parse(st.activeUntil || '') > Date.now();   // temporary staff: the same
   return out;
 }
 
@@ -1348,6 +1534,7 @@ class Ctx {
   }
   // The member and their phone number in one step: two requests at the same moment cannot both register it → false if it is taken
   async fsNewMember(doc, key) {
+    doc = { ...doc, doorKey: await doorKeyOf(doc.id) };   // finds the member by the code they show at the door (desk)
     const base = FS_BASE.split('/v1/')[1] + '/', fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, toFs(v)]));
     const r = await fetch(FS_BASE.replace(/\/documents$/, '/documents:commit'), {
       method: 'POST',

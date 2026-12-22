@@ -79,6 +79,8 @@ service cloud.firestore {
       let until = get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('activeUntil', null);
       return until is timestamp && until > request.time;
     }
+    // role 'desk' (temporary staff, desk.html) appears in no rule on purpose: it may do nothing here. Everything it does goes
+    // through the Worker (/api/desk), which checks the role and the time (activeUntil) and works on one scanned member at a time.
     function clubStaff() { return isAdmin() || staffIs('club'); }
     // Everything except the club (members, payments, check-ins)
     function contentStaff() { return isAdmin() || staffIs('content'); }
@@ -109,7 +111,7 @@ service cloud.firestore {
         && request.resource.data.get('team', false) is bool
         && request.resource.data.get('mailing', false) is bool
         && request.resource.data.get('landing', 'home') in ['home', 'club', 'guests']
-        && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests', 'door']
+        && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests', 'door', 'desk']
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
         && (!('owner' in request.resource.data) || request.resource.data.owner is bool)
         && isDateishBounded(request.resource.data.addedAt, 40);
@@ -145,7 +147,9 @@ service cloud.firestore {
 
     // ---------------- members ----------------
     function memberCreateOk(d, memberId) {
-      return d.keys().hasOnly(['id','name','lastName','phone','email','city','country','birthDate','photo','balance','vipSlots','marathonSlots','days','danceDays','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp','mailEmail','termsAt','termsVote','phoneVerifiedAt','emailVerifiedAt','punchCardMigrated','punchCardMigratedAt'])
+      return d.keys().hasOnly(['id','name','lastName','phone','email','city','country','birthDate','photo','balance','vipSlots','marathonSlots','days','danceDays','nfcTag','createdAt','registeredSelf','lastBirthdayCheckinWeek','marketingConsent','consentText','consentAt','mailSms','mailWhatsapp','mailEmail','termsAt','termsVote','phoneVerifiedAt','emailVerifiedAt','punchCardMigrated','punchCardMigratedAt','doorKey','addedByDesk'])
+        && (!('addedByDesk' in d) || d.addedByDesk == true)   // the phone was not proven: voting still asks for an SMS code
+        && (!('doorKey' in d) || (d.doorKey is string && d.doorKey.matches('^[0-9a-f]{24}$')))   // fingerprint of the id, as in the entry code
         && (!('punchCardMigrated' in d) || (d.punchCardMigrated is number && d.punchCardMigrated >= 0 && d.punchCardMigrated <= 1000))
         && (!('punchCardMigratedAt' in d) || isDateishBounded(d.punchCardMigratedAt, 40))
         && d.id is string && d.id == memberId
@@ -207,8 +211,22 @@ service cloud.firestore {
         && (!changed.hasAny(['consentAt']) || isDateishBounded(newData.consentAt, 40))
         // shared punch card: both cards hold the same random sharedPair (never the other's id); the holder has sharedHolder
         && (!changed.hasAny(['sharedPair']) || !('sharedPair' in newData) || (newData.sharedPair is string && safeId(newData.sharedPair)))
+        && (!changed.hasAny(['doorKey']) || !('doorKey' in newData) || (newData.doorKey is string && newData.doorKey.matches('^[0-9a-f]{24}$')))
         && (!changed.hasAny(['sharedHolder']) || !('sharedHolder' in newData) || newData.sharedHolder == true);
     }
+
+    // The Worker for temporary staff (/api/desk): takes 1-2 entries off or adds up to 100, or links a first card. Nothing else.
+    function deskMemberOk(newData, oldData, memberId) {
+      let changed = newData.diff(oldData).affectedKeys();
+      return changed.hasOnly(['balance','punchCardMigrated','punchCardMigratedAt'])
+          && (!changed.hasAny(['balance']) || (newData.balance is int && newData.balance >= 0
+            && newData.balance >= oldData.get('balance', 0) - 2 && newData.balance <= oldData.get('balance', 0) + 100))
+          && (!changed.hasAny(['punchCardMigrated']) || (newData.punchCardMigrated is int && newData.punchCardMigrated > 0 && newData.punchCardMigrated <= 100))
+          && (!changed.hasAny(['punchCardMigratedAt']) || isDateishBounded(newData.punchCardMigratedAt, 40))
+        || changed.hasOnly(['nfcTag']) && oldData.get('nfcTag', null) == null && newData.nfcTag is string
+          && newData.nfcTag.matches('^https://club[.]gadibitton[.]co[.]il/user[.]html[?]id=[A-Za-z0-9_.-]+&c=[a-z0-9]{16}$');
+    }
+    function deskRecord(d) { return d.terminal is string && d.terminal.matches('^צוות זמני: .+') && !('canceledAt' in d); }
 
     // Public (anonymous) visitors can: read ONE member by id (their own card link),
     // self-register (balance 0, no VIP/NFC), and change only their own photo and mailing choices.
@@ -232,6 +250,11 @@ service cloud.firestore {
            && request.resource.data.get('balance', 0) == 0
            && !('vipSlots' in request.resource.data)
            && !('nfcTag' in request.resource.data)
+        // added by temporary staff, through the Worker: a name and a phone, never with entries
+        || contestBot() && memberCreateOk(request.resource.data, memberId)
+           && request.resource.data.keys().hasOnly(['id','name','lastName','phone','balance','createdAt','doorKey','addedByDesk'])
+           && request.resource.data.get('addedByDesk', false) == true
+           && request.resource.data.get('balance', 0) == 0
         // guest.html: a permanent guest or a new marathon name, never with money on the card
         || guestStaff() && memberCreateOk(request.resource.data, memberId)
            && request.resource.data.keys().hasOnly(['id','name','vipSlots','days','marathonSlots','balance','createdAt'])
@@ -251,6 +274,8 @@ service cloud.firestore {
            && request.resource.data.balance >= 0
            && (request.resource.data.balance == resource.data.get('balance', 0) - 1 || request.resource.data.balance == resource.data.get('balance', 0) - 2);
 
+      allow update: if contestBot() && deskMemberOk(request.resource.data, resource.data, memberId);
+
       // A member's own check-in history (copy of top-level checkins, written by the admin app).
       match /checkins/{checkinId} {
         allow read: if signedIn();
@@ -258,6 +283,7 @@ service cloud.firestore {
         // door scan: records an entry (never a cancel); a VIP scanned again changes only how many came
         allow create: if doorStaff() && checkinCreateOk(request.resource.data, checkinId) && !('canceledAt' in request.resource.data);
         allow update: if doorStaff() && doorCheckinUpdateOk(request.resource.data, resource.data, checkinId);
+        allow create: if contestBot() && deskEntryOk(request.resource.data, checkinId) && request.resource.data.memberId == memberId;
         // removed together with the member's own account (only when nothing is owed)
         allow delete: if clubStaff() || (signedIn()
           && get(/databases/$(database)/documents/members/$(memberId)).data.get('balance', 0) == 0);
@@ -323,6 +349,9 @@ service cloud.firestore {
 
     match /payments/{paymentId} {
       allow read: if clubStaff();
+      // temporary staff, through the Worker: one punch card. get: the same request sent twice is saved once
+      allow get: if contestBot();
+      allow create: if contestBot() && paymentCreateOk(request.resource.data, paymentId) && deskRecord(request.resource.data) && request.resource.data.quantity <= 11;
       allow delete: if staffOwner();   // staff cancel a sale (canceledAt); only the owners erase
       allow create: if clubStaff() && paymentCreateOk(request.resource.data, paymentId);
       allow update: if clubStaff() && paymentUpdateOk(request.resource.data, resource.data, paymentId);
@@ -339,6 +368,8 @@ service cloud.firestore {
         && (!('terminal' in d) || (d.terminal is string && d.terminal.size() < 100))
         && isDateish(d.timestamp);
     }
+
+    function deskEntryOk(d, checkinId) { return checkinCreateOk(d, checkinId) && deskRecord(d) && d.entryType in ['single','couple']; }
 
     function checkinUpdateOk(newData, oldData, checkinId) {
       let changed = newData.diff(oldData).affectedKeys();
@@ -360,6 +391,7 @@ service cloud.firestore {
 
     match /checkins/{checkinId} {
       allow read: if clubStaff() || doorStaff();
+      allow create: if contestBot() && deskEntryOk(request.resource.data, checkinId);
       allow delete: if staffOwner();
       allow create: if clubStaff() && checkinCreateOk(request.resource.data, checkinId)
         || doorStaff() && checkinCreateOk(request.resource.data, checkinId) && !('canceledAt' in request.resource.data);
@@ -442,6 +474,9 @@ service cloud.firestore {
       // the Worker, when a member registers again: what changed in their details
       allow create: if contestBot() && memberLogCreateOk(request.resource.data, logId)
         && request.resource.data.terminal == 'הרשמה מחדש' && request.resource.data.label.matches('^👤 החבר עדכן בהרשמה: .*');
+      // temporary staff, through the Worker. get: the same request sent twice is saved once
+      allow get: if contestBot();
+      allow create: if contestBot() && memberLogCreateOk(request.resource.data, logId) && deskRecord(request.resource.data);
       // the member's own card page (user.html), after the change it may make itself: only these fixed lines, for a card
       // that exists, and at most one of each per card in 10 minutes: the id is u<line>_<10-minute slot>_<card id>
       allow create: if signedIn() && memberLogCreateOk(request.resource.data, logId)
@@ -839,6 +874,7 @@ service cloud.firestore {
 
     match /settings/{docId} {
       allow read: if clubStaff() || doorStaff();
+      allow get: if contestBot();   // Worker: the price of a punch card
       allow write: if clubStaff() && settingsWriteOk(request.resource.data);
     }
   }

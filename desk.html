@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#141414">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
+    <title>צוות זמני</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
+    <style>
+        :root { --ink: #141414; --muted: #6b655c; --cream: #f5f1ea; --line: #e4dccd; --red: #c8202f; --green: #1d6b3a; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { margin: 0; background: var(--cream); }
+        body, button, input { font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; }
+        body { color: var(--ink); line-height: 1.45; font-size: 1.05rem; }
+        :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+        [hidden] { display: none !important; }
+        .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: max(6px, env(safe-area-inset-top)) 12px 6px; background: var(--ink); border-radius: 0 0 18px 18px; }
+        .top h1 { flex: 1; margin: 0; font-size: 1.2rem; font-weight: 800; text-align: center; color: #fff; }
+        .top a, .top span { min-width: 92px; color: #fff; font-size: .92rem; font-weight: 700; text-decoration: none; }
+        .top a { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; border-radius: 99px; background: rgba(255,255,255,.14); }
+        .top span { text-align: left; font-weight: 400; }
+        main { max-width: 520px; margin: 0 auto; padding: 14px 12px calc(40px + env(safe-area-inset-bottom)); }
+        .card { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 18px 16px; margin-bottom: 14px; }
+        .card h2 { margin: 0 0 12px; font-size: 1.25rem; font-weight: 800; }
+        .b { display: block; width: 100%; min-height: 56px; margin-top: 10px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); font-size: 1.15rem; font-weight: 800; cursor: pointer; }
+        .b.red { background: var(--red); border-color: var(--red); color: #fff; }
+        .b.green { background: var(--green); border-color: var(--green); color: #fff; }
+        .b:disabled { opacity: .5; }
+        .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        label { display: block; margin: 12px 0 6px; font-weight: 700; }
+        input[type=text] { width: 100%; min-height: 54px; padding: 10px 16px; border: 1.5px solid var(--line); border-radius: 16px; background: #faf7f1; color: var(--ink); font-size: 1.15rem; }
+        .check { display: flex; align-items: center; gap: 10px; min-height: 48px; font-weight: 400; }
+        .check input { width: 22px; height: 22px; accent-color: var(--red); }
+        .hint { margin: 8px 2px 0; color: var(--muted); font-size: 1rem; }
+        .who { display: flex; align-items: center; gap: 14px; }
+        .who img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; }
+        .who b { display: block; font-size: 1.35rem; line-height: 1.25; overflow-wrap: anywhere; }
+        .bal { font-size: 1.15rem; }
+        .note { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: #fff3d6; font-weight: 700; }
+        .done { margin: 0 0 14px; padding: 14px; border-radius: 16px; background: var(--green); color: #fff; font-size: 1.2rem; font-weight: 800; text-align: center; }
+        video { display: block; width: 100%; max-height: 60vh; border-radius: 16px; background: #000; object-fit: cover; }
+    </style>
+</head>
+<body>
+    <header class="top">
+        <a href="index.html">→ לאפליקציה</a>
+        <h1>צוות זמני</h1>
+        <span id="until"></span>
+    </header>
+    <main id="main" hidden>
+        <p class="done" id="done" role="status" hidden></p>
+
+        <div id="s-scan">
+            <section class="card">
+                <h2>חבר מועדון</h2>
+                <div id="cam" hidden><video id="video" playsinline muted></video><canvas id="canvas" hidden></canvas></div>
+                <button class="b red" id="cam-btn" type="button">📷 סריקת קוד מהאפליקציה</button>
+                <button class="b" id="nfc-btn" type="button">📱 קריאת כרטיס מועדון</button>
+                <p class="hint" id="scan-msg" role="status">החבר מראה את קוד הכניסה באפליקציה, או מצמיד את הכרטיס לגב הטלפון.</p>
+            </section>
+            <section class="card">
+                <button class="b" id="new-btn" type="button" style="margin-top:0">➕ הוספת חבר חדש</button>
+                <form id="new-form" hidden>
+                    <h2>חבר חדש</h2>
+                    <label for="n-first">שם פרטי</label><input type="text" id="n-first" maxlength="50" autocomplete="off" required>
+                    <label for="n-last">שם משפחה</label><input type="text" id="n-last" maxlength="50" autocomplete="off" required>
+                    <label for="n-phone">טלפון נייד</label><input type="text" id="n-phone" inputmode="tel" maxlength="20" dir="ltr" autocomplete="off" required>
+                    <button class="b red" type="submit">הוספה</button>
+                    <button class="b" type="button" id="new-cancel">ביטול</button>
+                </form>
+            </section>
+        </div>
+
+        <div id="s-member" hidden>
+            <section class="card">
+                <div class="who"><img id="m-photo" alt="" hidden><div><b id="m-name"></b><span class="bal" id="m-bal"></span></div></div>
+                <p class="note" id="m-note" hidden></p>
+            </section>
+            <section class="card" id="c-enter">
+                <h2>כניסה</h2>
+                <div class="two">
+                    <button class="b green" type="button" data-enter="single">יחיד<br>(כניסה אחת)</button>
+                    <button class="b green" type="button" data-enter="couple">זוג<br>(2 כניסות)</button>
+                </div>
+            </section>
+            <section class="card">
+                <button class="b" id="sell-btn" type="button" style="margin-top:0">💳 רכישת כרטיסייה</button>
+                <div id="sell-box" hidden>
+                    <h2>רכישת כרטיסייה</h2>
+                    <p class="hint" id="sell-text" style="margin:0"></p>
+                    <label class="check"><input type="checkbox" id="sell-invoice"> מעוניין בחשבונית</label>
+                    <div class="two">
+                        <button class="b red" type="button" data-sell="cash">שולם במזומן</button>
+                        <button class="b red" type="button" data-sell="credit">שולם באשראי</button>
+                    </div>
+                </div>
+                <button class="b" id="move-btn" type="button">🎟️ העברת כרטיסייה מנייר</button>
+                <form id="move-box" hidden>
+                    <h2 style="margin-top:20px">העברת כרטיסייה מנייר</h2>
+                    <label for="move-n">כמה כניסות נשארו בכרטיסייה?</label>
+                    <input type="text" id="move-n" inputmode="numeric" maxlength="3" autocomplete="off" required>
+                    <button class="b red" type="submit">העברה לכרטיס</button>
+                </form>
+                <button class="b" id="card-btn" type="button">📱 שיוך כרטיס מועדון</button>
+            </section>
+            <button class="b" id="next-btn" type="button">→ לחבר הבא</button>
+        </div>
+    </main>
+    <main id="blocked" hidden><section class="card"><p id="blocked-msg" role="alert"></p></section></main>
+
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
+    <script src="jsQR.js"></script>
+    <script src="ask.js?v=1"></script>
+    <script src="keyboard.js?v=2"></script>
+    <script src="admin-auth.js?v=22"></script>
+    <script>
+        // Temporary staff. This page reads nothing from the database: everything goes through the Worker (/api/desk), which checks
+        // the role, the time and every number, and answers about one scanned member at a time.
+        const API = 'https://club-contest-api.contest-api.workers.dev/api/desk';
+        const $ = id => document.getElementById(id);
+        let member = null, busy = false;
+
+        async function call(data) {
+            const user = _adminApp().auth().currentUser;
+            let r;
+            try {
+                r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await user.getIdToken() }, body: JSON.stringify(data), signal: AbortSignal.timeout(30000) });
+            } catch (e) { throw Object.assign(new Error('אין תשובה מהשרת. צריך לבדוק את האינטרנט'), { lost: true }); }
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw Object.assign(new Error(j.error || 'שגיאה. נא לנסות שוב'), { status: r.status, lost: r.status >= 500 });
+            return j;
+        }
+        // One action at a time. An action that got no answer is sent again with the same number (rid), so it is never saved twice.
+        async function act(data, doneText) {
+            if (busy) return false;
+            busy = true;
+            document.querySelectorAll('main button').forEach(b => { b.disabled = true; });
+            const send = ['enter', 'sell', 'move'].includes(data.act) ? { ...data, rid: [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('') } : data;
+            try {
+                for (;;) {
+                    try { show(await call(send), doneText); return true; }
+                    catch (e) {
+                        if (e.lost && await askYes(e.message + '.\n\nלנסות שוב? הפעולה לא תירשם פעמיים.', 'לנסות שוב')) continue;
+                        if (!e.lost) await tellUser(e.message);
+                        if (e.status === 401 || e.status === 403) { location.reload(); return false; }
+                        if (e.status === 410) next();
+                        else if (member && data.ticket) { try { show(await call({ act: 'view', ticket: member.ticket })); } catch (x) { next(); } }
+                        return false;
+                    }
+                }
+            } finally { busy = false; document.querySelectorAll('main button').forEach(b => { b.disabled = false; }); }
+        }
+        const entries = n => n === 1 ? 'כניסה אחת' : n + ' כניסות';
+
+        function say(text) { $('done').textContent = text || ''; $('done').hidden = !text; }
+        function show(v, doneText) {
+            member = v;
+            stopCam(); stopNfc();
+            say(doneText);
+            $('m-name').textContent = v.name;
+            $('m-bal').textContent = 'יתרה: ' + entries(v.balance) + (v.shared ? ' (משותפת עם ' + v.shared + ')' : '');
+            const okPhoto = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(v.photo || '');
+            $('m-photo').hidden = !okPhoto;
+            if (okPhoto) $('m-photo').src = v.photo; else $('m-photo').removeAttribute('src');
+            const note = v.free ? 'לחבר הזה יש כניסה חופשית. את הכניסה רושמים אצל הצוות הקבוע.'
+                : v.before ? 'כבר נרשמה כניסה הערב בשעה ' + v.before.at + (v.before.couple ? ' (זוג)' : '') + '.'
+                : v.balance < 1 ? 'אין כניסות בכרטיס. צריך לרכוש או להעביר כרטיסייה.' : '';
+            $('m-note').textContent = note;
+            $('m-note').hidden = !note || !!doneText;
+            $('c-enter').hidden = v.free || v.balance < 1;
+            document.querySelector('[data-enter=couple]').hidden = v.balance < 2;
+            $('sell-text').textContent = v.price > 0 ? v.size + ' כניסות, לתשלום: ₪' + v.price : 'לא הוגדר מחיר לכרטיסייה. צריך לפנות לצוות הקבוע.';
+            document.querySelectorAll('[data-sell]').forEach(b => { b.hidden = !(v.price > 0); });
+            $('sell-invoice').checked = false; $('move-n').value = '';
+            $('sell-box').hidden = $('move-box').hidden = true;
+            $('sell-btn').hidden = $('move-btn').hidden = false;
+            $('card-btn').hidden = v.card || !(_nativeNfc() || 'NDEFReader' in window);
+            $('s-scan').hidden = true; $('s-member').hidden = false;
+            scrollTo(0, 0);
+        }
+        function next() {
+            member = null;
+            say('');
+            $('m-photo').removeAttribute('src'); $('m-name').textContent = '';
+            $('new-form').reset(); $('new-form').hidden = true; $('new-btn').hidden = false;
+            $('s-member').hidden = true; $('s-scan').hidden = false;
+            scrollTo(0, 0);
+        }
+
+        // ---------- scan ----------
+        // The entry code (?d=), or a club card (?id=...&c=...)
+        function read(text) {
+            try {
+                const q = new URL(text).searchParams;
+                if (q.get('d')) return { door: q.get('d') };
+                if (q.get('id')) return { id: q.get('id'), c: q.get('c') || '' };
+            } catch (e) { /* not a link */ }
+            return null;
+        }
+        let stream = null, lastBad = 0;
+        async function startCam() {
+            stopNfc();
+            try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
+            catch (e) { $('scan-msg').textContent = 'אי אפשר לפתוח את המצלמה. צריך לאשר מצלמה בהגדרות הטלפון.'; return; }
+            $('cam').hidden = false; $('cam-btn').textContent = 'סגירת המצלמה';
+            $('video').srcObject = stream; $('video').play().catch(() => {});
+            requestAnimationFrame(frame);
+        }
+        function stopCam() {
+            if (stream) stream.getTracks().forEach(t => t.stop());
+            stream = null;
+            $('cam').hidden = true; $('cam-btn').textContent = '📷 סריקת קוד מהאפליקציה';
+        }
+        function frame() {
+            if (!stream) return;
+            const v = $('video'), c = $('canvas');
+            if (v.readyState === v.HAVE_ENOUGH_DATA && !busy) {
+                c.width = v.videoWidth; c.height = v.videoHeight;
+                const x = c.getContext('2d', { willReadFrequently: true });
+                x.drawImage(v, 0, 0);
+                const code = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+                if (code && code.data) {
+                    const what = read(code.data);
+                    if (what) { stopCam(); act({ act: 'open', ...what }); return; }
+                    if (Date.now() - lastBad > 4000) { lastBad = Date.now(); $('scan-msg').textContent = 'זה לא קוד כניסה של המועדון.'; }
+                }
+            }
+            requestAnimationFrame(frame);
+        }
+
+        // ---------- NFC: Chrome on Android, or the app (Capacitor plugin). Same as app.js, without the rest of the club screen ----------
+        const _nativeNfc = () => { const c = window.Capacitor; return c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.CapacitorNfc || null; };
+        const isIos = () => !!(window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios');
+        function recordText(r) {
+            const bytes = Array.from(r && r.payload || []).map(b => b & 0xff), dec = a => new TextDecoder().decode(new Uint8Array(a)), t = Array.isArray(r && r.type) ? r.type[0] & 0xff : null;
+            if (t === 0x55) return (['', 'http://www.', 'https://www.', 'http://', 'https://'][bytes[0]] || '') + dec(bytes.slice(1));
+            return t === 0x54 ? dec(bytes.slice(1 + (bytes[0] & 0x3f))) : dec(bytes);
+        }
+        let stopReader = null;
+        function stopNfc() {
+            const f = stopReader; stopReader = null;
+            if (f) f();
+            $('nfc-btn').textContent = '📱 קריאת כרטיס מועדון';
+        }
+        async function startNfc() {
+            stopCam();
+            const got = (texts, serial) => {
+                if (!stopReader || busy) return;
+                const what = texts.map(read).find(x => x && x.id);
+                act({ act: 'open', ...(what || { serial: serial || '' }), nfc: true });
+            };
+            const native = _nativeNfc();
+            try {
+                if (native) {
+                    const l = await native.addListener('nfcEvent', ev => {
+                        const tag = ev && ev.tag || {};
+                        got((tag.ndefMessage || []).map(recordText), Array.isArray(tag.id) ? tag.id.map(b => (b & 0xff).toString(16).padStart(2, '0')).join(':') : '');
+                    });
+                    stopReader = () => { Promise.resolve(l.remove()).catch(() => {}); native.stopScanning().catch(() => {}); };
+                    await native.startScanning(isIos() ? { invalidateAfterFirstRead: true, alertMessage: 'קרבו את כרטיס המועדון לחלק העליון של האייפון' } : { invalidateAfterFirstRead: false });
+                } else if ('NDEFReader' in window) {
+                    const ac = new AbortController(), nd = new NDEFReader();
+                    await nd.scan({ signal: ac.signal });
+                    stopReader = () => ac.abort();
+                    nd.onreading = ev => got([...ev.message.records].filter(r => ['url', 'text'].includes(r.recordType)).map(r => new TextDecoder(r.encoding || 'utf-8').decode(r.data)), ev.serialNumber);
+                    nd.onreadingerror = () => { $('scan-msg').textContent = 'הכרטיס לא נקרא. צריך להצמיד שוב.'; };
+                } else { $('scan-msg').textContent = 'הטלפון הזה לא קורא כרטיסים כאן. אפשר לסרוק את הקוד מהאפליקציה.'; return; }
+                $('nfc-btn').textContent = 'עצירת הקריאה';
+                $('scan-msg').textContent = 'ממתין לכרטיס. צריך להצמיד אותו לגב הטלפון.';
+            } catch (e) { stopNfc(); $('scan-msg').textContent = 'קריאת הכרטיס לא נפתחה. צריך לבדוק ש-NFC פעיל בטלפון.'; }
+        }
+        // Writes the member's address on an empty card; resolves when the card was written
+        async function writeCard(url) {
+            const native = _nativeNfc(), wait = AbortSignal.timeout(25000);
+            if (!native) { await new NDEFReader().write({ records: [{ recordType: 'url', data: url }] }, { signal: wait, overwrite: true }); return; }
+            let l = null;
+            try {
+                await new Promise((ok, no) => {
+                    wait.addEventListener('abort', () => no(new Error('timeout')));
+                    (async () => {
+                        l = await native.addListener('nfcEvent', () => {
+                            native.write({ allowFormat: true, records: [{ tnf: 1, type: [0x55], id: [], payload: [4, ...new TextEncoder().encode(url.slice(8))] }] }).then(ok, no);
+                        });
+                        await native.startScanning({ iosSessionType: 'ndef', invalidateAfterFirstRead: false, alertMessage: 'הצמד את הכרטיס לחלק העליון של גב הטלפון' });
+                    })().catch(no);
+                });
+                if (!isIos()) await new Promise(r => setTimeout(r, 2500));   // the card is still on the phone: do not let Android open it
+            } finally {
+                if (l) Promise.resolve(l.remove()).catch(() => {});
+                native.stopScanning().catch(() => {});
+            }
+        }
+
+        // ---------- buttons ----------
+        $('cam-btn').addEventListener('click', () => stream ? stopCam() : startCam());
+        $('nfc-btn').addEventListener('click', () => stopReader ? stopNfc() : startNfc());
+        $('next-btn').addEventListener('click', next);
+        $('new-btn').addEventListener('click', () => { stopCam(); stopNfc(); $('new-btn').hidden = true; $('new-form').hidden = false; $('n-first').focus(); });
+        $('new-cancel').addEventListener('click', next);
+        $('new-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const first = $('n-first').value.trim(), last = $('n-last').value.trim(), phone = $('n-phone').value.trim();
+            if (!(await askYes('להוסיף את ' + first + ' ' + last + '?\nטלפון: \u2066' + phone + '\u2069', 'הוספה'))) return;
+            act({ act: 'add', first, last, phone }, 'נוסף למועדון ✓');
+        });
+        document.querySelectorAll('[data-enter]').forEach(b => b.addEventListener('click', async () => {
+            const kind = b.dataset.enter, v = member;
+            if (v.before && !(await askYes('ל' + v.name + ' כבר נרשמה כניסה הערב בשעה ' + v.before.at + '.\n\nלרשום עוד כניסה?', 'כניסה נוספת'))) return;
+            act({ act: 'enter', kind, ticket: v.ticket, again: !!v.before }, kind === 'couple' ? 'נרשמה כניסה לזוג ✓' : 'נרשמה כניסה ✓');
+        }));
+        $('sell-btn').addEventListener('click', () => { $('sell-btn').hidden = true; $('sell-box').hidden = false; });
+        document.querySelectorAll('[data-sell]').forEach(b => b.addEventListener('click', async () => {
+            const method = b.dataset.sell, v = member;
+            if (!(await askYes('התקבלו ₪' + v.price + (method === 'cash' ? ' במזומן' : ' באשראי') + ' מ' + v.name + '?\nיתווספו ' + v.size + ' כניסות.', 'כן, התקבל'))) return;
+            act({ act: 'sell', method, invoice: $('sell-invoice').checked, ticket: v.ticket }, 'הכרטיסייה נוספה ✓');
+        }));
+        $('move-btn').addEventListener('click', () => { $('move-btn').hidden = true; $('move-box').hidden = false; $('move-n').focus(); });
+        $('move-box').addEventListener('submit', async e => {
+            e.preventDefault();
+            const v = member, n = /^\d{1,3}$/.test($('move-n').value.trim()) ? Number($('move-n').value) : 0;
+            if (n < 1 || n > 100) { tellUser('צריך מספר כניסות בין 1 ל־100'); return; }
+            const was = v.moved === null ? '' : '⚠ לחבר הזה כבר הועברה כרטיסייה (' + entries(v.moved) + ').\n\n';
+            if (!(await askYes(was + 'להעביר ' + entries(n) + ' לכרטיס של ' + v.name + '?\nאת כרטיסיית הנייר צריך לקחת מהחבר.', 'העברה'))) return;
+            act({ act: 'move', n, again: v.moved !== null, ticket: v.ticket }, 'הועברו ' + entries(n) + ' ✓');
+        });
+        $('card-btn').addEventListener('click', async () => {
+            if (busy) return;
+            const v = member;
+            let card;
+            busy = true;
+            try {
+                card = await call({ act: 'card', ticket: v.ticket });
+                if (!String(card.url).startsWith('https://club.gadibitton.co.il/user.html?id=')) throw new Error('שגיאה. נא לנסות שוב');
+                say('צריך להצמיד כרטיס ריק לגב הטלפון ולהחזיק');
+                scrollTo(0, 0);
+                await writeCard(card.url);
+            } catch (e) {
+                say('');
+                tellUser(e.status || e.lost ? e.message : 'הכרטיס לא נכתב. צריך להצמיד אותו לגב הטלפון, להחזיק בלי לזוז ולנסות שוב.');
+                return;
+            } finally { busy = false; }
+            act({ act: 'linked', c: card.c, ticket: v.ticket }, 'הכרטיס שויך ✓');
+        });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); });
+
+        requireAdmin(async () => {
+            try {
+                const h = await call({ act: 'hello' });
+                $('until').textContent = 'עד ' + new Date(h.until).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+                $('main').hidden = false;
+            } catch (e) { $('blocked-msg').textContent = e.message; $('blocked').hidden = false; }
+        });
+    </script>
+</body>
+</html>

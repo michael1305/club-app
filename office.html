@@ -263,12 +263,12 @@
                     <h2>הוספת איש צוות</h2>
                     <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
                     <div class="field"><span>טלפון נייד</span><input type="text" inputmode="tel" id="stf-phone" maxlength="20" dir="ltr" required></div>
-                    <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="team">גישה מלאה + רואה את הצוות</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option><option value="door">סורק כניסות בלבד</option></select></div>
+                    <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="team">גישה מלאה + רואה את הצוות</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option><option value="door">סורק כניסות בלבד</option><option value="desk">צוות זמני (כניסות, כרטיסיות, חבר חדש)</option></select></div>
                     <div class="field"><span>עמוד פתיחה</span><select id="stf-landing"><option value="home">נפתח בראשי</option><option value="club">נפתח במועדון</option><option value="guests">נפתח באורחים</option></select></div>
                     <button class="btn red" type="submit">➕ הוספה לצוות</button>
                 </form>
                 <p class="hint" id="stf-msg" role="status"></p>
-                <p class="hint"><b>מועדון בלבד:</b> חברים, תשלומים, כניסות, אורחים, מבצעים והתראות.<br><b>תוכן ומצעד בלבד:</b> תוכן האפליקציה, הריקודים שלי, אתר ההרקדות והמצעד. אפשר לסמן לכל אחד גם את רשימות הדיוור.</p>
+                <p class="hint"><b>מועדון בלבד:</b> חברים, תשלומים, כניסות, אורחים, מבצעים והתראות.<br><b>תוכן ומצעד בלבד:</b> תוכן האפליקציה, הריקודים שלי, אתר ההרקדות והמצעד. אפשר לסמן לכל אחד גם את רשימות הדיוור.<br><b>צוות זמני:</b> עמוד נפרד, פעיל 4 שעות בכל הדלקה. סורקים חבר ואז רושמים כניסה, מוכרים כרטיסייה או מעבירים מנייר, ואפשר להוסיף חבר חדש. בלי רשימת החברים ובלי דוחות.</p>
                 <h2 style="margin-top:26px" id="stf-title">מי בצוות עכשיו</h2>
                 <div id="stf-list"><p class="hint">טוען...</p></div>
             </div>
@@ -291,7 +291,7 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script>setTimeout(() => document.documentElement.classList.remove('booting'), 6000);   // never stay blank if something fails</script>
-<script src="admin-auth.js?v=21"></script>
+<script src="admin-auth.js?v=22"></script>
 <script src="mailing-store.js?v=1"></script>
 <script>MailingStore.guard(_adminApp().auth());   // remembered mailing files: deleted after a week and on sign-out</script>
 <script src="dance-fill.js?v=3"></script>
@@ -303,8 +303,8 @@
     // The existing back-office screens open inside the shell (same login: they all use the
     // "admin" Firebase app session from admin-auth.js).
     // ?v= forces a fresh copy (an old cached admin.html broke out of the frame)
-    const FV = '19';
-    const FRAMES = { mailing: 'mailing.html?v=13', signups: 'admin.html?full=1&dash=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
+    const FV = '20';
+    const FRAMES = { mailing: 'mailing.html?v=14', signups: 'admin.html?full=1&dash=1&v=' + FV, site: 'site-admin.html?office=1&v=' + FV, contest: 'contest-admin.html?v=' + FV };
     const TITLES = { home: 'ראשי', content: 'תוכן האפליקציה', dances: 'הריקודים שלי', club: 'מועדון', signups: 'נרשמים', usage: 'שימוש באפליקציה', mailing: 'רשימות דיוור', site: 'אתר ההרקדות', contest: 'מצעד הריקודים', staff: 'צוות' };
     let db = null;
 
@@ -761,16 +761,17 @@
     // ---------- staff list: staff/{phone} (firestore.rules staffOwner() decides who may edit) ----------
     const normPhone = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return /^05\d{8}$/.test(d) ? d : ''; };
     const OWNER_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];   // same as staffOwner() in firestore.rules
-    const ROLES = [['admin', 'גישה מלאה'], ['team', 'גישה מלאה + רואה את הצוות'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד'], ['door', 'סורק כניסות בלבד']];
+    const ROLES = [['admin', 'גישה מלאה'], ['team', 'גישה מלאה + רואה את הצוות'], ['club', 'מועדון בלבד'], ['content', 'תוכן ומצעד בלבד'], ['guests', 'אורחים בלבד'], ['door', 'סורק כניסות בלבד'], ['desk', 'צוות זמני (כניסות, כרטיסיות, חבר חדש)']];
+    const timed = r => ['door', 'desk'].includes(roleOf(r));   // work only while switched on
     // "team" is saved as role admin + team:true
     const roleOf = r => r.team && (r.role || 'admin') === 'admin' ? 'team' : r.role || 'admin';
     const roleData = v => ({ role: v === 'team' ? 'admin' : v, team: v === 'team' });
-    // Scanner (door) switch: on = works for 4 hours (firestore.rules doorStaff()), off = locked out now
+    // Scanner / temporary staff switch: on = works for 4 hours (firestore.rules doorStaff(), the Worker's deskStaff()), off = locked out now
     const DOOR_HOURS = 4;
     const doorUntil = r => r.activeUntil && typeof r.activeUntil.toMillis === 'function' ? r.activeUntil.toMillis() : 0;
     const hhmm = ms => new Date(ms).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
     const doorSwitch = r => { const on = doorUntil(r) > Date.now();
-        return '<label class="stf-on' + (on ? ' on' : '') + '"><input type="checkbox" data-door="' + esc(r.phone) + '"' + (on ? ' checked' : '') + '> ' + (on ? 'פעיל לסריקה עד ' + hhmm(doorUntil(r)) : 'כבוי — לסמן כדי לפתוח ל-' + DOOR_HOURS + ' שעות') + '</label>'; };
+        return '<label class="stf-on' + (on ? ' on' : '') + '"><input type="checkbox" data-door="' + esc(r.phone) + '"' + (on ? ' checked' : '') + '> ' + (on ? 'פעיל עד ' + hhmm(doorUntil(r)) : 'כבוי — לסמן כדי לפתוח ל-' + DOOR_HOURS + ' שעות') + '</label>'; };
     // Mailing lists: an extra for content staff only (firestore.rules mailingStaff())
     const mailSwitch = r => '<label class="stf-on' + (r.mailing === true ? ' on' : '') + '"><input type="checkbox" data-mailing="' + esc(r.phone) + '"' + (r.mailing === true ? ' checked' : '') + '> גם רשימות הדיוור (שמות, טלפונים ומיילים של חברים)</label>';
     const LANDINGS = [['home', 'נפתח בראשי'], ['club', 'נפתח במועדון'], ['guests', 'נפתח באורחים']];
@@ -793,18 +794,19 @@
             // Names only; a tap opens the details. Scanners first, in their own group.
             const row = r => {
                 const roleTxt = r.owner ? 'גישה מלאה, כולל ניהול הצוות' : (ROLES.find(o => o[0] === roleOf(r)) || ['', ''])[1];
-                const doorOn = roleOf(r) === 'door' && doorUntil(r) > Date.now();
-                const tag = roleOf(r) === 'door' ? '<span class="stf-tag' + (doorOn ? ' on' : '') + '">' + (doorOn ? 'פעיל עד ' + hhmm(doorUntil(r)) : 'כבוי') + '</span>' : '';
+                const doorOn = timed(r) && doorUntil(r) > Date.now();
+                const tag = timed(r) ? '<span class="stf-tag' + (doorOn ? ' on' : '') + '">' + (doorOn ? 'פעיל עד ' + hhmm(doorUntil(r)) : 'כבוי') + '</span>' : '';
                 return '<details class="stf"' + (_stfOpen.has(r.phone) ? ' open' : '') + ' data-row="' + esc(r.phone) + '"><summary><b>' + esc(r.name) + '</b>' + tag + '</summary><div class="stf-body">' +
                     '<div><span dir="ltr">' + esc(r.phone) + '</span><small' + (r.member ? '' : ' class="no"') + '>' + esc(roleTxt) + ' · ' + (r.member ? 'חבר מועדון ✓' : 'עדיין לא רשום למועדון') + '</small></div>' +
-                    (owner && !r.owner ? '<div class="stf-opts">' + (roleOf(r) === 'door' ? doorSwitch(r) : roleOf(r) === 'content' ? mailSwitch(r) : '') + pick(r.phone, 'role', ROLES, roleOf(r)) + pick(r.phone, 'landing', LANDINGS, r.landing) +
+                    (owner && !r.owner ? '<div class="stf-opts">' + (timed(r) ? doorSwitch(r) : roleOf(r) === 'content' ? mailSwitch(r) : '') + pick(r.phone, 'role', ROLES, roleOf(r)) + pick(r.phone, 'landing', LANDINGS, r.landing) +
                         '<button class="btn light" type="button" data-nm="' + esc(r.phone) + '" aria-label="שינוי שם">✏️</button><button class="btn del" type="button" data-stf="' + esc(r.phone) + '">הסרה</button></div>' : '') +
                     '</div></details>';
             };
             const byName = (x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'he');
-            const doors = rows.filter(r => roleOf(r) === 'door').sort(byName), others = rows.filter(r => roleOf(r) !== 'door').sort(byName);
+            const doors = rows.filter(r => roleOf(r) === 'door').sort(byName), desks = rows.filter(r => roleOf(r) === 'desk').sort(byName), others = rows.filter(r => !timed(r)).sort(byName);
             $('stf-list').innerHTML = !rows.length ? '<p class="hint">עדיין אין אף אחד ברשימה. מוסיפים כאן למעלה.</p>' :
                 (doors.length ? '<h3 class="stf-group">🔍 סורקי כניסות (' + doors.length + ')</h3>' + doors.map(row).join('') : '') +
+                (desks.length ? '<h3 class="stf-group">🎟️ צוות זמני (' + desks.length + ')</h3>' + desks.map(row).join('') : '') +
                 (others.length ? '<h3 class="stf-group">👥 צוות (' + others.length + ')</h3>' + others.map(row).join('') : '');
         } catch (e) { $('stf-list').innerHTML = '<p class="hint">הרשימה לא נטענה: ' + esc(e.code || e.message) + '</p>'; }
     }
@@ -815,7 +817,7 @@
         try {
             const ref = db.collection('staff').doc(phone);
             if ((await ref.get()).exists) { $('stf-msg').textContent = 'המספר כבר ברשימה'; return; }
-            const isDoor = $('stf-role').value === 'door';   // a scanner added now works right away, for 4 hours
+            const isDoor = ['door', 'desk'].includes($('stf-role').value);   // a scanner or temporary staff added now works right away, for 4 hours
             await ref.set({ name, ...roleData($('stf-role').value), landing: $('stf-landing').value, addedAt: new Date().toISOString(), ...(isDoor ? { activeUntil: firebase.firestore.Timestamp.fromMillis(Date.now() + DOOR_HOURS * 3600e3) } : {}) });
             $('stf-form').reset(); $('stf-msg').textContent = name + ' נוסף לצוות ✓';
             loadStaff();

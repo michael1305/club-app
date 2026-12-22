@@ -38,7 +38,7 @@ let staffMailing = false;   // content staff who may also open the mailing lists
 let staffTeam = false;   // may see the staff list (staffViewer() in firestore.rules)
 const _TEAM_UIDS = ['EhAQXpFKXgaf9HDeKlyy5BbPgym1'];
 let staffRole = 'admin', staffLanding = 'home';   // landing: the page office.html opens on
-const _ROLE_PAGES = { door: /\/(office|admin)\.html$/,guests: /guest\.html$/, club: /\/(office|admin|guest)\.html$/, content: /\/(office|contest-admin)\.html$/ };
+const _ROLE_PAGES = { desk: /\/desk\.html$/, door: /\/(office|admin)\.html$/,guests: /guest\.html$/, club: /\/(office|admin|guest)\.html$/, content: /\/(office|contest-admin)\.html$/ };
 
 // Who is signed in, for display: the phone (SMS users are s<phone>-xxxx@club-staff.local) or the email
 function adminWho(user) {
@@ -181,8 +181,8 @@ function requireAdmin(onReady) {
                 staffOwner = !!(st && st.owner) && staffRole === 'admin';
                 staffMailing = !!(st && st.mailing) && staffRole === 'content';
                 staffLanding = (st && st.landing) || 'home';
-                // A scanner works only while switched on in the staff list (the rules check the same time)
-                if (staffRole === 'door') {
+                // A scanner or temporary staff works only while switched on in the staff list (the rules check the same time)
+                if (staffRole === 'door' || staffRole === 'desk') {
                     const left = (st && st.activeUntil || 0) - Date.now();
                     // Switched off: they stay signed in (no new SMS next time) but see only this screen;
                     // the rules lock the data anyway. It checks again every minute.
@@ -191,7 +191,7 @@ function requireAdmin(onReady) {
                         const lock = document.createElement('div');
                         lock.setAttribute('role', 'alert');
                         lock.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:inherit;direction:rtl';
-                        lock.innerHTML = '<div style="font-size:3rem">⏸</div><b style="font-size:1.3rem">הגישה לסריקה כבויה כרגע</b><p style="margin:0;color:#636e72">כשהאחראי יסמן ✓ ברשימת הצוות, המסך ייפתח לבד.</p>' +
+                        lock.innerHTML = '<div style="font-size:3rem">⏸</div><b style="font-size:1.3rem">הגישה כבויה כרגע</b><p style="margin:0;color:#636e72">כשהאחראי יסמן ✓ ברשימת הצוות, המסך ייפתח לבד.</p>' +
                             '<button type="button" style="padding:12px 26px;font-size:1.05rem;border-radius:12px;border:0;background:#6c5ce7;color:#fff">בדיקה שוב</button><a href="index.html" style="color:#636e72">חזרה לאפליקציה</a>';
                         lock.querySelector('button').addEventListener('click', () => location.reload());
                         document.body.appendChild(lock);
@@ -201,7 +201,7 @@ function requireAdmin(onReady) {
                     setTimeout(() => location.reload(), Math.min(left + 1000, 2e9));   // time is up: back to the screen above
                 }
                 const pages = _ROLE_PAGES[staffRole];
-                if (pages && !pages.test(location.pathname) && !(staffMailing && /\/mailing\.html$/.test(location.pathname))) { location.replace(staffRole === 'guests' ? 'guest.html' : 'office.html'); return; }
+                if (pages && !pages.test(location.pathname) && !(staffMailing && /\/mailing\.html$/.test(location.pathname))) { location.replace(staffRole === 'guests' ? 'guest.html' : staffRole === 'desk' ? 'desk.html' : 'office.html'); return; }
                 document.documentElement.classList.toggle('guests-only', staffRole === 'guests');
                 document.documentElement.classList.toggle('door-only', staffRole === 'door');
             }

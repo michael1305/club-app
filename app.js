@@ -61,7 +61,7 @@ function _initFirebase() {
 
         _db.collection('members').onSnapshot(snap => {
             _members = _safeDocs(snap);
-            _indexDoorCodes();
+            _indexDoorCodes().then(_saveDoorKeys);
             _onDataChange();
         }, () => {});
 
@@ -316,6 +316,19 @@ async function _indexDoorCodes() {
     for (const m of _members) {
         if (known.has(m.id)) continue;
         try { _doorCodes[await doorCode(m.id)] = m.id; } catch (e) { return; }
+    }
+}
+// The same fingerprint is saved on the member (doorKey), so the Worker can find whose code temporary staff scanned (desk.html).
+// New members from the app get it from the Worker; this fills in everyone else, once.
+const _doorKeyTried = new Set();
+async function _saveDoorKeys() {
+    const codes = Object.entries(_doorCodes).map(([code, id]) => [id, code]), byId = new Map(codes);
+    const todo = _members.filter(m => byId.has(m.id) && m.doorKey !== byId.get(m.id) && !_doorKeyTried.has(m.id));
+    todo.forEach(m => _doorKeyTried.add(m.id));
+    for (let i = 0; i < todo.length; i += 400) {
+        const b = _db.batch();
+        todo.slice(i, i + 400).forEach(m => b.update(_db.collection('members').doc(m.id), { doorKey: byId.get(m.id) }));
+        await b.commit().catch(e => console.error('door keys', e && e.code));   // tried again when the page is opened next time
     }
 }
 async function doorCode(id) {

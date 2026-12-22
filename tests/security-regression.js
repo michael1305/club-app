@@ -186,6 +186,25 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
   check('rules: door staff may not write settings', /allow write: if clubStaff\(\) && settingsWriteOk/.test(rulesCode) && !blockOf('match /settings/').match(/write: if[^\n]*doorStaff/));
 }
 
+// 2026-12-22: "צוות זמני" (desk) staff: no database access at all; the Worker works on one scanned member at a time
+{
+  const code = rulesCode.split('\n').map(l => l.replace(/\/\/.*$/, '')).join('\n');
+  check('rules: temporary staff appear in no rule (only as an allowed value on the staff list)', (code.match(/'desk'/g) || []).length === 1 && !/staffIs\('desk'\)/.test(code));
+  check('rules: the Worker may only take 1-2 entries off, add up to 100, or link a first card for temporary staff', code.includes("newData.balance >= oldData.get('balance', 0) - 2 && newData.balance <= oldData.get('balance', 0) + 100")
+    && code.includes("changed.hasOnly(['balance','punchCardMigrated','punchCardMigratedAt'])") && code.includes("changed.hasOnly(['nfcTag']) && oldData.get('nfcTag', null) == null"));
+  check('rules: what the Worker records for temporary staff carries their name and is never a cancel', code.includes("d.terminal.matches('^צוות זמני: .+') && !('canceledAt' in d)")
+    && /contestBot\(\) && paymentCreateOk\([^\n]*deskRecord\(request\.resource\.data\) && request\.resource\.data\.quantity <= 11;/.test(code));
+  const i = worker.indexOf('async function desk(ctx, req, b) {'), d = worker.slice(i, worker.indexOf('\n}\n', i)), st = worker.slice(worker.indexOf('async function deskStaff(req)'), worker.indexOf('async function deskTicket('));
+  check('worker: temporary staff are checked before anything else, role and time', i > 0 && d.split('\n')[1].includes('await deskStaff(req)') && st.includes("st.role !== 'desk'") && st.includes('until <= Date.now()') && st.includes("Authorization: 'Bearer ' + jwt"));
+  check('worker: temporary staff cannot delete, cancel or set a price', !/delete:|canceledAt|b\.(amount|price|quantity|balance)/.test(d));
+  const v = worker.slice(worker.indexOf('async function deskView('), worker.indexOf('async function deskSave('));
+  check('worker: temporary staff never get a phone, email, birth date or card id', !/m\.(phone|email|birthDate|city|id)\b|\bid:/.test(v));
+  const page = read('desk.html');
+  check('desk.html reads no database and writes no HTML from data', !/\.collection\(|firestore\.googleapis\.com\/v1|innerHTML|insertAdjacentHTML|document\.write/.test(page));
+  check('sign-in: temporary staff are kept on desk.html, and out when switched off', read('admin-auth.js').includes("desk: /\\/desk\\.html$/") && read('admin-auth.js').includes("if (staffRole === 'door' || staffRole === 'desk') {"));
+  check('worker: a member added by temporary staff votes only after an SMS code', worker.includes('!(m.registeredSelf || m.addedByDesk)'));
+}
+
 // --- 2026-12-14: mailing lists screen ---
 { const i = rulesCode.indexOf('match /mailingMarks/'), blk = rulesCode.slice(i, rulesCode.indexOf('\n    }', i)), page = read('mailing.html');
   check('rules: only full staff, or content staff marked by the owner, read or set the mailing marks, and a mark holds only a time', i > 0 && /allow read: if isAdmin\(\) \|\| mailingStaff\(\);/.test(blk) && /allow create, update: if \(isAdmin\(\) \|\| mailingStaff\(\)\) &&/.test(blk) && blk.includes("hasOnly(['at'])") && /allow delete: if false/.test(blk));
@@ -262,7 +281,7 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
 // --- 2026-12-20, owner's request: every change to a member goes into their history (memberLog) ---
 { const b = ruleBlock('memberLog'), u = read('user.html');
   check('rules: the bot writes history only as a re-registration line', /allow create: if contestBot\(\) && memberLogCreateOk\(request\.resource\.data, logId\)\s*&& request\.resource\.data\.terminal == 'הרשמה מחדש' && request\.resource\.data\.label\.matches\('\^👤 החבר עדכן בהרשמה: \.\*'\);/.test(b));
-  check('rules: a member page writes only fixed history lines, for a card that exists', /allow create: if signedIn\(\) && memberLogCreateOk\(request\.resource\.data, logId\)\s*&& request\.resource\.data\.terminal == 'החבר'\s*&& request\.resource\.data\.label in selfLines\(\)\s*&& logId in selfLogIds\(selfLines\(\)\[request\.resource\.data\.label\], request\.resource\.data\.memberId\)\s*&& exists\(/.test(b) && /function selfLogIds\(code, memberId\) \{\s*let slot = request\.time\.toMillis\(\) \/ 600000;/.test(rulesCode) && !/signedIn\(\)[^;]*label\.(matches|size)/.test(b) && (b.match(/allow create:/g) || []).length === 3 && (b.match(/allow read:/g) || []).length === 1 && b.includes('allow read: if clubStaff();'));
+  check('rules: a member page writes only fixed history lines, for a card that exists', /allow create: if signedIn\(\) && memberLogCreateOk\(request\.resource\.data, logId\)\s*&& request\.resource\.data\.terminal == 'החבר'\s*&& request\.resource\.data\.label in selfLines\(\)\s*&& logId in selfLogIds\(selfLines\(\)\[request\.resource\.data\.label\], request\.resource\.data\.memberId\)\s*&& exists\(/.test(b) && /function selfLogIds\(code, memberId\) \{\s*let slot = request\.time\.toMillis\(\) \/ 600000;/.test(rulesCode) && !/signedIn\(\)[^;]*label\.(matches|size)/.test(b) && (b.match(/allow create:/g) || []).length === 4 && b.includes("allow create: if contestBot() && memberLogCreateOk(request.resource.data, logId) && deskRecord(request.resource.data);") /* 4th writer, 2026-12-22: the Worker for temporary staff */ && (b.match(/allow read:/g) || []).length === 1 && b.includes('allow read: if clubStaff();'));
   check('a deleted member\'s history goes with them (staff delete and the Worker)', read('app.js').includes("_memberLog.filter(e => e.memberId === id)") && worker.includes('await forgetHistory(ctx, id);'));
   check('member page: history lines are written only by uLog, with fixed wording', (u.match(/collection\('memberLog'\)/g) || []).length === 1 && u.includes("uLog('👤 החבר החליף תמונה')")); }
 
