@@ -61,47 +61,6 @@
     <h1>רשימות דיוור</h1>
     <p class="sub">מי אישר דיוור מאז הטיפול האחרון, לכל ערוץ בנפרד. המסך לא שולח הודעות לבד.</p>
     <div class="tabs" role="tablist" id="tabs"></div>
-    <div class="card">
-        <h2 id="file-title"></h2>
-        <p class="hint" id="file-hint"></p>
-        <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
-        <div class="drop" id="drop"><b id="drop-title"></b>
-            <div class="actions"><button class="btn" id="pick">📂 בחירת קובץ</button><button class="btn" id="clear" hidden>מחיקת הקובץ מהדפדפן</button></div></div>
-        <p class="msg" id="file-msg" role="status"></p>
-        <p class="warn" id="file-warn" hidden></p>
-    </div>
-    <div class="card" id="inv-card" hidden>
-        <h2 id="inv-title">💬 הזמנה לקהילה</h2>
-        <p class="hint" id="inv-hint"></p>
-        <p class="msg" id="inv-msg" role="status" style="margin:0 0 10px"></p>
-        <div class="wrap" id="inv-last" style="margin-bottom:12px" hidden></div>
-        <div class="wrap" id="inv-list"></div>
-        <details><summary>הנוסח שנשלח</summary><p class="hint" id="inv-text" style="white-space:pre-line;overflow-wrap:anywhere"></p></details>
-    </div>
-    <div class="card" id="block-card" hidden>
-        <h2 id="b-title">🚫 לא לשלוח SMS</h2>
-        <p class="hint">מי שכאן לא יופיע ב"להוספה", ואם הוא עדיין בקובץ של מיקרופיי הוא יופיע ב"להסרה". קודי כניסה ב-SMS ממשיכים להגיע אליו כרגיל.</p>
-        <div id="b-form">
-            <textarea id="b-text" dir="auto" aria-label="מספרים שלא לשלוח אליהם" placeholder="מספר אחד או כמה, כל מספר בשורה. אפשר גם להדביק מאקסל"></textarea>
-            <div class="actions"><button class="btn red" id="b-add">הוספה לרשימה</button><button class="btn" id="b-pick">📂 הוספה מקובץ של מיקרופיי</button></div>
-            <input type="file" id="b-file" accept=".xlsx,.xls,.csv,.txt" hidden>
-            <div class="kinds" id="b-kinds" hidden></div>
-        </div>
-        <p class="msg" id="b-msg" role="status"></p>
-        <details id="b-all"><summary>הצגת הרשימה</summary>
-            <input class="find" id="b-find" type="search" aria-label="חיפוש ברשימה" placeholder="חיפוש לפי מספר או שם">
-            <div class="wrap" id="b-table"></div></details>
-    </div>
-    <div class="card">
-        <div class="groups" id="groups"></div>
-        <p class="hint" id="g-hint"></p>
-        <div class="region" id="region" aria-label="ישראל או חוץ לארץ"></div>
-        <div class="wrap" id="table"></div>
-        <p class="hint" id="nokey" style="margin-top:10px"></p>
-        <div class="actions" style="margin-top:14px"><button class="btn red" id="micropay" hidden>🔄 עדכון במיקרופיי</button><button class="btn" id="download">📥 הורדה לאקסל</button><button class="btn" id="done">✓ הרשימה טופלה</button></div>
-        <p class="msg" id="msg" role="status"></p>
-        <p class="hint" id="mark"></p>
-    </div>
     <details class="card" id="s-card" hidden>
         <summary>📤 שליחת SMS לכל הרשימה <small id="s-wait"></small></summary>
         <p class="hint">ההודעה יוצאת לכל רשימת המאסטר, חוץ ממי שב"לא לשלוח" או ביטל. מי שחדש במועדון ואישר SMS נכנס למאסטר לבד לפני השליחה, ואף מספר לא יורד. קודם שולחים ניסיון לטלפון אחד.</p>
@@ -120,6 +79,49 @@
             <div class="actions"><button class="btn red" id="s-add">הוספה למאסטר</button><button class="btn" id="s-pick">📂 הוספה מקובץ</button></div>
             <input type="file" id="s-file" accept=".xlsx,.xls,.csv,.txt" hidden>
         </details>
+    </details>
+    <!-- Every part is closed until it is tapped, so the whole screen is a few lines -->
+    <details class="card" id="file-card">
+        <summary><span id="file-title"></span></summary>
+        <p class="hint" id="file-hint"></p>
+        <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
+        <div class="drop" id="drop"><b id="drop-title"></b>
+            <div class="actions"><button class="btn" id="pick">📂 בחירת קובץ</button><button class="btn" id="clear" hidden>מחיקת הקובץ מהדפדפן</button></div></div>
+        <p class="msg" id="file-msg" role="status"></p>
+        <p class="warn" id="file-warn" hidden></p>
+    </details>
+    <details class="card" id="inv-card" hidden>
+        <summary><span id="inv-title">💬 הזמנה לקהילה</span></summary>
+        <p class="hint" id="inv-hint"></p>
+        <p class="msg" id="inv-msg" role="status" style="margin:0 0 10px"></p>
+        <div class="wrap" id="inv-last" style="margin-bottom:12px" hidden></div>
+        <div class="wrap" id="inv-list"></div>
+        <details><summary>הנוסח שנשלח</summary><p class="hint" id="inv-text" style="white-space:pre-line;overflow-wrap:anywhere"></p></details>
+    </details>
+    <details class="card" id="block-card" hidden>
+        <summary><span id="b-title">🚫 לא לשלוח SMS</span></summary>
+        <p class="hint">מי שכאן לא יופיע ב"להוספה", ואם הוא עדיין בקובץ של מיקרופיי הוא יופיע ב"להסרה". קודי כניסה ב-SMS ממשיכים להגיע אליו כרגיל.</p>
+        <div id="b-form">
+            <textarea id="b-text" dir="auto" aria-label="מספרים שלא לשלוח אליהם" placeholder="מספר אחד או כמה, כל מספר בשורה. אפשר גם להדביק מאקסל"></textarea>
+            <div class="actions"><button class="btn red" id="b-add">הוספה לרשימה</button><button class="btn" id="b-pick">📂 הוספה מקובץ של מיקרופיי</button></div>
+            <input type="file" id="b-file" accept=".xlsx,.xls,.csv,.txt" hidden>
+            <div class="kinds" id="b-kinds" hidden></div>
+        </div>
+        <p class="msg" id="b-msg" role="status"></p>
+        <details id="b-all"><summary>הצגת הרשימה</summary>
+            <input class="find" id="b-find" type="search" aria-label="חיפוש ברשימה" placeholder="חיפוש לפי מספר או שם">
+            <div class="wrap" id="b-table"></div></details>
+    </details>
+    <details class="card" id="list-card">
+        <summary><span id="l-title"></span></summary>
+        <div class="groups" id="groups"></div>
+        <p class="hint" id="g-hint"></p>
+        <div class="region" id="region" aria-label="ישראל או חוץ לארץ"></div>
+        <div class="wrap" id="table"></div>
+        <p class="hint" id="nokey" style="margin-top:10px"></p>
+        <div class="actions" style="margin-top:14px"><button class="btn red" id="micropay" hidden>🔄 עדכון במיקרופיי</button><button class="btn" id="download">📥 הורדה לאקסל</button><button class="btn" id="done">✓ הרשימה טופלה</button></div>
+        <p class="msg" id="msg" role="status"></p>
+        <p class="hint" id="mark"></p>
     </details>
 </main>
 <p id="loading" class="sub" style="text-align:center;padding:40px" role="status">טוען…</p>
@@ -250,7 +252,7 @@
     function render() {
         Object.keys(CH).forEach(c => { res[c] = c === 'whatsapp' ? C.community(members, known[c] ? known[c].ids : new Set(), invited, lists[c] || null) : C.compare(members, c, markOf(c), lists[c] || null, stop, known[c] && known[c].ids); });
         const x = CH[ch], r = res[ch], list = lists[ch], wa = ch === 'whatsapp', waReady = invitedReady && !!known.whatsapp;
-        $('file-title').textContent = 'השוואה ל' + x.file;
+        $('file-title').textContent = '📂 קובץ: ' + x.file;
         $('file-hint').textContent = x.hint + (wa ? ' הקובץ החדש מחליף את הקודם. נשמרים במערכת רק מספרי הטלפון שבו, בלי שמות, ורק מי שמורשה לדיוור רואה אותם.' : ' הקובץ לא עולה לשום מקום. ה' + (ch === 'email' ? 'כתובות' : 'מספרים') + ' שבו, בלי שמות, נשמרים בדפדפן הזה לשבוע, או עד היציאה מהמשרד האחורי.');
         $('pick').textContent = '📂 בחירת קובץ מהמחשב';
         $('drop-title').textContent = 'לגרור לכאן את הקובץ';
@@ -263,10 +265,12 @@
             ? 'הקובץ הוא מ־' + when(list.oldest) + '. מי שנוסף לרשימה אחרי זה עדיין יופיע כאן כחסר.' : '';
         renderStop(); renderInvites(); SMS.show(ch === 'sms');
         const warn = [blocked[ch], aged].filter(Boolean).join(' ');
+        if (blocked[ch] && $('file-warn').textContent !== warn) $('file-card').open = true;   // never hidden behind a closed line
         $('file-warn').hidden = !warn; $('file-warn').textContent = warn;
         if (!list && !wa && group === 'old') group = 'add';
         const G = groupsOf(ch), unknown = g => wa && !waReady && g !== 'decide';
         $('groups').innerHTML = Object.entries(G).filter(([g]) => g !== 'old' || list || wa).map(([g, t]) => '<button data-g="' + g + '" aria-pressed="' + (g === group) + '">' + t[0] + '<b>' + (unknown(g) ? '—' : r[g].length) + '</b></button>').join('');
+        $('l-title').textContent = '📋 הרשימה: ' + ['add', 'decide', 'remove'].map(g => (unknown(g) ? '—' : num(r[g].length)) + ' ' + G[g][0]).join(' · ');
         $('g-hint').textContent = G[group][1] + (group === 'remove' && ch === 'sms' ? ' הם לא יקבלו הודעות, אבל נשארים במאסטר.' : '') + (group === 'remove' && !list && !wa ? ' בלי קובץ מוצגים כל מי שביטלו, גם אם כבר הוסרו.' : '');
         $('region').hidden = ch === 'sms' || wa; if (ch === 'sms' || wa) region = 'all';
         $('region').innerHTML = Object.entries(REGIONS).map(([k, t]) => '<button data-r="' + k + '" aria-pressed="' + (k === region) + '">' + t[0] + ' ' + r[group].filter(t[1]).length + '</button>').join('');
@@ -296,7 +300,7 @@
         $('inv-card').hidden = ch !== 'whatsapp'; if (ch !== 'whatsapp') return;
         $('inv-text').textContent = INVITE;
         if (reloading) { $('inv-hint').textContent = 'מרענן את הרשימה…'; $('inv-list').hidden = $('inv-last').hidden = true; return; }
-        if (!invitedReady || !known.whatsapp) { $('inv-title').textContent = '💬 הזמנה לקהילה'; $('inv-hint').textContent = 'הרשימה לא נטענה, ולכן אי אפשר לשלוח כרגע. כדאי לרענן.'; $('inv-list').hidden = $('inv-last').hidden = true; return; }
+        if (!invitedReady || !known.whatsapp) { $('inv-card').open = true; $('inv-title').textContent = '💬 הזמנה לקהילה'; $('inv-hint').textContent = 'הרשימה לא נטענה, ולכן אי אפשר לשלוח כרגע. כדאי לרענן.'; $('inv-list').hidden = $('inv-last').hidden = true; return; }
         const q = inviteLeft(), day = new Date().toDateString();
         const today = [...invited.values()].filter(t => new Date(t).toDateString() === day).length;
         $('inv-title').textContent = '💬 הזמנה לקהילה (' + num(q.length) + ')';
@@ -337,6 +341,7 @@
         $('block-card').hidden = ch !== 'sms'; if (ch !== 'sms') return;
         $('b-title').textContent = '🚫 לא לשלוח SMS' + (stopReady ? ' (' + num(stop.size) + ')' : '');
         $('b-form').hidden = $('b-all').hidden = !stopReady;
+        if (!stopReady || kinds) $('block-card').open = true;
         if (!stopReady) { $('b-msg').textContent = 'הרשימה לא נטענה, ולכן אי אפשר להוריד או לסמן את רשימת ה-SMS. כדאי לרענן.'; return; }
         if (!kinds && lists.sms && refused !== lists.sms) offer(new Map([['הוסרו או לא קיימים, לפי הקובץ שנבחר למעלה', lists.sms.removed]]), true);
         renderKinds();
@@ -426,7 +431,7 @@
 
     // Dragging: a file dropped beside the area must not open in the browser instead of the screen
     const hasFiles = e => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-    document.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); const on = $('drop').contains(e.target); $('drop').classList.toggle('over', on); e.dataTransfer.dropEffect = on ? 'copy' : 'none'; });
+    document.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); $('file-card').open = true; const on = $('drop').contains(e.target); $('drop').classList.toggle('over', on); e.dataTransfer.dropEffect = on ? 'copy' : 'none'; });
     document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
     document.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); $('drop').classList.remove('over'); if ($('drop').contains(e.target)) take([...e.dataTransfer.files]); });
 

@@ -826,9 +826,10 @@ service cloud.firestore {
     }
 
     // SMS to the whole list (mailing.html): the text, when, and Micropay's campaign number. Never a phone number.
-    // Only the owners may send, and the Worker checks that by reading this with their own sign-in. Only the Worker writes.
+    // Only staff with full access may send (owner's decision, 2026-12-22), and the Worker checks that by reading this with their
+    // own sign-in. Only the Worker writes.
     match /smsCampaigns/{campaignId} {
-      allow read: if staffOwner();
+      allow read: if isAdmin();
       allow read, create, update: if contestBot();
       allow delete: if false;
     }

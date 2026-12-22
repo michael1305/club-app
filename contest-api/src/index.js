@@ -24,7 +24,7 @@
 //   POST /api/desk (Bearer Firebase sign-in of temporary staff) {act: hello|open|view|enter|sell|code|add, ...} → the desk.html page, one scanned member at a time
 //   POST /api/mailing/consenters (Bearer MAILING_REPORT_TOKEN) → members who agreed to marketing mail, for the owner's own report
 //   POST /api/mailing/micropay (Bearer Firebase sign-in of staff) {add, off: member ids} → updates the SMS list in Micropay
-//   POST /api/mailing/sms (Bearer Firebase sign-in of an owner) {act: list|add|trial|send|cancel, text, phone, phones, id, at} → SMS to the whole Micropay list
+//   POST /api/mailing/sms (Bearer Firebase sign-in of full-access staff) {act: list|add|trial|send|cancel, text, phone, phones, id, at} → SMS to the whole Micropay list
 //   POST /api/seen {device, memberId?}             → counts one opening of the app (usage statistics); always {ok}
 //   POST /api/vote/member   {memberId}               → the member's club details {name, phone, email, city} (SMS still required)
 //   POST /api/vote/submit   (Bearer vote token) {picks:{circle:[],couple:[],line:[]}} → final, once
@@ -1160,7 +1160,7 @@ async function mailingMicropay(ctx, req, b) {
   return { added: came.done, already: came.ALREADY_REG, refused: add.length - came.done - came.ALREADY_REG };
 }
 // ---------------- SMS to the whole list (mailing.html, SMS tab) ----------------
-// Owners only (firestore.rules staffOwner(), asked with the caller's own sign-in). Always in two steps: a trial to one phone,
+// Full-access staff only (firestore.rules isAdmin(), asked with the caller's own sign-in). Always in two steps: a trial to one phone,
 // and then exactly the text that was tried, once, to the list. It leaves about 5 minutes later, so it can still be cancelled,
 // or at the day and hour that were chosen (at): then it waits here, not in Micropay, and smsPlanned() sends it.
 // Club members who agreed and are not on the master list yet are added first, by themselves (smsJoin), and get the message too.
@@ -1173,7 +1173,7 @@ async function mailingSms(ctx, req, b) {
   const ask = async q => {
     const r = await fetch(`${FS_BASE}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: q }) });
     if (r.status === 401) throw new HttpError(401, 'צריך להתחבר מחדש');
-    if (r.status === 403) throw new HttpError(403, 'שליחה לכל הרשימה פתוחה רק לבעלים');
+    if (r.status === 403) throw new HttpError(403, 'שליחה לכל הרשימה פתוחה רק למי שיש גישה מלאה');
     if (!r.ok) throw new Error('sms query: ' + r.status);
     return (await r.json()).filter(x => x.document).map(x => ({ ...docData(x.document), id: x.document.name.split('/').pop() }));
   };

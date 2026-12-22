@@ -1,4 +1,4 @@
-// "SMS to the whole list" (mailing.html, SMS tab). Only talks to our server (contest-api), which checks that this is an owner,
+// "SMS to the whole list" (mailing.html, SMS tab). Only talks to our server (contest-api), which checks that this is full-access staff,
 // skips whoever must not get it (nobody comes off the master list), and sends exactly the text that was tried. Hidden from everyone else.
 (function (root) {
     'use strict';

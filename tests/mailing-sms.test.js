@@ -60,7 +60,7 @@ global.fetch = async (url, o = {}) => {
   let n = 0; const t = async (name, f) => { reset(); await f(); n++; console.log('PASS ' + name); };
   const log = console.error; console.error = () => {};
 
-  for (const [name, auth, s] of [['no sign-in', '', 401], ['an expired sign-in', 'Bearer old.old.old', 401], ['staff who are not owners', 'Bearer some.one.else', 403]])
+  for (const [name, auth, s] of [['no sign-in', '', 401], ['an expired sign-in', 'Bearer old.old.old', 401], ['staff without full access', 'Bearer some.one.else', 403]])
     for (const act of ['list', 'add', 'trial', 'send', 'cancel']) await t(name + ' cannot ' + act, async () => { const r = await run({ act, text: TEXT, phone: '0500000008', phones: ['0500000008'], id: 'a'.repeat(32) }, good, auth); assert.strictEqual(r.s, s); assert.strictEqual(calls.length + credits.length, 0); });
   await t('a trial goes to the one phone only', async () => { const id = await trial(); assert.strictEqual(calls.length, 1); assert.strictEqual(calls[0][1].list, '0500000008'); assert(!('pid' in calls[0][1])); assert.strictEqual(state(id), 'trial'); assert(!JSON.stringify(docs).includes('0500000008')); });
   for (const [x, body] of [['no text', { text: ' ', phone: '0500000008' }], ['no way to unsubscribe', { text: 'שלום', phone: '0500000008' }], ['too long', { text: 'הסר' + 'א'.repeat(1000), phone: '0500000008' }], ['many phones', { text: TEXT, phone: '0500000008,0500000007' }], ['text that is not text', { text: { a: 1 }, phone: '0500000008' }]])
