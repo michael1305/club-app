@@ -49,6 +49,13 @@ t('invitations: a second card with the same phone is not invited again', () => a
 t('invitations: a newer community file chosen on the page counts too', () => assert.equal(C.inviteQueue([m(1, { id: 'a' })], new Set(), new Map(), C.readList([{ name: 'x', rows: [['טלפון'], ['0500000001']] }], 'whatsapp')).length, 0));
 t('invitations: a new card with the phone of a community member is not invited', () => assert.equal(C.inviteQueue([m(1, { id: 'a', consentAt: OLD }), m(1, { id: 'b' })], new Set(['a']), new Map()).length, 0));
 t('invitations: two cards with one phone show once', () => assert.equal(C.inviteQueue([m(1, { id: 'a' }), m(1, { id: 'b' })], new Set(), new Map()).length, 1));
+t('community: one file is enough, invited people move to "not joined", known and abroad are never counted', () => {
+  const all = [1, 2, 3, 4].map(i => m(i, { id: 'c' + i })).concat(m(5, { id: 'c5', phone: '+34600000003', country: 'ספרד' })), f = C.readList([{ name: 'x', rows: [['טלפון'], ['0500000001']] }], 'whatsapp');
+  const r = C.community(all, new Set(['c2']), new Map([['c3', 1]]), f);
+  assert.deepEqual([r.add.map(p => p.id), r.old.map(p => p.id), r.abroad, r.inFile], [['c4'], ['c3'], 1, 1]); });
+t('community: whoever cancelled is to be removed only if in a community', () => {
+  const all = [1, 2, 3].map(i => m(i, { id: 'c' + i, mailWhatsapp: false })), f = C.readList([{ name: 'x', rows: [['טלפון'], ['0500000001']] }], 'whatsapp');
+  assert.deepEqual(C.community(all, new Set(['c2']), new Map(), f).remove.map(p => p.id).sort(), ['c1', 'c2']); });
 t('invitations: people abroad are not shown', () => assert.deepEqual(C.inviteQueue([m(1, { id: 'a' }), m(2, { id: 'b', phone: '+34600000003', country: 'ספרד' })], new Set(), new Map()).map(p => p.id), ['a']));
 t('invitations: the link holds only digits and the text', () => assert.equal(C.inviteLink('972500000001', 'א&b'), 'https://wa.me/972500000001?text=%D7%90%26b'));
 t('invitations: on a computer the link opens WhatsApp in the browser', () => assert.equal(C.inviteLink('972500000001', 'א&b', true), 'https://web.whatsapp.com/send?phone=972500000001&text=%D7%90%26b'));

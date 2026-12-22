@@ -132,11 +132,17 @@
     // WhatsApp invitations sent by hand: everyone who agreed, is in none of the communities (known) and was not invited yet.
     // Only people in Israel (owner's request, 2026-12-21).
     // By phone, not by card: a second card with the same number is the same person. The mark ("handled") does not matter here.
-    function inviteQueue(members, known, invited, list) {
-        const done = new Set(members.filter(m => invited.has(m.id) || known.has(m.id)).map(m => phone(m.phone)));
-        const ask = l => compare(members, 'whatsapp', '1960-01-01T00:00:00Z', l, null, known).add;
-        const fresh = list && new Set(ask(list).map(p => p.key));   // newer community files chosen on the page count too
-        return ask(null).filter(p => !p.abroad && !done.has(p.key) && (!fresh || fresh.has(p.key)) && done.add(p.key));   // two cards, one number: one row
+    const inviteQueue = (members, known, invited, list) => community(members, known, invited, list).add;
+    // The WhatsApp groups of the page (owner's request, 2026-12-22): the owner brings only the file of the community the link leads to.
+    // The other communities count through known. add = still to invite, old = invited and not in any community yet, abroad = never invited
+    function community(members, known, invited, list) {
+        const ask = l => compare(members, 'whatsapp', '1960-01-01T00:00:00Z', l, null, known), all = ask(null), file = list && ask(list);
+        const phones = has => new Set(members.filter(m => has.has(m.id)).map(m => phone(m.phone)));
+        const inside = phones(known), sent = phones(invited), fresh = file && new Set(file.add.map(p => p.key));
+        const out = all.add.filter(p => !inside.has(p.key) && (!fresh || fresh.has(p.key))), il = out.filter(p => !p.abroad);
+        const listed = new Set(file ? file.remove.map(p => p.key) : []);
+        return { add: il.filter(p => !sent.has(p.key)), old: il.filter(p => sent.has(p.key)), abroad: out.length - il.length,
+            decide: all.decide, remove: all.remove.filter(p => inside.has(p.key) || listed.has(p.key)), noKey: all.noKey, inFile: file ? file.inFile : 0, known: 0, skipped: 0 };
     }
     // On a computer wa.me hands over to the installed program, and the owner works with WhatsApp in the browser. On a phone only wa.me works.
     const inviteLink = (key, text, web) => (web ? 'https://web.whatsapp.com/send?phone=' : 'https://wa.me/') + String(key).replace(/\D/g, '') + (web ? '&' : '?') + 'text=' + encodeURIComponent(text);
@@ -144,6 +150,6 @@
     // Excel must never run a member's text as a formula
     const safeCell = v => { const s = String(v == null ? '' : v).replace(/[\x00-\x1f]/g, ''); return /^[=+\-@]/.test(s) ? "'" + s : s; };
 
-    const api = { consent, abroad, phone, email, isIL, showPhone, readList, phonesIn, byStatus, DEAD, compare, inviteQueue, inviteLink, safeCell };
+    const api = { consent, abroad, phone, email, isIL, showPhone, readList, phonesIn, byStatus, DEAD, compare, community, inviteQueue, inviteLink, safeCell };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MailingCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

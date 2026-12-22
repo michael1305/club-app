@@ -126,7 +126,7 @@
 <script src="ask.js?v=1"></script>
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=23"></script>
-<script src="mailing-core.js?v=9"></script>
+<script src="mailing-core.js?v=10"></script>
 <script src="mailing-store.js?v=1"></script>
 <script src="mailing-sms.js?v=2"></script>
 <script src="mailing-block.js?v=1"></script>
@@ -139,15 +139,18 @@
     const CH = {
         email: { icon: '✉️', name: 'מייל', key: 'אימייל', start: '2026-12-14T14:41:45Z', file: 'קובץ הדיוור העדכני', hint: 'אפשר לבחור את קובץ הדיוור כדי להוריד מהרשימה את מי שכבר נמצא בו.' },
         sms: { icon: '💬', name: 'SMS', key: 'טלפון', start: '2026-12-14T14:41:45Z', file: 'רשימת המאסטר ממיקרופיי', hint: 'במיקרופיי: ניהול רשימות, צפייה באנשי הקשר, ייצוא כל הרשומות. את הקובץ שירד בוחרים כאן.' },
-        whatsapp: { icon: '🟢', name: 'וואטסאפ', key: 'טלפון', start: '2026-12-14T14:43:22Z', file: 'קהילות הוואטסאפ', hint: 'אנשים מצטרפים לקהילות גם בלי האפליקציה, ולכן משווים לקבצים של שלוש הקהילות. צריך את הקובץ האחרון של כל קהילה.' }
+        whatsapp: { icon: '🟢', name: 'וואטסאפ', key: 'טלפון', start: '2026-12-14T14:43:22Z', file: 'קהילת הוואטסאפ', hint: 'מספיק קובץ אחד: של הקהילה שהלינק מוביל אליה, "מחול ישראלי". מי שנמצא בשתי הקהילות האחרות כבר מוכר למערכת.' }
     };
     const COMMUNITIES = 3;
     const GROUPS = {
         add: ['להוספה', 'אישרו את הערוץ מאז הטיפול האחרון.'],
         decide: ['להחלטה', 'לא מוסיפים אוטומטית. צריך לבדוק כל אחד.'],
         remove: ['להסרה', 'ביטלו את הערוץ, ביקשו לצאת מהמועדון, או נמצאים ב"לא לשלוח".'],
-        old: ['טופלו וחסרים בקובץ', 'נכללו בטיפול קודם, אבל לא נמצאים בקובץ שנבחר.']
+        old: ['טופלו בעבר ולא בקובץ', 'סומנו כבר כטופלו, אבל לא נמצאים בקובץ שנבחר.']
     };
+    // WhatsApp goes by invitations, not by "handled"
+    const WA = { add: ['נשאר להזמין', 'אישרו וואטסאפ, לא נמצאים באף קהילה ועוד לא קיבלו הזמנה. רק מישראל.'], decide: GROUPS.decide, remove: ['להסרה', 'ביטלו את הוואטסאפ או ביקשו לצאת מהמועדון, ונמצאים באחת הקהילות.'], old: ['הוזמנו ולא הצטרפו', 'קיבלו מאיתנו הזמנה, ועוד לא נמצאים באף קהילה. לא מזמינים אותם שוב.'] };
+    const groupsOf = c => c === 'whatsapp' ? WA : GROUPS;
     let db, members = [], readAt = '', ch = 'email', group = 'add', region = 'all', res = {};
     const REGIONS = { all: ['הכול', () => true], il: ['ישראל', p => !p.abroad], abroad: ['חו"ל', p => p.abroad] };
     const split = l => 'ישראל ' + l.filter(REGIONS.il[1]).length + ' · חו"ל ' + l.filter(REGIONS.abroad[1]).length;
@@ -219,29 +222,37 @@
         $('tabs').innerHTML = Object.entries(CH).map(([c, x]) => '<button role="tab" data-ch="' + c + '" aria-selected="' + (c === ch) + '">' + x.icon + ' ' + x.name +
             (c === 'whatsapp' ? '<b>' + (left ? left.length : '—') + '</b><small>נשאר להזמין<br>רק מישראל' : '<b>' + res[c].add.length + '</b><small>חדשים<br>' + (c === 'sms' ? 'רק ניידים בישראל' : split(res[c].add))) + '</small></button>').join('');
     }
+    // The newest file decides what "up to date" means: whoever joined the community later still looks missing
+    const newest = () => Object.entries(communities).sort((a, b) => b[1].at - a[1].at)[0];
+    const waAt = () => lists.whatsapp ? newest()[1].at : known.whatsapp && known.whatsapp.at;
+    function waFile(list) {
+        if (!list) return known.whatsapp ? 'מעודכן ל־' + when(known.whatsapp.at) + '. מי שהצטרף לקהילה אחרי זה עדיין נראה כאן כחסר.' : '';
+        const [name, x] = newest();
+        return 'הקובץ החדש ביותר: "' + name + '", מעודכן ל־' + when(x.at) + ', ' + num(x.list.has.size) + ' מספרים. אם מישהו הצטרף לקהילה אחרי השעה הזו, כדאי להביא קובץ חדש.';
+    }
     function render() {
-        Object.keys(CH).forEach(c => { res[c] = C.compare(members, c, markOf(c), lists[c] || null, stop, known[c] && known[c].ids); });
+        Object.keys(CH).forEach(c => { res[c] = c === 'whatsapp' ? C.community(members, known[c] ? known[c].ids : new Set(), invited, lists[c] || null) : C.compare(members, c, markOf(c), lists[c] || null, stop, known[c] && known[c].ids); });
         const x = CH[ch], r = res[ch], list = lists[ch];
         $('file-title').textContent = 'השוואה ל' + x.file;
         $('file-hint').textContent = x.hint + ' הקובץ לא עולה לשום מקום. ה' + (ch === 'email' ? 'כתובות' : 'מספרים') + ' שבו, בלי שמות, נשמרים בדפדפן הזה לשבוע, או עד היציאה מהמשרד האחורי.';
-        $('pick').textContent = ch === 'whatsapp' ? '📂 בחירת קבצים מהמחשב' : '📂 בחירת קובץ מהמחשב';
-        $('drop-title').textContent = ch === 'whatsapp' ? 'לגרור לכאן את שלושת הקבצים, יחד או אחד אחד' : 'לגרור לכאן את הקובץ';
-        const part = ch === 'whatsapp' && !list ? Object.keys(communities) : [];
-        $('clear').hidden = !list && !part.length;
-        $('file-msg').textContent = list ? 'בקובץ ' + list.has.size.toLocaleString('he-IL') + (ch === 'email' ? ' כתובות' : ' מספרים') + '. מתוך המאשרים במועדון, ' + r.inFile + ' כבר נמצאים בו.'
-            : part.length ? 'התקבלו ' + part.length + ' מתוך ' + COMMUNITIES + ' קהילות: ' + part.join(', ') + '. צריך להוסיף גם את השאר.' : '';
+        $('pick').textContent = '📂 בחירת קובץ מהמחשב';
+        $('drop-title').textContent = 'לגרור לכאן את הקובץ';
+        const wa = ch === 'whatsapp', waReady = invitedReady && !!known.whatsapp;
+        $('clear').hidden = !list;
+        $('file-msg').textContent = wa ? waFile(list) : list ? 'בקובץ ' + list.has.size.toLocaleString('he-IL') + (ch === 'email' ? ' כתובות' : ' מספרים') + '. מתוך המאשרים במועדון, ' + r.inFile + ' כבר נמצאים בו.' : '';
         if (r.known) $('file-msg').textContent = ($('file-msg').textContent ? $('file-msg').textContent + ' ' : '') + r.known + ' שאישרו כבר נמצאים ברשימה הקיימת (לפי הקבצים מ־' + when(known[ch].at) + '), ולא מוצגים כחדשים.';
-        if (list || part.length) $('file-msg').textContent += kept[ch] ? ' נשמר בדפדפן הזה עד ' + when(kept[ch]) + '.' : ' לא נשמר בדפדפן, ויישכח ברענון.';
+        if (list) $('file-msg').textContent += kept[ch] ? ' נשמר בדפדפן הזה עד ' + when(kept[ch]) + '.' : ' לא נשמר בדפדפן, ויישכח ברענון.';
         // Older files are allowed, but whoever joined the list since then still looks missing
-        const aged = list && new Date(list.oldest).toDateString() !== new Date().toDateString()
-            ? (ch === 'whatsapp' ? 'הקובץ הישן מבין השלושה הוא מ־' + when(list.oldest) + '. מי שהצטרף לקהילה' : 'הקובץ הוא מ־' + when(list.oldest) + '. מי שנוסף לרשימה') + ' אחרי זה עדיין יופיע כאן כחסר.' : '';
+        const aged = list && !wa && new Date(list.oldest).toDateString() !== new Date().toDateString()
+            ? 'הקובץ הוא מ־' + when(list.oldest) + '. מי שנוסף לרשימה אחרי זה עדיין יופיע כאן כחסר.' : '';
         renderStop(); renderInvites(); SMS.show(ch === 'sms');
         const warn = [blocked[ch], aged].filter(Boolean).join(' ');
         $('file-warn').hidden = !warn; $('file-warn').textContent = warn;
-        if (!list && group === 'old') group = 'add';
-        $('groups').innerHTML = Object.entries(GROUPS).filter(([g]) => g !== 'old' || list).map(([g, t]) => '<button data-g="' + g + '" aria-pressed="' + (g === group) + '">' + t[0] + '<b>' + r[g].length + '</b></button>').join('');
-        $('g-hint').textContent = GROUPS[group][1] + (group === 'remove' && ch === 'sms' ? ' הם לא יקבלו הודעות, אבל נשארים במאסטר.' : '') + (group === 'remove' && !list ? ' בלי קובץ מוצגים כל מי שביטלו, גם אם כבר הוסרו.' : '');
-        $('region').hidden = ch === 'sms'; if (ch === 'sms') region = 'all';
+        if (!list && !wa && group === 'old') group = 'add';
+        const G = groupsOf(ch), unknown = g => wa && !waReady && g !== 'decide';
+        $('groups').innerHTML = Object.entries(G).filter(([g]) => g !== 'old' || list || wa).map(([g, t]) => '<button data-g="' + g + '" aria-pressed="' + (g === group) + '">' + t[0] + '<b>' + (unknown(g) ? '—' : r[g].length) + '</b></button>').join('');
+        $('g-hint').textContent = G[group][1] + (group === 'remove' && ch === 'sms' ? ' הם לא יקבלו הודעות, אבל נשארים במאסטר.' : '') + (group === 'remove' && !list && !wa ? ' בלי קובץ מוצגים כל מי שביטלו, גם אם כבר הוסרו.' : '');
+        $('region').hidden = ch === 'sms' || wa; if (ch === 'sms' || wa) region = 'all';
         $('region').innerHTML = Object.entries(REGIONS).map(([k, t]) => '<button data-r="' + k + '" aria-pressed="' + (k === region) + '">' + t[0] + ' ' + r[group].filter(t[1]).length + '</button>').join('');
         const rows = r[group].filter(REGIONS[region][1]), why = rows.some(p => p.why);
         $('table').innerHTML = rows.length ? '<table><thead><tr><th>שם</th><th>' + x.key + '</th><th>יישוב או מדינה</th><th>הצטרפות</th>' + (why ? '<th>למה</th>' : '') + '</tr></thead><tbody>' +
@@ -249,12 +260,14 @@
             : '<p class="hint" style="padding:16px;margin:0">אין אף אחד כאן.</p>';
         $('nokey').textContent = r.noKey ? r.noKey + ' אישרו את הערוץ, אבל אין להם ' + (ch === 'email' ? 'כתובת מייל תקינה' : 'מספר טלפון תקין') + '.' : '';
         if (r.skipped) $('nokey').textContent += ' ' + r.skipped + ' חדשים עם מספר שאינו נייד ישראלי לא נכללים, כי לא שולחים SMS לחו"ל.';
-        // WhatsApp: without the communities the list would hold people who already joined
-        const ready = ch !== 'whatsapp' || !!list;
+        if (wa && r.abroad) $('nokey').textContent += ' ' + r.abroad + ' בחו"ל אישרו ולא נמצאים בקהילות. הם לא מוזמנים.';
+        // WhatsApp: without the invitations and the known members the list would hold people who already joined
+        const ready = !wa || waReady;
         $('download').disabled = !ready || (ch === 'sms' && !stopReady) || !['add', 'decide', 'remove', 'old'].some(g => r[g].length);
-        $('done').disabled = !ready || !marksReady || (ch === 'sms' && !stopReady) || !(r.add.length + r.decide.length);
+        $('done').hidden = wa;   // here every invitation is marked by itself
+        $('done').disabled = wa || !ready || !marksReady || (ch === 'sms' && !stopReady) || !(r.add.length + r.decide.length);
         $('micropay').hidden = ch !== 'sms'; $('micropay').disabled = busy || !marksReady || !stopReady;
-        $('mark').textContent = 'חדש הוא מי שאישר אחרי ' + when(markOf(ch)) + '. הנתונים נקראו ב־' + when(readAt) + '.' + (ready ? '' : ' כדי להוריד ולסמן צריך קודם להוסיף למעלה את שלושת הקבצים של הקהילות.') + (marksReady ? '' : ' סימון טיפול לא זמין כרגע.');
+        $('mark').textContent = wa ? 'הנתונים נקראו ב־' + when(readAt) + '.' : 'חדש הוא מי שאישר אחרי ' + when(markOf(ch)) + '. הנתונים נקראו ב־' + when(readAt) + '.' + (marksReady ? '' : ' סימון טיפול לא זמין כרגע.');
     }
     $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) { ch = b.dataset.ch; group = 'add'; $('msg').textContent = ''; render(); } });
     $('groups').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { group = b.dataset.g; render(); } });
@@ -271,7 +284,7 @@
         const q = inviteLeft(), day = new Date().toDateString();
         const today = [...invited.values()].filter(t => new Date(t).toDateString() === day).length;
         $('inv-title').textContent = '💬 הזמנה לקהילה (' + num(q.length) + ')';
-        $('inv-hint').textContent = 'כל מי שבישראל, אישר וואטסאפ, לא היה בקהילות נכון ל־' + when(known.whatsapp.at) + ' ועוד לא הוזמן. "שליחה" פותחת את השיחה עם הנוסח מוכן, ושם לוחצים שלח. היום סומנו ' + num(today) + '.';
+        $('inv-hint').textContent = 'כל מי שבישראל, אישר וואטסאפ, לא היה בקהילות נכון ל־' + when(waAt()) + ' ועוד לא הוזמן. "שליחה" פותחת את השיחה עם הנוסח מוכן, ושם לוחצים שלח. היום סומנו ' + num(today) + '.';
         $('inv-last').hidden = !justNow.length;
         $('inv-last').innerHTML = justNow.filter((p, i) => i < 5 || p.saving).map(p => '<div class="inv"><span>' + (p.saving ? '⏳ ' : '✓ ') + esc(p.name) + '<small>' + (p.saving ? 'שומר, לא לסגור את הדף' : 'סומן כנשלח') + '</small></span><button class="btn" data-undo="' + esc(p.id) + '"' + (p.saving ? ' disabled' : '') + '>↩ לא נשלח</button></div>').join('');
         $('inv-list').hidden = false;
@@ -419,7 +432,7 @@
             else if (c !== 'whatsapp') { lists[c] = merge(read); if (c === 'sms') kinds = null; keep(c, read); }
             else read.forEach(x => { const g = [...x.list.groups][0], had = communities[g]; if (!had || had.at <= x.at) communities[g] = x; });
             if (c === 'whatsapp' && Object.keys(communities).length > COMMUNITIES) { blocked[c] = 'נמצאו יותר מ־' + COMMUNITIES + ' קהילות: ' + Object.keys(communities).join(', ') + '. צריך להתחיל מחדש עם הקבצים הנכונים.'; communities = Object.create(null); delete lists[c]; }
-            if (c === 'whatsapp' && Object.keys(communities).length === COMMUNITIES) lists[c] = merge(Object.values(communities));
+            if (c === 'whatsapp' && Object.keys(communities).length) lists[c] = merge(Object.values(communities));
             if (c === 'whatsapp') keep(c, Object.values(communities));
             if (blocked[c] && lists[c]) blocked[c] += ' ההשוואה ממשיכה עם הקבצים הקודמים.';
         } catch (e) { blocked[c] = 'לא הצלחנו לקרוא את הקובץ.' + (lists[c] ? ' ההשוואה ממשיכה עם הקבצים הקודמים.' : ''); }
@@ -434,7 +447,7 @@
             kept[c] = until(parts);
             if (c !== 'whatsapp') { lists[c] = merge(parts); return; }
             parts.forEach(x => { const g = [...x.list.groups][0]; if (g) communities[g] = x; });
-            if (Object.keys(communities).length === COMMUNITIES) lists[c] = merge(Object.values(communities));
+            if (Object.keys(communities).length) lists[c] = merge(Object.values(communities));
         });
     }
     function merge(parts) {
@@ -450,7 +463,7 @@
             await loadXlsx();
             const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
             // Israel and abroad are always on separate sheets
-            for (const [g, t] of Object.entries(GROUPS)) for (const k of ['il', 'abroad']) {
+            for (const [g, t] of Object.entries(groupsOf(c))) for (const k of ['il', 'abroad']) {
                 const list = r[g].filter(REGIONS[k][1]); if (!list.length) continue;
                 const ws = XLSX.utils.json_to_sheet(list.map(p => {
                     const o = { [CH[c].key]: C.safeCell(c === 'email' ? p.key : C.showPhone(p.key)), 'שם': C.safeCell(p.name), 'יישוב או מדינה': C.safeCell(p.city), 'תאריך הצטרפות': C.safeCell(p.joined) };
