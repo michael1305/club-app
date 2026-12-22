@@ -85,14 +85,21 @@
         return { has, removed, groups };
     }
 
+    // Is this phone or email in the file. Abroad: some are saved there without the country code
+    function finder(list, ch) {
+        const tails = list && ch !== 'email' ? new Set([...list.has].filter(p => !p.startsWith('972')).map(p => p.slice(-10))) : null;
+        return k => !!list && (list.has.has(k) || !!tails && !k.startsWith('972') && tails.has(k.slice(-10)));
+    }
+    // The club cards a community file holds: ids only, this is what the page saves
+    const idsIn = (members, list) => { const has = finder(list, 'whatsapp'); return members.filter(m => { const k = phone(m.phone); return !!k && has(k); }).map(m => m.id); };
+
     // mark: everyone who agreed up to this time was already handled. list: null = no file was chosen.
     // blocked: the "do not send" numbers (Map number → { at }), used for SMS only
     // known: ids of club cards whose phone or email the owner's last lists already held (mailingKnown), counted as on the list
     function compare(members, ch, mark, list, blocked, known) {
         const stop = ch === 'sms' && blocked || new Map();
         const until = new Date(mark).getTime(), yes = new Map(), off = new Map();
-        const tails = list && ch !== 'email' ? new Set([...list.has].filter(p => !p.startsWith('972')).map(p => p.slice(-10))) : null;
-        const inFile = k => !!list && (list.has.has(k) || !!tails && !k.startsWith('972') && tails.has(k.slice(-10)));   // abroad: saved without the country code
+        const inFile = finder(list, ch);
         let noKey = 0;
         for (const m of members) {
             const c = consent(m, ch); if (!c) continue;
@@ -150,6 +157,6 @@
     // Excel must never run a member's text as a formula
     const safeCell = v => { const s = String(v == null ? '' : v).replace(/[\x00-\x1f]/g, ''); return /^[=+\-@]/.test(s) ? "'" + s : s; };
 
-    const api = { consent, abroad, phone, email, isIL, showPhone, readList, phonesIn, byStatus, DEAD, compare, community, inviteQueue, inviteLink, safeCell };
+    const api = { consent, abroad, phone, email, isIL, showPhone, readList, phonesIn, byStatus, DEAD, compare, community, idsIn, inviteQueue, inviteLink, safeCell };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MailingCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

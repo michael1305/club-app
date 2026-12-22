@@ -777,7 +777,17 @@ service cloud.firestore {
     // Club card ids that the owner's own lists already held (the owner's computer writes it with the admin login; no outside numbers)
     match /mailingKnown/{channel} {
       allow read: if isAdmin() || mailingStaff();
-      allow write: if false;
+      // A community file chosen on the page saves which club cards are in it (owner's request, 2026-12-22): cards are only added,
+      // and the date only moves forward. Email and SMS stay closed.
+      allow update: if (isAdmin() || mailingStaff()) && channel == 'whatsapp'
+        && request.resource.data.keys().hasOnly(['ids', 'at', 'checkedAt'])
+        && request.resource.data.ids is list && request.resource.data.ids.size() <= 20000
+        && request.resource.data.ids.hasAll(resource.data.ids)
+        && request.resource.data.at is string
+        && request.resource.data.at.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$')
+        && request.resource.data.at >= resource.data.at
+        && request.resource.data.checkedAt == request.time;
+      allow create, delete: if false;
     }
     // Who already got a WhatsApp invitation to the community (sent by hand from mailing.html): the card id and the time, nothing else.
     // Deleting = "it was not sent after all".

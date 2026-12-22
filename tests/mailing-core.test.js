@@ -49,6 +49,7 @@ t('invitations: a second card with the same phone is not invited again', () => a
 t('invitations: a newer community file chosen on the page counts too', () => assert.equal(C.inviteQueue([m(1, { id: 'a' })], new Set(), new Map(), C.readList([{ name: 'x', rows: [['טלפון'], ['0500000001']] }], 'whatsapp')).length, 0));
 t('invitations: a new card with the phone of a community member is not invited', () => assert.equal(C.inviteQueue([m(1, { id: 'a', consentAt: OLD }), m(1, { id: 'b' })], new Set(['a']), new Map()).length, 0));
 t('invitations: two cards with one phone show once', () => assert.equal(C.inviteQueue([m(1, { id: 'a' }), m(1, { id: 'b' })], new Set(), new Map()).length, 1));
+t('a community file gives only the ids of club cards in it', () => assert.deepEqual(C.idsIn([m(1, { id: 'a' }), m(2, { id: 'b' }), m(3, { id: 'c', phone: '' })], C.readList([{ name: 'x', rows: [['טלפון'], ['0500000001'], ['0500000077']] }], 'whatsapp')), ['a']));
 t('community: one file is enough, invited people move to "not joined", known and abroad are never counted', () => {
   const all = [1, 2, 3, 4].map(i => m(i, { id: 'c' + i })).concat(m(5, { id: 'c5', phone: '+34600000003', country: 'ספרד' })), f = C.readList([{ name: 'x', rows: [['טלפון'], ['0500000001']] }], 'whatsapp');
   const r = C.community(all, new Set(['c2']), new Map([['c3', 1]]), f);
