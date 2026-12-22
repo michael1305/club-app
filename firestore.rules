@@ -244,9 +244,9 @@ service cloud.firestore {
            && request.resource.data.get('balance', 0) == 0
            && !('vipSlots' in request.resource.data)
            && !('nfcTag' in request.resource.data)
-        // added by temporary staff, through the Worker: a name and a phone proven by SMS, never with entries
+        // added by temporary staff, through the Worker: name, city, birth date and a phone proven by SMS, never with entries
         || contestBot() && memberCreateOk(request.resource.data, memberId)
-           && request.resource.data.keys().hasOnly(['id','name','lastName','phone','balance','createdAt','doorKey','phoneVerifiedAt'])
+           && request.resource.data.keys().hasOnly(['id','name','lastName','phone','city','country','birthDate','balance','createdAt','doorKey','phoneVerifiedAt'])
            && request.resource.data.get('balance', 0) == 0
         // guest.html: a permanent guest or a new marathon name, never with money on the card
         || guestStaff() && memberCreateOk(request.resource.data, memberId)

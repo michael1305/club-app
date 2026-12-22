@@ -208,6 +208,10 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
     check('the phone leads: a card or a link never changes who a phone belongs to, only the SMS code does', home.includes('if (bySms) setStored(id);') && (home.match(/\bsetStored\(/g) || []).length === 2 && (user.match(/setItem\('club_member_id'/g) || []).length === 1
       && user.includes("if (!mine && !cardCancelled() && localStorage.getItem('club_admin_device') !== '1') localStorage.setItem('club_member_id', id);"));
     check('a cancelled card stays cancelled when the app opens it (its number goes along)', (home.match(/acceptId\(id, false, (c|cardNo\(u\))\)/g) || []).length === 3 && !/acceptId\(id\)/.test(home) && home.includes("(c ? '&c=' + encodeURIComponent(c) : '')")); }
+  // the rules list exactly the fields the Worker saves for such a member (doorKey is added in fsNewMember); one missing field and nobody can be added
+  { const sent = (/ctx\.fsNewMember\(\{ ([^}]*) \}, phone\)/.exec(d) || [])[1] || '', list = (/keys\(\)\.hasOnly\(\[([^\]]*'doorKey','phoneVerifiedAt')\]\)/.exec(code) || [])[1] || '';
+    check('rules: a member added by temporary staff has exactly the fields the Worker sends, and no entries', sent && [...sent.split(', ').map(x => x.split(':')[0].trim()), 'doorKey'].sort().join() === list.replace(/'/g, '').split(',').sort().join()
+      && /'doorKey','phoneVerifiedAt'\]\)\s*&& request\.resource\.data\.get\('balance', 0\) == 0/.test(code)); }
   check('worker: temporary staff add a member only with a city and a real birth date', d.includes("birthDate = birthDay(b.birthDate)") && d.indexOf("if (!birthDate) throw") > 0 && d.indexOf("if (!birthDate) throw") < d.indexOf("await sendSms("));
   const page = read('desk.html');
   check('desk.html reads no database and writes no HTML from data', !/\.collection\(|firestore\.googleapis\.com\/v1|innerHTML|insertAdjacentHTML|document\.write/.test(page));
