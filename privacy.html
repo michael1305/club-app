@@ -1,15 +1,16 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" class="top-strip">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="stylesheet" href="safe-top.css?v=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; frame-ancestors 'none'">
     <title>מדיניות פרטיות</title>
     <script src="i18n.js?v=55"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <style>
         body { font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; background: #f5f1ea; color: #141414; margin: 0; padding: 0 0 30px; line-height: 1.7; }
-        .p-top { background: #141414; color: #fff; padding: 18px 20px 46px; }
+        .p-top { background: #141414; color: #fff; padding: calc(18px + var(--safe-top, 0px)) 20px 46px; }
         .p-top b { display: block; font-size: 1.3rem; font-weight: 800; }
         .p-top span { color: #c9a24a; font-weight: 600; }
         .p-top a { float: left; color: #fff; text-decoration: none; background: rgba(255,255,255,.12); border-radius: 999px; padding: 4px 14px; font-size: .9rem; }

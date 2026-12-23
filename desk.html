@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="stylesheet" href="safe-top.css?v=1">
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>צוות זמני</title>
@@ -15,7 +16,7 @@
         body { color: var(--ink); line-height: 1.45; font-size: 1.05rem; }
         :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
         [hidden] { display: none !important; }
-        .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: max(6px, env(safe-area-inset-top)) 12px 6px; background: var(--ink); border-radius: 0 0 18px 18px; }
+        .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: max(6px, var(--safe-top, env(safe-area-inset-top, 0px))) 12px 6px; background: var(--ink); border-radius: 0 0 18px 18px; }
         .top h1 { flex: 1; margin: 0; font-size: 1.2rem; font-weight: 800; text-align: center; color: #fff; }
         .top a, .top span { min-width: 92px; color: #fff; font-size: .92rem; font-weight: 700; text-decoration: none; }
         .top a { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; border-radius: 99px; background: rgba(255,255,255,.14); }

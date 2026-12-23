@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" class="top-strip">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="stylesheet" href="safe-top.css?v=1">
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; frame-ancestors 'none'">
     <title>הצהרת נגישות · מחול ישראלי</title>
@@ -10,7 +11,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
     <style>
         body { font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; background: #f5f1ea; color: #141414; margin: 0; padding: 0 0 30px; line-height: 1.75; font-size: 1.05rem; }
-        .p-top { background: #141414; color: #fff; padding: 18px 20px 46px; display: flex; align-items: center; justify-content: space-between; }
+        .p-top { background: #141414; color: #fff; padding: calc(18px + var(--safe-top, 0px)) 20px 46px; display: flex; align-items: center; justify-content: space-between; }
         .p-top img { width: 52px; height: 52px; border-radius: 50%; box-shadow: 0 0 0 2px #c9a24a; }
         .p-top a { color: #fff; text-decoration: none; background: rgba(255,255,255,.14); border-radius: 999px; padding: 6px 16px; font-weight: 700; }
         main { max-width: 760px; margin: -30px auto 0; background: #fff; padding: 26px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.08); }

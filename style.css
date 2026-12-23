@@ -664,6 +664,6 @@ body {
 
 /* iPhone: the page is drawn under the status bar (black-translucent), so the top bar
    and full-screen windows keep room for it; otherwise the clock hides the title and the X */
-.top-bar { padding-top: max(16px, env(safe-area-inset-top)); }
-.modal-header { padding-top: max(20px, calc(env(safe-area-inset-top) + 8px)); }
+.top-bar { padding-top: max(16px, var(--safe-top, env(safe-area-inset-top, 0px))); }
+.modal-header { padding-top: max(20px, calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 8px)); }
 .top-bar, .modal-header { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }

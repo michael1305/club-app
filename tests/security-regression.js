@@ -340,5 +340,11 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
   check('usage screen: names are escaped, and only names are read', page.includes('esc(d.id in who') && page.includes("mask: { fieldPaths: ['name'] }") && !/\.(set|update|delete|add)\(/.test(page));
   check('a member who is deleted takes the opening record along', worker.includes("base + '/usageMembers/' + id") && appJs.includes("collection('usageMembers').doc(id).delete()")); }
 
+// --- 2026-12-23: on iPhone the clock covered the top buttons. It was fixed on one screen only and came back on others ---
+{ const pages = require('fs').readdirSync(require('path').join(__dirname, '..')).filter(f => f.endsWith('.html'));
+  check('iPhone: every page leaves room for the status bar', pages.every(f => { const t = read(f); return /name="viewport"[^>]*viewport-fit=cover/.test(t) && t.includes('safe-top.css') && (/--safe-top/.test(t) || ['poster.html', 'draw-demo.html', 'beginners.html', 'harkadot.html', 'admin.html'].includes(f)); }));
+  check('iPhone: screens inside the office frame do not add the room twice', ['admin', 'mailing', 'site-admin', 'contest-admin'].every(f => read(f + '.html').includes("classList.add('framed')")) && read('safe-top.css').includes('html.framed { --safe-top: 0px; }'));
+  check('office: the top bar has a back button', read('office.html').includes('id="btn-back"')); }
+
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll security checks passed');
 process.exit(failed ? 1 : 0);

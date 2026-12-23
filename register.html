@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" class="top-strip">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="stylesheet" href="safe-top.css?v=1">
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://club-contest-api.contest-api.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הרשמה למועדון</title>
@@ -10,7 +11,7 @@
     <script src="keyboard.js?v=3"></script>
     <script src="cities.js?v=6"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
-    <link rel="stylesheet" href="style.css?v=24">
+    <link rel="stylesheet" href="style.css?v=25">
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
@@ -168,7 +169,7 @@
         :root { --ink: #141414; --cream: #f5f1ea; --red: #c8202f; --gold: #c9a24a; --gold-soft: #e8d9b0; --line: #ebe4d8; --muted: #6b655c; --primary: #c8202f; }
         html, body { background: var(--cream); color: var(--ink); font-family: "Assistant", "Heebo", "Segoe UI", Arial, sans-serif; }
         .reg-page { padding: 0 0 40px; }
-        .reg-hero { position: relative; color: #fff; padding: 18px 18px 86px; padding-top: max(18px, env(safe-area-inset-top)); min-height: 230px;
+        .reg-hero { position: relative; color: #fff; padding: 18px 18px 86px; padding-top: max(18px, var(--safe-top, env(safe-area-inset-top, 0px))); min-height: 230px;
             background: linear-gradient(180deg, rgba(0,0,0,.7), rgba(0,0,0,.2) 40%, rgba(0,0,0,.8)), url("hero-hall.jpg") center 40%/cover; }
         .reg-top { display: flex; align-items: flex-start; justify-content: space-between; text-shadow: 0 2px 10px rgba(0,0,0,.85); }
         .reg-brand b { display: block; font-size: 1.45rem; font-weight: 800; line-height: 1.1; }

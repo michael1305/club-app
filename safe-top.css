@@ -1,0 +1,6 @@
+/* Room for the phone's status bar (clock, battery). Every page links this file and uses var(--safe-top) at its top. */
+:root { --safe-top: env(safe-area-inset-top, 0px); }
+html.framed { --safe-top: 0px; }   /* inside the office frame: the office's own bar already left the room */
+/* a dark strip behind the clock, so text scrolling under it does not mix with it */
+html.top-strip body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: #141414; z-index: 9; pointer-events: none; }
+html.framed body::before { display: none; }

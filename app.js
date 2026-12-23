@@ -3227,7 +3227,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const bar = document.createElement('div');
     bar.setAttribute('role', 'status');
     bar.textContent = 'אין אינטרנט. הכניסות נשמרות במכשיר ויישלחו כשהחיבור יחזור.';
-    bar.style.cssText = 'position:fixed;top:0;inset-inline:0;z-index:99998;background:#c8202f;color:#fff;text-align:center;font-weight:700;padding:8px 12px;font-size:14px';
+    bar.style.cssText = 'position:fixed;top:0;inset-inline:0;z-index:99998;background:#c8202f;color:#fff;text-align:center;font-weight:700;padding:calc(8px + var(--safe-top, 0px)) 12px 8px;font-size:14px';
     const show = () => { bar.hidden = navigator.onLine; if (!bar.isConnected && document.body) document.body.append(bar); };
     addEventListener('online', show); addEventListener('offline', show); show();
 })();

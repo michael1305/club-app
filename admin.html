@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<link rel="stylesheet" href="safe-top.css?v=1">
+<script>if (window.top !== window.self) document.documentElement.classList.add('framed');</script>
     <meta name="theme-color" content="#6c5ce7">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,7 +13,7 @@
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="manifest" href="manifest-admin.json">
     <title>מערכת ניהול מועדון</title>
-    <link rel="stylesheet" href="style.css?v=32">
+    <link rel="stylesheet" href="style.css?v=33">
     <style>
         #guestlist-vip, #guestlist-temp { max-height: none !important; overflow-y: visible !important; }
         #page-guestlist .search-bar { margin-bottom: 10px; }
@@ -359,7 +361,7 @@
     </div>
 
     <!-- Check-in Full Screen Overlay -->
-    <div id="checkin-overlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:white;z-index:500;overflow-y:auto;padding:32px 20px;box-sizing:border-box">
+    <div id="checkin-overlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:white;z-index:500;overflow-y:auto;padding:calc(32px + var(--safe-top, 0px)) 20px 32px;box-sizing:border-box">
         <div style="max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:16px">
             <div id="co-avatar" style="margin-bottom:4px"></div>
             <div id="co-birthday" style="display:none;background:var(--warning);color:#4a3b00;font-weight:700;padding:8px 16px;border-radius:12px;text-align:center"></div>
@@ -385,7 +387,7 @@
     <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=23"></script>
     <script src="cities.js?v=6"></script>
-    <script src="app.js?v=193"></script>
+    <script src="app.js?v=194"></script>
     <script src="admin-promos.js?v=2"></script>
     <script src="admin-requests.js?v=4"></script>
     <script src="admin-push.js?v=5"></script>

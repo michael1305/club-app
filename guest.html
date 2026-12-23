@@ -3,11 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="stylesheet" href="safe-top.css?v=1">
     <meta name="theme-color" content="#141414">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://club-contest-api.contest-api.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
     <title>הזמנת אורחים</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
-    <link rel="stylesheet" href="style.css?v=27">
+    <link rel="stylesheet" href="style.css?v=28">
     <style>
         :root { --ink: #141414; --muted: #6b655c; --cream: #f5f1ea; --line: #e4dccd; --red: #c8202f; --gold: #c9a24a; }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -16,7 +17,7 @@
         body { color: var(--ink); line-height: 1.45; font-size: 1.05rem; }
         :focus-visible { outline: 3px solid var(--red) !important; outline-offset: 2px; }
         [hidden] { display: none !important; }
-        .g-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: max(6px, env(safe-area-inset-top)) 12px 6px; background: var(--ink); color: #fff; border-radius: 0 0 18px 18px; }
+        .g-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: max(6px, var(--safe-top, env(safe-area-inset-top, 0px))) 12px 6px; background: var(--ink); color: #fff; border-radius: 0 0 18px 18px; }
         .g-top h1 { flex: 1; margin: 0; font-size: 1.2rem; font-weight: 800; text-align: center; color: #fff; }
         .g-top a, .g-top button { min-height: 40px; display: inline-flex; align-items: center; padding: 0 13px; border: 0; border-radius: 99px; background: rgba(255,255,255,.14); color: #fff; font-size: .92rem; font-weight: 700; text-decoration: none; cursor: pointer; }
         .to-app, .guests-only .to-office { display: none !important; }
@@ -49,7 +50,7 @@
         .g-more small { display: block; color: var(--muted); font-weight: 400; font-size: .93rem; }
         .g-more i { font-style: normal; color: var(--gold); font-size: 1.5rem; }
         .modal { background: var(--cream); }
-        .modal-header { position: sticky; top: 0; z-index: 2; padding: max(6px, env(safe-area-inset-top)) 12px 6px; min-height: 52px; background: var(--ink); color: #fff; border: 0; border-radius: 0 0 18px 18px; }
+        .modal-header { position: sticky; top: 0; z-index: 2; padding: max(6px, var(--safe-top, env(safe-area-inset-top, 0px))) 12px 6px; min-height: 52px; background: var(--ink); color: #fff; border: 0; border-radius: 0 0 18px 18px; }
         .modal-header h2 { margin: 0; font-size: 1.2rem; font-weight: 800; color: #fff; }
         .modal-header button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; font-size: 1.1rem; cursor: pointer; }
         .modal-body { padding: 14px 12px 40px; }
