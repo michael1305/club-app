@@ -6,6 +6,25 @@
         appId: "1:181296970595:web:6cd7578d10d563f3c73156"
     };
     const STORE_KEY = 'club_member_id';
+    // How much the phone enlarges letters (Android "font size"): the page is told, so that it fits (index.html, --tz).
+    // Measured in three ways, because phones differ in which of them shows it.
+    (function bigText() {
+        try {
+            const el = document.createElement('span'), c = document.createElement('canvas').getContext('2d');
+            el.textContent = 'MMMMMMMM';
+            el.style.cssText = 'position:absolute;top:0;visibility:hidden;white-space:nowrap;font:100px/1 Arial,sans-serif;letter-spacing:0;transform:scale(.01)';
+            el.style.insetInlineStart = '0';
+            document.body.appendChild(el);
+            c.font = '100px Arial,sans-serif';
+            const k = Math.max(parseFloat(getComputedStyle(el).fontSize) / 100, el.offsetHeight / 100, el.offsetWidth / c.measureText(el.textContent).width);
+            el.remove();
+            if (!(k > 1.1 && k < 6)) return;
+            const h = document.documentElement;
+            h.style.setProperty('--tz', k.toFixed(2));
+            h.classList.add('bigger-text');
+            h.classList.toggle('big-text', k > 1.25);
+        } catch (e) { /* the usual layout */ }
+    })();
     const $ = id => document.getElementById(id);
     // Punch cards (and VIP free entry) are not launched yet: members see no card, no entry code.
     // Turn on together with CARDS_LIVE in user.html.

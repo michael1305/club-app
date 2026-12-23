@@ -190,7 +190,7 @@
         .h-sec-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
         .h-sec-head h2 { margin: 0; font-size: 1.45rem; font-weight: 800; }
         .h-sec-head a { color: var(--muted); text-decoration: none; font-size: .9rem; }
-        .days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
         .day { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 6px 8px; text-align: center; cursor: pointer; font: inherit; color: var(--ink); }
         .day .d-name { color: var(--muted); font-size: .95rem; }
         .day .d-num { font-size: 1.9rem; font-weight: 800; color: #8a6a1f; line-height: 1.2; }
@@ -232,7 +232,7 @@
         .dd-more a.wa { background: #15803d; color: #fff; }
         .dd-more a:only-child { grid-column: 1 / -1; }
         .days-hint { text-align: center; color: var(--muted); font-size: .85rem; margin: 6px 0 0; }
-        .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
         .act { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 100px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 4px; color: var(--ink); text-decoration: none; font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer; text-align: center; }
         .act svg { width: 28px; height: 28px; }
         .act:active, .day:active, .cw-enter:active, .contest-banner:active { transform: scale(.96); }
@@ -408,6 +408,35 @@
         .tabbar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; z-index: 8; background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr 1.55fr 1fr 1fr; padding: 8px 4px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
         .tabbar a, .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: none; color: #6b655c; font: inherit; font-size: .76rem; text-decoration: none; cursor: pointer; }
         .tabbar svg { width: 24px; height: 24px; }
+        /* A phone set to large letters (Android). --tz = how much bigger (home.js bigText). The page never gets wider than the
+           screen: the text stays large and takes more lines; only the fixed bars grow a little and stop. */
+        .tabbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 1fr); }
+        .bigger-text .tabbar a, .bigger-text .tabbar button { font-size: calc(.84rem / var(--tz)); }
+        .bigger-text .h-bar { font-size: calc(1.1rem / var(--tz)); }
+        .bigger-text .h-bar-brand { font-size: calc(1.1rem / var(--tz)); }
+        .bigger-text .club-chip, .bigger-text .hero-lang { font-size: calc(.95rem / var(--tz)); }
+        .bigger-text .club-chip svg { flex: none; }
+        .bigger-text .hero-top { gap: 10px; }
+        .bigger-text .brand-logo { flex: none; }
+        .bigger-text .day .d-badge { font-size: calc(.95rem / var(--tz)); }
+        .bigger-text .cb-text b { white-space: normal; }
+        .bigger-text .h-sec-head { flex-wrap: wrap; }
+        .bigger-text .coach-foot { flex-wrap: wrap; gap: 8px; }
+        .big-text .days, .big-text .acts, .big-text .bg-tabs, .big-text .dd-btns, .big-text .dn-forms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .big-text .dd-more, .big-text .ev-links, .big-text .dn-meta { grid-template-columns: minmax(0, 1fr); }
+        .big-text .day .d-place { white-space: normal; } .big-text .day:last-child:nth-child(odd) { grid-column: 1 / -1; }
+        .big-text .days-hint, .big-text .act { overflow-wrap: break-word; }
+        .big-text .wa-card { flex-wrap: wrap; }
+        .big-text .wa-card span { flex-basis: 60%; }
+        .big-text .card-widget { flex-wrap: wrap; }
+        .big-text .cal-ev { flex-wrap: wrap; gap: 4px 12px; }
+        .big-text .cal-ev .cd { flex: 1 1 100%; width: auto; } .big-text .cal-ev .cd2 { display: inline; margin-inline-start: 6px; }
+        .big-text .cal-ev .cd ~ span { flex: 1 1 100%; }
+        .big-text .cal-legend { flex-wrap: wrap; }
+        .bigger-text .ev-info span { width: auto; min-width: 58px; }
+        .bigger-text .ev-back { font-size: calc(1.2rem / var(--tz)); }
+        .bigger-text .ev-lang { font-size: calc(.95rem / var(--tz)); }
+        .big-text .cw-enter { flex: 1 1 100%; height: auto; min-height: 64px; padding: 10px; }
         .tabbar .on { color: var(--red); font-weight: 700; }
         .coach h3 { color: var(--red); }
         .coach-dots span.on { background: var(--red); }
@@ -757,7 +786,7 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="push-client.js?v=3"></script>
     <script src="keyboard.js?v=3"></script>
-    <script src="home.js?v=102"></script>
+    <script src="home.js?v=103"></script>
     <script src="seen.js?v=2"></script>
 </body>
 </html>
