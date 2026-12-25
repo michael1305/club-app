@@ -1263,7 +1263,7 @@
         try {
             const html = await (await fetch('index.html', { cache: 'no-store' })).text();
             const v = (/home\.js\?v=(\d+)/.exec(html) || [])[1];
-            if (v && v !== myVer) location.reload();
+            if (v && v !== myVer && !(window.clubRadio && clubRadio.playing())) location.reload();   // not in the middle of the radio
         } catch (e) { /* offline — keep the current version */ }
     });
 })();

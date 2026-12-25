@@ -77,6 +77,9 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'הכרטיסייה שלי': 'My punch card', 'התחברות למועדון': 'Sign in to the club', 'כבר במועדון?': 'Already a member?', 'כניסה להרקדה': 'Dance entry', 'כניסה להרקדה עם QR אישי': 'Dance entry with personal QR',
         'אין כרטיסייה': 'No punch card', 'נשארה כניסה אחת': 'One entry left', '⭐ כניסה חופשית': '⭐ Free entry', 'כניסה חופשית': 'Free entry',
         'מצעד הריקודים פתוח להצבעה': 'The dance contest is open for voting', 'בחרו את הריקודים האהובים עליכם': 'Choose your favorite dances', 'לבחירת הריקודים האהובים עליך': 'Choose your favorite dances',
+        // radio
+        '📻 רדיו רוקדים': '📻 Radio HaRokdim', 'רדיו רוקדים': 'Radio HaRokdim', 'לחיצה אחת ושומעים, שידור חי': 'Tap to listen live', 'מתחבר לשידור…': 'Connecting…', 'משדר עכשיו': 'Live now', 'ההשמעה נעצרה': 'Stopped', 'השידור לא זמין כרגע': 'The broadcast is not available right now',
+        'עצירת הרדיו': 'Stop the radio', 'הפעלת הרדיו': 'Play the radio', 'סגירת הרדיו': 'Close the radio',
         // dances this week
         'ההרקדות השבוע': 'Dance nights this week', 'לחיצה על יום פותחת פרטים, מקום וניווט': 'Tap a day for details, place and navigation',
         'הערב': 'Tonight', 'מחר': 'Tomorrow', 'חנוכה': 'Hanukkah', '🕎 חנוכה': '🕎 Hanukkah', '🎤 חנוכה': '🎤 Hanukkah', '🕎 הערב': '🕎 Tonight', '🎤 הערב': '🎤 Tonight',
@@ -173,7 +176,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'היכן המידע נשמר': 'Where the information is stored', 'המידע נשמר בשירות Google Firebase (Cloud Firestore) של חברת Google. הגישה למידע מוגבלת לפי כללי אבטחה, והתקשורת מוצפנת (HTTPS).': "The information is stored in Google's Firebase (Cloud Firestore) service. Access is restricted by security rules, and communication is encrypted (HTTPS).",
         'שיתוף מידע': 'Sharing information', 'המידע נגיש למארגן המועדון ולצוות שלו בלבד. ספקי שירות שמעבדים מידע עבורנו לצורך הפעלת השירות בלבד:': 'The information is available only to the club organizer and team. Service providers that process information for us, only to run the service:',
         'Google (Firebase) – אחסון המידע והתחברות.': 'Google (Firebase) – data storage and sign-in.', 'Cloudflare – שרת קטן לשליחת קודי אימות והתראות.': 'Cloudflare – a small server for sending verification codes and notifications.', 'ספק SMS (Micropay) – שליחת קודי אימות בהרשמה, בכניסה ובהצבעה למצעד.': 'SMS provider (Micropay) – sending verification codes for registration, sign-in and contest voting.',
-        'האפליקציה מציגה גם תוכן של צד שלישי: סרטוני יוטיוב (במצב פרטיות מוגבר, youtube-nocookie) וגופנים של Google Fonts. שירותים אלה עשויים לקבל את כתובת ה-IP של המכשיר בזמן הצפייה. לא נעביר מידע לגורם אחר, אלא אם נידרש לכך על פי דין.': 'The app also shows third-party content: YouTube videos (privacy-enhanced mode, youtube-nocookie) and Google Fonts. These services may receive the device IP address while viewing. We will not pass information to anyone else unless required by law.',
+        'האפליקציה מציגה גם תוכן של צד שלישי: סרטוני יוטיוב (במצב פרטיות מוגבר, youtube-nocookie), גופנים של Google Fonts, ושידור חי של רדיו רוקדים. השידור מתחבר רק אחרי לחיצה על כפתור הרדיו. שירותים אלה עשויים לקבל את כתובת ה-IP של המכשיר בזמן הצפייה או ההאזנה. לא נעביר מידע לגורם אחר, אלא אם נידרש לכך על פי דין.': 'The app also shows third-party content: YouTube videos (privacy-enhanced mode, youtube-nocookie), Google Fonts, and the live broadcast of Radio HaRokdim. The broadcast connects only after the radio button is tapped. These services may receive the device IP address while viewing or listening. We will not pass information to anyone else unless required by law.',
         'שמירה ומחיקה': 'Retention and deletion', 'המידע נשמר כל עוד החבר פעיל במועדון. ניתן לבקש עיון, תיקון או מחיקה של המידע האישי בכל עת, בפנייה לפרטי הקשר שלהלן.': 'Information is kept while the member is active in the club. You may request access, correction or deletion of your personal information at any time, using the contact details below.',
         'בקשה למחיקת חשבון ונתונים': 'Requesting deletion of account and data',
         'ניתן למחוק את הכרטיסייה בעצמך, בתוך האפליקציה: "פרופיל" ← "יציאה מהמועדון ומחיקת הכרטיס". המחיקה מסירה מיד את השם, הטלפון, המייל, תאריך הלידה, התמונה והיסטוריית הכניסות. כרטיס שנותרה בו יתרת כניסות שנרכשה בתשלום מוסר ממך מיד, אך הפרטים נשמרים אצל הצוות עד להסדרת היתרה, ואז נמחקים סופית. רישומי תשלום וכניסה כלליים, שאינם כוללים פרטים מזהים, עשויים להישמר לצורכי הנהלת חשבונות.': 'You can delete your card yourself in the app: "Profile" → "Leave the club and delete my card". This immediately removes your name, phone, email, date of birth, photo and entry history. A card that still has paid entries is removed from you immediately, but the details are kept by the team until the balance is settled, and then permanently deleted. General payment and entry records without identifying details may be kept for bookkeeping.',
@@ -265,7 +268,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         }
     }
     function walk(root) {
-        if (root.nodeType === 3) { doText(root); return; }
+        if (root.nodeType === 3) { if (!(root.parentElement && root.parentElement.closest('[data-no-i18n]'))) doText(root); return; }
         if (root.nodeType !== 1 || root.tagName === 'SCRIPT' || root.tagName === 'STYLE') return;
         if (root.closest && root.closest('[data-no-i18n], .dn-lyrics pre')) return; // lyrics stay Hebrew
         doEl(root);
