@@ -53,6 +53,7 @@
   .bigbtn { font: inherit; font-size: 14px; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; background: var(--p); color: #fff; }
   .bigbtn.gold { background: var(--gold); color: var(--p); font-weight: bold; }
   .winner { margin-top: 10px; padding: 12px; border-radius: 10px; background: #fff7e0; border: 1px dashed var(--gold); font-size: 15px; }
+  .won { color: #8a5a00; font-weight: bold; font-size: 13px; }
   details.stage1 > summary { cursor: pointer; font-weight: bold; color: var(--p); font-size: 16px; }
   details.stage1[open] > summary { margin-bottom: 10px; }
   details.stage1 .sec { box-shadow: none; border: 1px solid #eee; }
@@ -274,11 +275,12 @@ function ytId(s) {
 // Who voted, with a button that cancels the vote (deletes contestVoters/{phone}; admins only, per firestore.rules)
 function renderVoterList() {
   const q = $('vl-q').value.trim().toLowerCase();
-  const all = allVoters.filter(v => v.votedAt).sort((a, b) => String(b.votedAt).localeCompare(String(a.votedAt)));
+  const won = new Map(getWinners().map(w => [w.phone, String(w.at || '')])), wonAt = v => won.get(v.phone) || '';   // winners first, the latest on top
+  const all = allVoters.filter(v => v.votedAt).sort((a, b) => wonAt(b).localeCompare(wonAt(a)) || String(b.votedAt).localeCompare(String(a.votedAt)));
   const hit = all.filter(v => !q || [v.name, v.city, v.phone].some(x => String(x || '').toLowerCase().includes(q)));
   $('vl-n').textContent = all.length;
   const when = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }); };
-  $('vl-rows').innerHTML = hit.slice(0, 100).map(v => `<tr><td>${esc(v.name || '')}${v.test ? ' <span class="muted">(בדיקה)</span>' : ''}</td><td>${esc(v.city || '')}</td><td dir="ltr">${esc(v.phone)}</td><td>${esc(when(v.votedAt))}</td>
+  $('vl-rows').innerHTML = hit.slice(0, 100).map(v => `<tr><td>${esc(v.name || '')}${v.test ? ' <span class="muted">(בדיקה)</span>' : ''}</td><td>${esc(v.city || '')}</td><td dir="ltr">${esc(v.phone)}</td><td>${esc(when(v.votedAt))}${wonAt(v) ? '<div class="won">🎁 זכה: ' + esc(winTime(wonAt(v))) + '</div>' : ''}</td>
     <td><button type="button" class="switch" data-cancel="${esc(v.phone)}">ביטול הצבעה</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">אין</td></tr>';
   $('vl-more').textContent = hit.length > 100 ? 'מוצגים 100 מתוך ' + hit.length + ' — אפשר לחפש' : '';
 }
@@ -517,12 +519,14 @@ const localWinners = () => { try { const s = localStorage.getItem(winKey()); if 
 const setWinners = list => { winnersMem[winKey()] = list; try { localStorage.setItem(winKey(), JSON.stringify(list)); } catch (e) { /* blocked */ } };
 let serverWinners = [];
 const takeWinners = snap => { serverWinners = snap.docs.map(x => ({ ...x.data(), phone: x.id })).sort((a, b) => String(a.at).localeCompare(String(b.at))); };
-const getWinners = () => { if (voteCfg.testing) return localWinners(); const has = new Set(serverWinners.map(w => w.phone)); return [...serverWinners, ...localWinners().filter(w => !has.has(w.phone))]; };
+const getWinners = () => { if (voteCfg.testing) return localWinners(); const has = new Set(serverWinners.map(w => w.phone)); return [...serverWinners, ...localWinners().filter(w => !has.has(w.phone))].sort((a, b) => String(a.at).localeCompare(String(b.at))); };
+const winTime = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }); };
 function renderWinners() {
   const list = getWinners();
   $('winner').innerHTML = !list.length ? '' : '<div class="winner"><b>' + (voteCfg.testing ? 'זוכים בהגרלת ניסיון' : 'הזוכים') + '</b>' + list.map((w, i) =>
-    `<div style="margin-top:6px">${i + 1}. <b>${esc(w.name)}</b> · ${esc(w.city)} · <span dir="ltr">${esc(w.phone)}</span>${w.email ? ' · <span dir="ltr">' + esc(w.email) + '</span>' : ''}<div class="muted">הוגרל מתוך ${esc(w.of)} משתתפים, ${esc(new Date(w.at).toLocaleString('he-IL'))}</div></div>`).join('')
+    `<div style="margin-top:6px">${i + 1}. <b>${esc(w.name)}</b> · ${esc(w.city)} · <span dir="ltr">${esc(w.phone)}</span>${w.email ? ' · <span dir="ltr">' + esc(w.email) + '</span>' : ''}<div class="won">🕒 שעת הזכייה: ${esc(winTime(w.at))}${list.length > 1 && i === list.length - 1 ? ' · האחרון שזכה' : ''}</div><div class="muted">הוגרל מתוך ${esc(w.of)} משתתפים</div></div>`).join('')
     + '<button type="button" id="win-clear" class="switch" style="margin-top:10px">ניקוי רשימת הזוכים</button></div>';
+  renderVoterList();
 }
 $('winner').addEventListener('click', async e => {
   if (!e.target.closest('#win-clear')) return;
