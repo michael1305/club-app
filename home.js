@@ -246,6 +246,8 @@
     // Staff device: the app works as usual, with a button to the back office (no forced redirect — they could not get out)
     // Same button for a club member whose phone is on the staff list. Only shows the way in: office.html still asks for an SMS code.
     const showFab = (on, role, active) => {
+        // The radio is tried by the staff first. A display choice, not a permission: the station's stream is open to everyone
+        $('btn-radio').hidden = !on;   // only the server's answer, not an old mark on the phone
         const f = $('staff-fab'); if (!f) return;
         f.hidden = !getStored() || !(on || isAdminDevice())   // nobody identified in the app: no staff button
             || (['door', 'desk', 'deskscan'].includes(role) && !active);                  // a scanner switched off (staff list ✓): no button

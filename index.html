@@ -188,6 +188,7 @@
         .cb-text small { opacity: .85; font-size: .85rem; }
         .cb-arrow { font-size: 1.6rem; line-height: 1; }
         .radio-btn { margin: 10px 12px 0; width: calc(100% - 24px); display: flex; align-items: center; gap: 12px; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 10px 14px; font: inherit; text-align: start; cursor: pointer; }
+        .radio-btn[hidden] { display: none; }
         .radio-btn .rd-ico { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; }
         .radio-btn[aria-pressed=true] .rd-ico { background: var(--red); }
         .radio-btn .rd-ico svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
@@ -513,8 +514,8 @@
             <span class="cb-arrow">‹</span>
         </a>
 
-        <!-- Radio HaRokdim, sound only (radio.js) -->
-        <button type="button" class="radio-btn" id="btn-radio" aria-pressed="false"><span class="rd-ico"></span><span class="cb-text"><b>📻 רדיו רוקדים</b><small></small></span></button>
+        <!-- Radio HaRokdim, sound only (radio.js). For now only staff see it (home.js showFab), by the owner's decision of 2026-12-25 -->
+        <button type="button" class="radio-btn" id="btn-radio" aria-pressed="false" hidden><span class="rd-ico"></span><span class="cb-text"><b>📻 רדיו רוקדים</b><small></small></span></button>
 
         <section class="h-sec">
             <div class="h-sec-head"><h2>ההרקדות השבוע</h2></div>
@@ -795,7 +796,7 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="push-client.js?v=3"></script>
     <script src="keyboard.js?v=3"></script>
-    <script src="home.js?v=104"></script>
+    <script src="home.js?v=105"></script>
     <script src="radio.js?v=1"></script>
     <script src="seen.js?v=2"></script>
 </body>
