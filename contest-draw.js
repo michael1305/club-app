@@ -1,5 +1,6 @@
 // Full-screen prize draw for the big screens (opened from contest-admin.html).
-//   openDrawShow({ pool, test, onWinner })
+//   openDrawShow({ pool, test, onWinner, pick })
+// pick (draw.html): the server chooses → {winner: {name, city}, trial}; pool is then only the running names.
 // pool: [{ name, city, phone }]. The winner is picked first, with the browser's secure random generator;
 // the running names are only the show. Other voters appear as first name + initial, and no phone
 // number is ever put on the screen.
@@ -22,6 +23,7 @@
     background: linear-gradient(180deg, #fff3c4, #f2c75c 55%, #c98f25); -webkit-background-clip: text; background-clip: text; color: transparent; }
   #dshow .go { font-family: 'Secular One', 'Assistant', sans-serif; font-size: calc(var(--u) * 3.2); margin-top: calc(var(--u) * 3.4); padding: calc(var(--u) * 1.1) calc(var(--u) * 5); min-height: 48px; border: 0; border-radius: 999px; cursor: pointer;
     color: #3a1a08; background: linear-gradient(180deg, #ffe9a6, #f2c75c 50%, #d9a43a); box-shadow: 0 0 calc(var(--u) * 4) rgba(242,199,92,.55); }
+  #dshow .note { min-height: 1.5em; margin-top: calc(var(--u) * 1.6); font-size: max(17px, calc(var(--u) * 2)); font-weight: 700; }
   #dshow .head { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 2.5); }
   #dshow .head .logo { width: calc(var(--u) * 13); height: calc(var(--u) * 13); }
   #dshow .reel { position: relative; width: min(88vw, calc(var(--u) * 84)); height: calc(var(--u) * 36); margin-top: calc(var(--u) * 1.6); overflow: hidden; border-radius: calc(var(--u) * 2.4); background: rgba(3,7,24,.72); border: calc(var(--u) * .45) solid #f2c75c; box-shadow: 0 0 calc(var(--u) * 7) rgba(242,199,92,.4); }
@@ -57,13 +59,13 @@
     return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '׳' : (p[0] || '—');
   }
 
-  window.openDrawShow = ({ pool, test, onWinner }) => {
+  window.openDrawShow = ({ pool, test, onWinner, pick }) => {
     if (document.getElementById('dshow') || !pool.length) return;
     if (!document.getElementById('ds-css')) {
       const st = el('style'); st.id = 'ds-css'; st.textContent = CSS; document.head.append(st);
       const f = el('link'); f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Assistant:wght@600;700&family=Secular+One&display=swap'; document.head.append(f);
     }
-    let left = pool.slice(), phase = 'idle', muted = false, closed = false, ac = null, bits = [], confettiOn = false;
+    let left = pool.slice(), phase = 'idle', muted = false, closed = false, busy = false, ac = null, bits = [], confettiOn = false;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const root = el('div'); root.id = 'dshow'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'הגרלה');
     const canvas = el('canvas'), g = canvas.getContext('2d');
@@ -73,7 +75,8 @@
     const logo = el('img', 'logo'); logo.src = 'contest-logo-2026.webp'; logo.alt = '';
     const title = el('h1', 'big', 'ההגרלה הגדולה'); title.style.cssText = 'font-size:calc(var(--u)*10);margin-top:calc(var(--u)*2)';
     const go = el('button', 'go', 'מתחילים!'); go.type = 'button';
-    idle.append(logo, title, go);
+    const note = el('div', 'note'); note.setAttribute('role', 'alert');
+    idle.append(logo, title, go, note);
 
     const spinT = el('h2', 'big', 'ומי הזוכה?'); spinT.style.fontSize = 'calc(var(--u)*6)';
     const reel = el('div', 'reel'), strip = el('div', 'strip'); reel.append(el('div', 'pick'), strip); const head = el('div', 'head'); head.append(logo.cloneNode(), spinT); spin.append(head, reel);
@@ -86,7 +89,7 @@
     const tools = el('div', 'tools'), bx = el('button', '', '✕'), bs = el('button', '', '🔊');
     bx.type = bs.type = 'button'; bx.setAttribute('aria-label', 'סגירה'); bs.setAttribute('aria-label', 'השתקת הצליל'); tools.append(bx, bs);
     root.append(el('div', 'beams'), canvas, idle, spin, win, tools);
-    if (test) root.append(el('div', 'badge', '🧪 הגרלת ניסיון'));
+    const badge = el('div', 'badge', '🧪 הגרלת ניסיון'); badge.hidden = !test; root.append(badge);
     const back = document.activeElement, oldOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden'; document.body.append(root);
 
@@ -139,11 +142,18 @@
     }
 
     // ---- the draw ----
-    function start() {
-      if (phase !== 'idle' || !left.length) return;
+    async function start() {
+      if (phase !== 'idle' || busy || !left.length) return;
       full();
       try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { /* no sound */ }
-      const winner = left[randomIndex(left.length)];
+      let winner;
+      if (pick) {
+        busy = true; go.disabled = true; note.textContent = '';
+        try { const r = await pick(); winner = r.winner; badge.hidden = !r.trial; }
+        catch (e) { note.textContent = e.message; }
+        busy = false; go.disabled = false;
+        if (!winner) { go.focus(); return; }
+      } else winner = left[randomIndex(left.length)];
       const target = ROWS - 3;
       strip.replaceChildren(...Array.from({ length: ROWS }, (_, i) => el('div', '', shortName((i === target ? winner : left[Math.floor(Math.random() * left.length)]).name))));
       reel.classList.remove('hit'); show('spin');
@@ -160,7 +170,7 @@
         reel.classList.add('hit'); tone(880, 0, .5, .2);
         setTimeout(() => {
           if (closed) return;
-          left = left.filter(v => v.phone !== winner.phone);
+          if (!pick) left = left.filter(v => v.phone !== winner.phone);
           wname.textContent = winner.name || '—'; wname.classList.toggle('long', String(winner.name || '').length > 14); wcity.textContent = winner.city || '';
           show('done');
           wname.style.setProperty('--fit', 1);
@@ -172,7 +182,7 @@
       requestAnimationFrame(frame);
     }
     function close() {
-      if (closed || phase === 'spin') return;   // a draw that started always ends with a recorded winner
+      if (closed || busy || phase === 'spin') return;   // a draw that started always ends with a recorded winner
       closed = true; confettiOn = false; document.removeEventListener('keydown', keys, true);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       if (ac) ac.close().catch(() => {});

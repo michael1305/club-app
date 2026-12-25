@@ -26,6 +26,7 @@
 //   POST /api/mailing/micropay (Bearer Firebase sign-in of staff) {add, off: member ids} → updates the SMS list in Micropay
 //   POST /api/mailing/sms (Bearer Firebase sign-in of full-access staff) {act: list|add|trial|send|cancel, text, phone, phones, id, at} → SMS to the whole Micropay list
 //   POST /api/seen {device, memberId?}             → counts one opening of the app (usage statistics); always {ok}
+//   POST /api/contest/draw (Bearer DRAW_KEY) {act: hello|draw, rid} → the prize draw opened from the presentation (draw.html)
 //   POST /api/vote/member   {memberId}               → the member's club details {name, phone, email, city} (SMS still required)
 //   POST /api/vote/submit   (Bearer vote token) {picks:{circle:[],couple:[],line:[]}} → final, once
 // Voters live in contestVoters/{phone}. Open/closed = contestConfig/vote.open (admin page);
@@ -44,6 +45,7 @@
 //
 // Secrets (wrangler secret put, never in git):
 //   MICROPAY_TOKEN, MICROPAY_FROM  — same Micropay account as camp2026 / dance-lock (sender must be pre-approved)
+//   DRAW_KEY                       — the key inside the prize-draw link; delete or replace the secret to cancel the link
 //   MAILING_REPORT_TOKEN           — kept only on the owner's computer (git-ignored), for the mailing report every 3 days
 //   MICROPAY_LIST_TOKEN            — a separate Micropay token that may only edit lists (רשימות תפוצה), not send
 //   CONTEST_BOT_PASSWORD           — password of the bot Firebase user
@@ -103,6 +105,7 @@ export default {
       if (path === '/api/staff/verify' && req.method === 'POST') return json(200, await staffVerify(ctx, await body(req)));
       if (path === '/api/vote/member' && req.method === 'POST') return json(200, await voteMember(ctx, await body(req)));
       if (path === '/api/vote/submit' && req.method === 'POST') return json(200, await voteSubmit(ctx, req, await body(req)));
+      if (path === '/api/contest/draw' && req.method === 'POST') return json(200, await contestDraw(ctx, req, await body(req)));
       if (path === '/api/fb-login' && req.method === 'POST') return json(200, await fbLogin(ctx, req));
       if (path === '/api/picks' && req.method === 'POST') return json(200, await savePicks(ctx, req, await body(req)));
       if (path === '/api/push/send' && req.method === 'POST') return json(200, await pushSend(ctx, await body(req)));
@@ -1079,6 +1082,61 @@ async function pushSend(ctx, b) {
 // ---------------- the SMS list in Micropay (button in mailing.html) ----------------
 // Who may: whoever firestore.rules lets read smsBlocked (full staff, or content staff the owner marked). Firestore is asked
 // with the caller's own sign-in, never the bot's. The page sends only member ids: phones and consent are read here.
+// ---------------- the prize draw from the presentation (draw.html) ----------------
+// The link holds a long secret instead of a sign-in, so it answers with as little as possible: the winner's name and town,
+// and "first name + initial" for the running names. Never a phone, an email, a vote or a result.
+// While the voting is not closed every draw is only a trial: nothing is saved. Once it is closed the winner is kept
+// in contestWinners/{phone} and does not win again (the back office shows the list and can clear it).
+const drawText = s => String(s || '').toLowerCase().replace(/[^\u05d0-\u05eaa-z0-9]+/g, ' ').trim();   // same rules as drawSkip() in contest-admin.html
+let _countries = null;
+function drawCountries() {
+  if (_countries) return _countries;
+  const set = new Set(['ארהב', 'ארה ב', 'אנגליה', 'הולנד', 'usa', 'us', 'uk', 'england', 'אחר'].map(drawText)), AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for (const l of ['he', 'en']) { const n = new Intl.DisplayNames([l], { type: 'region', fallback: 'none' });
+    for (const a of AZ) for (const b of AZ) { const x = a + b !== 'IL' && n.of(a + b); if (x) set.add(drawText(x)); } }
+  return _countries = set;
+}
+function randomBelow(n) {   // every ticket has exactly the same chance
+  const top = Math.floor(0x100000000 / n) * n, r = new Uint32Array(1);
+  do crypto.getRandomValues(r); while (r[0] >= top);
+  return r[0] % n;
+}
+const drawShort = name => { const p = String(name || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '׳' : p[0] || '—'; };
+async function drawAll(ctx, coll) {
+  const out = []; let next = '';
+  for (let i = 0; i < 30; i++) {
+    const page = await ctx.fsList(coll, 300, next);
+    out.push(...page.docs.map(d => ({ ...docData(d), phone: d.name.split('/').pop() })));
+    if (!(next = page.next)) return out;
+  }
+  throw new Error('draw: too many in ' + coll);   // a draw from only part of the voters would not be fair
+}
+async function contestDraw(ctx, req, b) {
+  const want = ctx.env.DRAW_KEY, got = (/^Bearer ([A-Za-z0-9_-]{32,200})$/.exec(req.headers.get('Authorization') || '') || [])[1];
+  if (!want || want.length < 32) throw new HttpError(503, 'קישור ההגרלה לא פעיל');
+  await hitIp(ctx, req, 'draw-ip', 60);   // before the check, so the key cannot be guessed
+  if (!got || !safeEqual(got, want)) throw new HttpError(401, 'קישור ההגרלה לא תקין');
+  if (!['hello', 'draw'].includes(b.act)) throw new HttpError(400, 'בקשה לא תקינה');
+  const rid = String(b.rid || '');
+  if (b.act === 'draw' && !/^[0-9a-f]{32}$/.test(rid)) throw new HttpError(400, 'בקשה לא תקינה');
+  const [cfg, voters, instructors, winners] = await Promise.all([ctx.fsGet('contestConfig/vote'), drawAll(ctx, 'contestVoters'), drawAll(ctx, 'contestInstructors'), drawAll(ctx, 'contestWinners')]);
+  if (!instructors.length) throw new HttpError(503, 'רשימת המרקידים לא נטענה');
+  const testing = !!(cfg && cfg.testing), trial = !cfg || !!cfg.open || testing;
+  const show = w => ({ trial, winner: { name: cleanText(w.name, 80), city: cleanText(w.city, 60) } });
+  const same = winners.find(w => w.rid === rid);   // the answer was lost on the way and the page asks again: the same winner
+  if (b.act === 'draw' && !trial && same) return show(same);
+  const phones = new Set(instructors.map(i => i.phone)), names = new Set(instructors.map(i => drawText(i.name)).filter(n => n.includes(' '))), won = new Set(winners.map(w => w.phone)), abroad = drawCountries();
+  const pool = voters.filter(v => v.votedAt && (testing || !v.test) && /^05\d{8}$/.test(v.phone) && !abroad.has(drawText(v.city)) && !phones.has(v.phone) && !names.has(drawText(v.name)) && (trial || !won.has(v.phone)));
+  if (!pool.length) throw new HttpError(409, 'אין משתתפים בהגרלה');
+  if (b.act === 'hello') {
+    for (let i = pool.length - 1; i > 0; i--) { const j = randomBelow(i + 1); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    return { trial, names: pool.slice(0, 60).map(v => drawShort(cleanText(v.name, 80))) };
+  }
+  const w = pool[randomBelow(pool.length)];
+  if (!trial && !await ctx.fsTake('contestWinners/' + w.phone, d => d.at ? null : { name: cleanText(w.name, 80), city: cleanText(w.city, 60), email: String(w.email || '').slice(0, 120), of: pool.length, at: new Date().toISOString(), rid }, true)) throw new HttpError(429, 'נא לנסות שוב בעוד רגע');
+  return show(w);
+}
+
 const MICROPAY_LIST = '1353242', MAILING_PART = 300;
 // The owner's computer asks every 3 days who agreed to marketing mail (to add them to the mail list by hand).
 // A long secret, not a sign-in, so it never expires. Only those who agreed, only the fields the report needs.

@@ -164,7 +164,7 @@
 <script src="keyboard.js?v=2"></script>
 <script src="admin-auth.js?v=23"></script>
 <script src="contest-dances.js?v=7"></script>
-<script src="contest-draw.js?v=5"></script>
+<script src="contest-draw.js?v=6"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -177,14 +177,16 @@ requireAdmin(async d => {
   db = d;
   status('טוען…');
   try {
-    const [inst, picks, cfg, vcfg, vts, added] = await Promise.all([
+    const [inst, picks, cfg, vcfg, vts, added, wins] = await Promise.all([
       db.collection('contestInstructors').get(),
       db.collection('contestPicks').get(),
       db.collection('contestConfig').doc('main').get(),
       db.collection('contestConfig').doc('vote').get(),
       db.collection('contestVoters').get(),
-      db.collection('contestConfig').doc('dances').get()
+      db.collection('contestConfig').doc('dances').get(),
+      db.collection('contestWinners').get()
     ]);
+    takeWinners(wins);
     voteCfg = { open: false, clips: {}, ...(vcfg.exists ? vcfg.data() : {}) };
     setVoters(vts);
     instructors = inst.docs.map(x => ({ phone: x.id, ...x.data() })).sort((a, b) => a.name.localeCompare(b.name, 'he'));
@@ -507,11 +509,15 @@ document.querySelectorAll('[data-stage]').forEach(b => b.onclick = async () => {
     status({ open: 'ההצבעה פתוחה לקהל', testing: 'שלב בדיקות פעיל', closed: 'ההצבעה נסגרה' }[to]); }
   catch (e) { status('שגיאה: ' + e.message); }
 });
-// Winners are kept on this computer only, separately for each voting round and for trial draws; a winner is not drawn twice.
+// Winners: trial draws are kept on this computer only; real ones also in contestWinners, together with those drawn from the
+// presentation link (draw.html). A winner is not drawn twice.
 const winKey = () => 'contest_winners_' + (voteCfg.testing ? 'test' : voteCfg.round || 'main');
 let winnersMem = {};   // used when the browser blocks storage
-const getWinners = () => { try { const s = localStorage.getItem(winKey()); if (s) return JSON.parse(s); } catch (e) { /* blocked */ } return winnersMem[winKey()] || []; };
+const localWinners = () => { try { const s = localStorage.getItem(winKey()); if (s) return JSON.parse(s); } catch (e) { /* blocked */ } return winnersMem[winKey()] || []; };
 const setWinners = list => { winnersMem[winKey()] = list; try { localStorage.setItem(winKey(), JSON.stringify(list)); } catch (e) { /* blocked */ } };
+let serverWinners = [];
+const takeWinners = snap => { serverWinners = snap.docs.map(x => ({ ...x.data(), phone: x.id })).sort((a, b) => String(a.at).localeCompare(String(b.at))); };
+const getWinners = () => { if (voteCfg.testing) return localWinners(); const has = new Set(serverWinners.map(w => w.phone)); return [...serverWinners, ...localWinners().filter(w => !has.has(w.phone))]; };
 function renderWinners() {
   const list = getWinners();
   $('winner').innerHTML = !list.length ? '' : '<div class="winner"><b>' + (voteCfg.testing ? 'זוכים בהגרלת ניסיון' : 'הזוכים') + '</b>' + list.map((w, i) =>
@@ -520,12 +526,17 @@ function renderWinners() {
 }
 $('winner').addEventListener('click', async e => {
   if (!e.target.closest('#win-clear')) return;
-  if (await askYes('לנקות את רשימת הזוכים? מי שכבר זכה יוכל לעלות שוב בהגרלה.', 'ניקוי')) { setWinners([]); renderWinners(); }
+  if (await askYes('לנקות את רשימת הזוכים? מי שכבר זכה יוכל לעלות שוב בהגרלה.', 'ניקוי')) {
+    try { if (!voteCfg.testing) { takeWinners(await db.collection('contestWinners').get({ source: 'server' })); for (const w of serverWinners) await db.collection('contestWinners').doc(w.phone).delete(); serverWinners = []; } }
+    catch (e) { status('שגיאה: ' + e.message); return; }
+    setWinners([]); renderWinners();
+  }
 });
 $('draw').onclick = async () => {
   status('טוען את המצביעים…');
   try {   // always draw from the votes as they are right now
-    const [vts, vcfg, inst] = await Promise.all([db.collection('contestVoters').get({ source: 'server' }), db.collection('contestConfig').doc('vote').get({ source: 'server' }), db.collection('contestInstructors').get({ source: 'server' })]);
+    const [vts, vcfg, inst, wins] = await Promise.all([db.collection('contestVoters').get({ source: 'server' }), db.collection('contestConfig').doc('vote').get({ source: 'server' }), db.collection('contestInstructors').get({ source: 'server' }), db.collection('contestWinners').get({ source: 'server' })]);
+    takeWinners(wins);
     if (inst.empty) throw new Error('רשימת המרקידים לא נטענה');
     instructors = inst.docs.map(x => ({ phone: x.id, ...x.data() })).sort((a, b) => a.name.localeCompare(b.name, 'he'));
     if (vcfg.exists) voteCfg = { open: false, clips: {}, ...vcfg.data() };
@@ -536,7 +547,9 @@ $('draw').onclick = async () => {
   if (!pool.length) { tellUser(all.length ? 'כל המשתתפים כבר זכו. אפשר לנקות את רשימת הזוכים ולהגריל שוב.' : 'עדיין אין מצביעים שמשתתפים בהגרלה.'); return; }
   let of = pool.length;
   openDrawShow({ pool, test: !!voteCfg.testing, onWinner: w => {
-    setWinners([...getWinners(), { name: w.name || '', city: w.city || '', phone: w.phone, email: w.email || '', of: of--, at: new Date().toISOString() }]);
+    const x = { name: w.name || '', city: w.city || '', email: w.email || '', of: of--, at: new Date().toISOString() };
+    setWinners([...localWinners(), { ...x, phone: w.phone }]);
+    if (!voteCfg.testing) db.collection('contestWinners').doc(w.phone).set(x).catch(e => status('הזוכה נשמר רק במחשב הזה: ' + e.message));
     renderWinners();
   } });
 };

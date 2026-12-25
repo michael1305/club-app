@@ -346,5 +346,12 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
   check('iPhone: screens inside the office frame do not add the room twice', ['admin', 'mailing', 'site-admin', 'contest-admin'].every(f => read(f + '.html').includes("classList.add('framed')")) && read('safe-top.css').includes('html.framed { --safe-top: 0px; }'));
   check('office: the top bar has a back button', read('office.html').includes('id="btn-back"')); }
 
+// --- 2026-12-25: the prize draw opens from a link without a sign-in: the key is checked first, and only names go out ---
+{ const w = read('contest-api/src/index.js'), f = w.slice(w.indexOf('async function contestDraw('), w.indexOf("const MICROPAY_LIST = '")), i = rulesCode.indexOf('match /contestWinners/'), r = rulesCode.slice(i, rulesCode.indexOf('\n    }', i)), page = read('draw.html');
+  check('draw link: closed without a long key, tries are limited, and the key is checked before anything is read', f.indexOf('want.length < 32') > 0 && f.indexOf('hitIp(') > f.indexOf('want.length < 32') && f.indexOf('safeEqual(got, want)') > f.indexOf('hitIp(') && f.indexOf('drawAll(ctx') > f.indexOf('safeEqual(got, want)'));
+  check('draw link: the answer holds a name and a town only', f.includes('({ trial, winner: { name: cleanText(w.name, 80), city: cleanText(w.city, 60) } })') && (f.match(/return /g) || []).length === 3);
+  check('draw link: the key is never in a tracked file and leaves the address bar', !/DRAW_KEY\s*=\s*['"]|#k=[A-Za-z0-9_-]{20,}/.test(w + page + read('contest-admin.html')) && page.includes("history.replaceState(null, '', location.pathname)") && !/innerHTML/.test(page));
+  check('rules: prize winners are closed to the public and never rewritten', i > 0 && r.includes('allow read: if contestBot() || contestAdmin();') && r.includes('allow create: if (contestBot() || contestAdmin())') && r.includes('allow update: if false;') && r.includes('allow delete: if contestAdmin();') && (r.match(/allow /g) || []).length === 4); }
+
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll security checks passed');
 process.exit(failed ? 1 : 0);

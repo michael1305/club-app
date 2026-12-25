@@ -710,6 +710,21 @@ service cloud.firestore {
             && request.resource.data.picks.keys().hasOnly(['circle', 'couple', 'line'])));
       allow delete: if contestAdmin();
     }
+    // Winners of the prize draw, doc id = phone. Drawn by the Worker (draw.html) or in the back office.
+    match /contestWinners/{phone} {
+      allow read: if contestBot() || contestAdmin();
+      allow create: if (contestBot() || contestAdmin())
+        && phone.matches('^05[0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['name', 'city', 'email', 'of', 'at', 'rid'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.city is string && request.resource.data.city.size() <= 60
+        && request.resource.data.email is string && request.resource.data.email.size() <= 120
+        && request.resource.data.of is int
+        && request.resource.data.at is string && request.resource.data.at.size() <= 40
+        && (!('rid' in request.resource.data) || (request.resource.data.rid is string && request.resource.data.rid.matches('^[0-9a-f]{32}$')));
+      allow update: if false;
+      allow delete: if contestAdmin();
+    }
     // Test phones for the vote: no real SMS (code shown on screen), votes marked test.
     match /contestVoteTesters/{phone} {
       allow read: if contestBot() || contestAdmin();
