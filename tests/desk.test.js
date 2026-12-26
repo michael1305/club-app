@@ -10,7 +10,7 @@ const fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (phone, dom = 'club-staff.local') => 'h.' + b64({ email: 's' + phone + '-abc123@' + dom }) + '.sig';
 const doorKey = id => crypto.createHash('sha256').update('door:' + id).digest('hex').slice(0, 24);
-const DESK = '0500000001', OFF = '0500000002', DOOR = '0500000003', FULL = '0500000004', GONE = '0500000005', SCAN = '0500000006', CLUB = '0500000007';
+const DESK = '0500000001', OFF = '0500000002', DOOR = '0500000003', FULL = '0500000004', GONE = '0500000005', SCAN = '0500000006', CLUB = '0500000007', CONT = '0500000008', GUESTS = '0500000009', ODD = '0500000010', NOROLE = '0500000011';
 let sent = [], db, ver, conflictOnce, dropAnswer, counts;
 const put = (p, o) => { db[p] = { o, t: 't' + ++ver }; };
 function reset() {
@@ -19,6 +19,7 @@ function reset() {
   put('staff/' + DESK, { name: 'דנה', role: 'desk', activeUntil: soon });
   put('staff/' + OFF, { name: 'כבוי', role: 'desk', activeUntil: new Date(Date.now() - 1000).toISOString() });
   put('staff/' + SCAN, { name: 'רון', role: 'deskscan', activeUntil: soon });
+  put('staff/' + CONT, { name: 'תוכן', role: 'content' }); put('staff/' + GUESTS, { name: 'אורחים', role: 'guests' }); put('staff/' + ODD, { name: 'ריק', role: '' }); put('staff/' + NOROLE, { name: 'ותיק' });
   put('staff/' + CLUB, { name: 'קבועה', role: 'club' });
   put('staff/' + DOOR, { name: 'סורק', role: 'door', activeUntil: soon });
   put('staff/' + FULL, { name: 'מלא', role: 'admin' });
@@ -77,7 +78,7 @@ global.fetch = async (url, o = {}) => {
 
   await t('nobody, a stranger, other roles and a switched-off worker get nothing', async () => {
     const before = JSON.stringify(db);
-    for (const [tok, s] of [['', 401], ['abc', 401], [jwt(DESK, 'gmail.com'), 403], [jwt(GONE), 403], [jwt(OFF), 403], [jwt(DOOR), 403], [jwt(FULL), 403], ['h.' + b64({ email: 's' + DESK + '-abc123@club-staff.local' }) + '.forged', 401]])
+    for (const [tok, s] of [['', 401], ['abc', 401], [jwt(DESK, 'gmail.com'), 403], [jwt(GONE), 403], [jwt(OFF), 403], [jwt(DOOR), 403], [jwt(CONT), 403], [jwt(GUESTS), 403], [jwt(ODD), 403], ['h.' + b64({ email: 's' + DESK + '-abc123@club-staff.local' }) + '.forged', 401]])
       for (const act of ['hello', 'open', 'view', 'enter', 'sell', 'move', 'code', 'add', 'card', 'linked', 'zzz']) assert.strictEqual((await run({ act, id: 'mem1', first: 'אא', last: 'בב', phone: '0529999999' }, tok)).s, s, tok + act);
     assert.strictEqual(JSON.stringify(db), before);
   });
@@ -150,6 +151,7 @@ global.fetch = async (url, o = {}) => {
       for (const o of [{}, { done: true }]) assert.strictEqual((await run({ act: 'card', ticket: v.ticket, sale, ...o })).s, 409); assert.strictEqual(db['members/mem2'].o.nfcTag, null); }
   });
   await t('regular club staff use the same screen, with no time limit, under their own label', async () => {
+    for (const x of [FULL, NOROLE]) { const f = (await run({ act: 'hello' }, jwt(x))).b; assert.strictEqual(f.quick, true); assert.strictEqual(f.sell, true); }
     const h = (await run({ act: 'hello' }, jwt(CLUB))).b; assert.strictEqual(h.quick, true); assert.strictEqual(h.sell, true); assert.strictEqual((await run({ act: 'hello' })).b.quick, false);
     const v = (await run({ act: 'open', door: doorKey('mem1') }, jwt(CLUB))).b, id = rid(); assert.strictEqual((await run({ act: 'enter', kind: 'single', ticket: v.ticket, rid: id }, jwt(CLUB))).b.balance, 2);
     assert.strictEqual(db['checkins/k' + id].o.terminal, 'כניסה מהירה: קבועה');

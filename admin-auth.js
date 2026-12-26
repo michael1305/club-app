@@ -203,7 +203,7 @@ function requireAdmin(onReady) {
                 const pages = _ROLE_PAGES[staffRole];
                 if (pages && !pages.test(location.pathname) && !(staffMailing && /\/mailing\.html$/.test(location.pathname))) { location.replace(staffRole === 'guests' ? 'guest.html' : staffRole.startsWith('desk') ? 'desk.html' : 'office.html'); return; }
                 document.documentElement.classList.toggle('guests-only', staffRole === 'guests');
-                document.documentElement.classList.toggle('club-staff', staffRole === 'club');   // shows the way to the quick entry screen
+                document.documentElement.classList.toggle('club-staff', staffRole === 'club' || staffRole === 'admin');   // shows the way to the quick entry screen
                 document.documentElement.classList.toggle('door-only', staffRole === 'door');
             }
             else if (!_PASSWORD_UIDS.includes(user.uid)) {   // an old password login, possibly still open on this device

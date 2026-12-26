@@ -732,7 +732,8 @@ async function deskStaff(req) {
   if (r.status === 403 || r.status === 404) throw new HttpError(403, 'המספר הזה כבר לא ברשימת הצוות');
   if (!r.ok) throw new Error('desk staff: ' + r.status);
   const st = docData(await r.json()), until = Date.parse(st.activeUntil || '') || 0;
-  const quick = st.role === 'club';   // regular club staff on the same screen ("כניסה מהירה"): they may do all this in admin.html too, so no time limit
+  const role = st.role === undefined ? 'admin' : st.role;   // no role = full access, as in firestore.rules
+  const quick = role === 'club' || role === 'admin';   // regular staff on the same screen ("כניסה מהירה"): they may do all this in admin.html too, so no time limit
   if (!quick && st.role !== 'desk' && st.role !== 'deskscan') throw new HttpError(403, 'העמוד הזה פתוח רק לצוות זמני');
   if (!quick && until <= Date.now()) throw new HttpError(403, 'הגישה כבויה כרגע. האחראי צריך לסמן ✓ ברשימת הצוות');
   return { phone, until: quick ? 0 : until, quick, sell: st.role === 'desk' || quick, name: cleanText(st.name, 60) || 'ללא שם' };
