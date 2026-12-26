@@ -1711,7 +1711,7 @@ function startNfc() {
             if (ac.signal.aborted) return;
             const serial = event.serialNumber;
             const now = Date.now();
-            if (serial != null && serial === _lastNfcSerial && now - _lastNfcSerialTs < 8000) {
+            if (serial != null && serial === _lastNfcSerial && now - _lastNfcSerialTs < 5000) {
                 // Same card again within 8 s: not counted twice - but say so instead of looking frozen
                 if (now - (_lastNfcDupToast || 0) > 2500) { _lastNfcDupToast = now; showToast('הכרטיס הזה נסרק לפני רגע - המתן כמה שניות לסריקה חוזרת'); }
                 return;
@@ -1839,7 +1839,7 @@ function _startNfcNative(nfc) {
             const tag = (ev && ev.tag) || {};
             const serial = _nfcSerial(tag.id);
             const now = Date.now();
-            if (serial != null && serial === _lastNfcSerial && now - _lastNfcSerialTs < 8000) {
+            if (serial != null && serial === _lastNfcSerial && now - _lastNfcSerialTs < 5000) {
                 if (now - (_lastNfcDupToast || 0) > 2500) { _lastNfcDupToast = now; showToast('הכרטיס הזה נסרק לפני רגע - המתן כמה שניות לסריקה חוזרת'); }
                 return;
             }
