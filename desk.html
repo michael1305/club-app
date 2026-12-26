@@ -43,9 +43,9 @@
         .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
         .tabs button { min-height: 54px; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); font-size: 1.15rem; font-weight: 800; cursor: pointer; }
         .tabs button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
-        #cam { height: 44vh; min-height: 240px; border-radius: 16px; background: #000; overflow: hidden; }
+        #cam { height: 36vh; min-height: 200px; border-radius: 16px; background: #000; overflow: hidden; }
         video { display: block; width: 100%; height: 100%; object-fit: cover; }
-        #nfc { display: grid; place-items: center; height: 44vh; min-height: 240px; border-radius: 16px; background: #faf7f1; font-size: 5rem; }
+        #nfc { display: grid; place-items: center; height: 36vh; min-height: 200px; border-radius: 16px; background: #faf7f1; font-size: 5rem; }
         #scan-msg { text-align: center; font-size: 1.1rem; color: var(--ink); }
         .link { display: block; margin: 4px auto 0; min-height: 48px; padding: 8px 14px; border: 0; background: none; color: var(--muted); font-size: 1rem; text-decoration: underline; cursor: pointer; }
     </style>
@@ -86,7 +86,7 @@
                     <button class="b" type="button" id="new-cancel">ביטול</button>
                 </form>
             </section>
-            <button class="link" id="phone-btn" type="button">לחבר אין קוד או כרטיס?</button>
+            <button class="b" id="phone-btn" type="button">🔎 חבר קיים בלי כרטיס (לפי טלפון)</button>
             <form class="card" id="phone-form" hidden>
                 <label for="p-phone" style="margin-top:0">מספר הטלפון של החבר</label>
                 <input type="text" id="p-phone" inputmode="tel" maxlength="20" dir="ltr" autocomplete="off" required>
@@ -102,31 +102,32 @@
                 <p class="note" id="m-note" hidden></p>
             </section>
             <section class="card" id="c-card" hidden>
-                <h2 id="card-title">שיוך כרטיס NFC</h2>
-                <p class="hint" id="card-msg" role="status">לחבר אין כרטיס משויך. לא חובה.</p>
-                <button class="b green" id="card-go" type="button">📱 שיוך כרטיס</button>
+                <h2>לשייך כרטיס NFC?</h2>
+                <p class="hint" id="card-msg" role="status">לחבר אין כרטיס משויך.</p>
+                <button class="b green" id="card-go" type="button">📱 כן, לשייך כרטיס</button>
                 <button class="b" id="card-skip" type="button">לא צריך כרטיס</button>
                 <button class="b" id="card-stop" type="button" hidden>ביטול</button>
             </section>
             <section class="card" id="c-enter">
-                <h2 id="enter-title">כניסה</h2>
+                <h2>נכנסים עכשיו?</h2>
                 <div class="two">
                     <button class="b green" type="button" data-enter="single">יחיד<br>(כניסה אחת)</button>
                     <button class="b green" type="button" data-enter="couple">זוג<br>(2 כניסות)</button>
                 </div>
-                <button class="b" id="skip-btn" type="button" hidden>לא נכנסים עכשיו<br>(רק קנו כרטיסייה)</button>
+                <button class="b" id="skip-btn" type="button">לא נכנסים</button>
+                <button class="link" id="sell-btn" type="button">💳 רכישת כרטיסייה</button>
+                <button class="link" id="link-btn" type="button">📱 שיוך כרטיס NFC</button>
             </section>
             <section class="card" id="c-sell" hidden>
-                <button class="b" id="sell-btn" type="button" style="margin-top:0">💳 רכישת כרטיסייה</button>
-                <div id="sell-box" hidden>
-                    <h2>שלב 1: איך שולם?</h2>
+                <div>
+                    <h2>רכישת כרטיסייה: איך שולם?</h2>
                     <p class="hint" id="sell-text" style="margin:0"></p>
                     <label class="check"><input type="checkbox" id="sell-invoice"> מעוניין בחשבונית</label>
                     <div class="two">
                         <button class="b red" type="button" data-sell="cash">שולם במזומן</button>
                         <button class="b red" type="button" data-sell="credit">שולם באשראי</button>
                     </div>
-                    <button class="link" id="sell-cancel" type="button">ביטול הרכישה</button>
+                    <button class="b" id="sell-cancel" type="button">לא קונים עכשיו</button>
                 </div>
             </section>
             <button class="b" id="next-btn" type="button">→ לחבר הבא</button>
@@ -170,8 +171,11 @@
                 for (;;) {
                     try {
                         const v = await call(send);
-                        if (data.act === 'sell') { sale = send.rid; cardStep = !v.card; }
-                        show(v, doneText, data.act === 'sell' ? cardStep ? 2 : 3 : data.act === 'card' && step === 2 ? 3 : 0);
+                        const mayLink = !v.card && (quick || data.act === 'sell');
+                        if (data.act === 'open' || data.act === 'add') { typed = data.phone !== undefined; sale = ''; asked = false; }
+                        if (data.act === 'sell') sale = send.rid;
+                        // A scanned member goes straight to the entry. Found by phone or just added, and has no card: first the card
+                        show(v, doneText, data.act === 'enter' ? 0 : data.act === 'card' ? 3 : data.act !== 'sell' && v.balance < 1 ? 1 : typed && mayLink && !asked ? 2 : 3);
                         return true;
                     }
                     catch (e) {
@@ -179,7 +183,7 @@
                         if (!e.lost) await tellUser(e.message);
                         if (e.status === 401 || e.status === 403) { location.reload(); return false; }
                         if (e.status === 410) next();
-                        else if (member && data.ticket) { const at = step > 1 ? step : 0; try { show(await call({ act: 'view', ticket: member.ticket }), '', at); } catch (x) { next(); } }
+                        else if (member && data.ticket) { const at = step; try { show(await call({ act: 'view', ticket: member.ticket }), '', at); } catch (x) { next(); } }
                         if (!member) scan();
                         return false;
                     }
@@ -189,22 +193,20 @@
         const entries = n => n === 1 ? 'כניסה אחת' : n + ' כניסות';
 
         function say(text) { $('done').textContent = text || ''; $('done').hidden = !text; }
-        // A sale has its steps, one on the screen at a time, so none is skipped: 1 = how it was paid, 2 = a new card (only for a member
-        // who has none), 3 = the entry (one, two or none). 0 = no sale
-        let step = 0, sale = '', cardStep = false, quick = false;   // quick: regular club staff, who may link a card without a sale too
+        // One question on the screen at a time: 1 = a purchase, 2 = a new card, 3 = the entry (one, two or none), 0 = nothing more to ask
+        // sale: the purchase just made; typed: not scanned; asked: the card question was already answered
+        let step = 0, sale = '', typed = false, asked = false, quick = false;   // quick: regular club staff, who may link a card without a sale too
         function setStep(n) {
             const v = member, mayEnter = !v.free && v.balance > 0;
-            step = n === 3 && !mayEnter ? 0 : n;
-            $('c-enter').hidden = !mayEnter || step === 1 || step === 2;
-            $('c-card').hidden = !(step === 2 || step === 0 && quick && !v.card);
-            $('card-title').textContent = (step === 2 ? 'שלב 2 מתוך 3: ' : '') + 'שיוך כרטיס NFC';
-            $('card-skip').hidden = step !== 2;
+            step = v.free || n === 3 && !mayEnter || n === 1 && !maySell ? 0 : n;
+            if (step === 2) asked = true;
+            $('c-enter').hidden = step !== 3;
+            $('c-card').hidden = step !== 2;
+            $('sell-btn').hidden = !maySell || !!sale;
+            $('link-btn').hidden = !!v.card || !(quick || sale);
             $('m-card').hidden = !maySell || !v.card;
-            $('enter-title').textContent = step === 3 ? (cardStep ? 'שלב 3 מתוך 3' : 'שלב 2 מתוך 2') + ': כמה נכנסים?' : 'כניסה';
-            $('skip-btn').hidden = step !== 3;
             $('skip-btn').classList.toggle('red', !!v.before);   // already in tonight: most likely they only bought a card
-            $('c-sell').hidden = !maySell || step > 1;
-            $('sell-box').hidden = step !== 1; $('sell-btn').hidden = step === 1;
+            $('c-sell').hidden = step !== 1;
             $('next-btn').hidden = step > 0;
             scrollTo(0, 0);
         }
@@ -221,7 +223,7 @@
                 : v.before ? 'כבר נרשמה כניסה הערב בשעה ' + v.before.at + (v.before.couple ? ' (זוג)' : '') + '.'
                 : v.balance < 1 ? maySell ? 'אין כניסות בכרטיס. צריך לרכוש כרטיסייה.' : 'אין כניסות בכרטיס. צריך להפנות את החבר למי שמוכר כרטיסיות.' : '';
             $('m-note').textContent = note;
-            $('m-note').hidden = !note || !!doneText && !(at > 1 && v.before);   // after a sale: say that they are already in
+            $('m-note').hidden = !note || !!doneText && !(at === 3 && v.before);   // after a sale: say that they are already in
             document.querySelector('[data-enter=couple]').hidden = v.balance < 2;
             $('sell-text').textContent = v.price > 0 ? v.size + ' כניסות, לתשלום: ₪' + v.price : 'לא הוגדר מחיר לכרטיסייה. צריך לפנות לצוות הקבוע.';
             document.querySelectorAll('[data-sell]').forEach(b => { b.hidden = !(v.price > 0); });
@@ -393,22 +395,24 @@
             if (busy) return;
             if (!canWrite()) { tellUser('הטלפון הזה לא יכול לכתוב כרטיסים. צריך טלפון אנדרואיד עם Chrome.'); return; }
             busy = true;
-            if (step !== 2) sale = newRid();
-            const ticket = member.ticket, ui = on => { $('card-go').hidden = on; $('card-skip').hidden = on || step !== 2; $('card-stop').hidden = !on; };
+            const ticket = member.ticket, id = sale || newRid(), ui = on => { $('card-go').hidden = on; $('card-skip').hidden = on; $('card-stop').hidden = !on; };
             let written = false;
             say(''); ui(true); $('card-msg').textContent = 'רגע...';
             try {
-                const { write: url } = await call({ act: 'card', ticket, sale });
+                const { write: url } = await call({ act: 'card', ticket, sale: id });
                 $('card-msg').textContent = 'צריך להצמיד כרטיס חדש וריק לגב הטלפון, ולהחזיק.';
                 await writeCard(url);
                 written = true;
             } catch (e) { if (e.message) await tellUser(e.message); }
-            finally { busy = false; ui(false); $('card-msg').textContent = 'לחבר אין כרטיס משויך. לא חובה.'; }
-            if (written) act({ act: 'card', done: true, ticket, sale }, 'הכרטיס שויך לחבר ✓');
+            finally { busy = false; ui(false); $('card-msg').textContent = 'לחבר אין כרטיס משויך.'; }
+            if (written) act({ act: 'card', done: true, ticket, sale: id }, 'הכרטיס שויך לחבר ✓');
         }
         $('card-go').addEventListener('click', newCard);
         $('card-stop').addEventListener('click', () => { if (write) write.bad(new Error('')); });
-        $('card-skip').addEventListener('click', () => { say(''); setStep(3); });
+        // After the card, or without it: the entry, or the next member when there is nothing to enter with
+        const toEntry = () => { say(''); if (member.balance > 0) setStep(3); else next(); };
+        $('card-skip').addEventListener('click', toEntry);
+        $('link-btn').addEventListener('click', () => { say(''); setStep(2); });
 
         // ---------- buttons ----------
         $('t-qr').addEventListener('click', () => scan('qr'));
@@ -450,8 +454,8 @@
             act({ act: 'enter', kind, ticket: v.ticket, again: !!v.before }, kind === 'couple' ? 'נרשמה כניסה לזוג ✓' : 'נרשמה כניסה ✓');
         }));
         $('sell-btn').addEventListener('click', () => { say(''); setStep(1); });
-        $('sell-cancel').addEventListener('click', () => setStep(0));
-        $('skip-btn').addEventListener('click', async () => { if (member.before || await askYes('לסיים בלי לרשום כניסה?\n\nהכרטיסייה נשמרה, וכל הכניסות נשארות לפעם הבאה.', 'כן, לסיים')) next(); });
+        $('sell-cancel').addEventListener('click', () => { if (typed && !asked && quick && !member.card) setStep(2); else toEntry(); });
+        $('skip-btn').addEventListener('click', async () => { if (!sale || member.before || await askYes('לסיים בלי לרשום כניסה?\n\nהכרטיסייה נשמרה, וכל הכניסות נשארות לפעם הבאה.', 'כן, לסיים')) next(); });
         document.querySelectorAll('[data-sell]').forEach(b => b.addEventListener('click', async () => {
             const method = b.dataset.sell, v = member;
             if (!(await askYes('התקבלו ₪' + v.price + (method === 'cash' ? ' במזומן' : ' באשראי') + ' מ' + v.name + '?\nיתווספו ' + v.size + ' כניסות.', 'כן, התקבל'))) return;
