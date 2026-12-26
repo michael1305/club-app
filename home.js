@@ -261,7 +261,7 @@
         try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* none */ }
         const mine = !!id && c.id === id;
         showFab(mine && c.staff, mine ? c.role : '', c.active);   // the last answer, until the server answers (the page itself checks again)
-        if (!id || mine && c.at && !['door', 'desk', 'deskscan'].includes(c.role) && Date.now() - c.at < 600e3) return;   // a scanner is asked each time (switched on/off)
+        if (!id || mine && c.staff && c.at && !['door', 'desk', 'deskscan'].includes(c.role) && Date.now() - c.at < 600e3) return;   // asked each time: a scanner (switched on/off), and whoever is not on the staff (may have just been added)
         try {
             const r = await fetch('https://club-contest-api.contest-api.workers.dev/api/staff/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId: id }) });
             if (!r.ok) return;
