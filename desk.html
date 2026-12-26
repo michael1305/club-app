@@ -86,7 +86,7 @@
                     <button class="b" type="button" id="new-cancel">ביטול</button>
                 </form>
             </section>
-            <button class="b" id="phone-btn" type="button">🔎 חבר קיים בלי כרטיס (לפי טלפון)</button>
+            <button class="link" id="phone-btn" type="button">לחבר אין קוד או כרטיס?</button>
             <form class="card" id="phone-form" hidden>
                 <label for="p-phone" style="margin-top:0">מספר הטלפון של החבר</label>
                 <input type="text" id="p-phone" inputmode="tel" maxlength="20" dir="ltr" autocomplete="off" required>
@@ -98,7 +98,6 @@
         <div id="s-member" hidden>
             <section class="card">
                 <div class="who"><img id="m-photo" alt="" hidden><div><b id="m-name"></b><span class="bal" id="m-bal"></span></div></div>
-                <p class="hint" id="m-card" hidden>📱 כרטיס NFC משויך ✓</p>
                 <p class="note" id="m-note" hidden></p>
             </section>
             <section class="card" id="c-card" hidden>
@@ -116,7 +115,6 @@
                 </div>
                 <button class="b" id="skip-btn" type="button">לא נכנסים</button>
                 <button class="link" id="sell-btn" type="button">💳 רכישת כרטיסייה</button>
-                <button class="link" id="link-btn" type="button">📱 שיוך כרטיס NFC</button>
             </section>
             <section class="card" id="c-sell" hidden>
                 <div>
@@ -203,8 +201,6 @@
             $('c-enter').hidden = step !== 3;
             $('c-card').hidden = step !== 2;
             $('sell-btn').hidden = !maySell || !!sale;
-            $('link-btn').hidden = !!v.card || !(quick || sale);
-            $('m-card').hidden = !maySell || !v.card;
             $('skip-btn').classList.toggle('red', !!v.before);   // already in tonight: most likely they only bought a card
             $('c-sell').hidden = step !== 1;
             $('next-btn').hidden = step > 0;
@@ -235,7 +231,7 @@
             member = null;
             say('');
             $('m-photo').removeAttribute('src'); $('m-name').textContent = '';
-            $('phone-form').reset(); $('new-form').reset(); $('n-birth-text').dispatchEvent(new Event('input')); $('n-city').dispatchEvent(new Event('input')); codeStep(false); $('new-form').hidden = $('phone-form').hidden = true; $('new-btn').hidden = $('phone-btn').hidden = $('c-scan').hidden = false; $('c-new').hidden = !maySell;
+            $('phone-form').reset(); $('new-form').reset(); $('n-birth-text').dispatchEvent(new Event('input')); $('n-city').dispatchEvent(new Event('input')); codeStep(false); $('new-form').hidden = $('phone-form').hidden = true; $('new-btn').hidden = $('c-scan').hidden = false; $('phone-btn').hidden = quick; $('c-new').hidden = !maySell;
             $('s-member').hidden = true; $('s-scan').hidden = false;
             scrollTo(0, 0);
             scan();
@@ -412,7 +408,6 @@
         // After the card, or without it: the entry, or the next member when there is nothing to enter with
         const toEntry = () => { say(''); if (member.balance > 0) setStep(3); else next(); };
         $('card-skip').addEventListener('click', toEntry);
-        $('link-btn').addEventListener('click', () => { say(''); setStep(2); });
 
         // ---------- buttons ----------
         $('t-qr').addEventListener('click', () => scan('qr'));
@@ -470,7 +465,7 @@
                 if (quick) { $('title').textContent = document.title = 'כניסה מהירה'; $('back').href = 'admin.html'; $('back').textContent = '→ למועדון'; }
                 else $('until').textContent = 'עד ' + new Date(h.until).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
                 maySell = h.sell === true;
-                $('c-new').hidden = !maySell;
+                $('c-new').hidden = !maySell; $('phone-btn').hidden = quick;   // regular staff find a member by name in the club screen
                 $('main').hidden = false;
                 scan();
             } catch (e) { $('blocked-msg').textContent = e.message; $('blocked').hidden = false; }
