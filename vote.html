@@ -14,7 +14,7 @@
       var k = localStorage.key(i);
       if (k && k.indexOf('vote_state_') === 0) { var s = JSON.parse(localStorage.getItem(k) || '{}'); if (s && (s.token || s.voted)) return; }
     }
-    location.replace('register.html?next=vote' + (q.has('test') ? '&test=1' : ''));
+    window.GO_JOIN = 'register.html?next=vote' + (q.has('test') ? '&test=1' : '');   // after the settings: not when the voting is over
   } catch (e) { /* storage blocked: the server still checks membership */ }
 })();
 </script>
@@ -235,8 +235,8 @@
       <div class="prize">🎁 בין כל המצביעים יוגרל פרס יקר ערך<br><small style="font-weight:600">בכפוף ל<a href="contest-rules.html" style="color:var(--gold)">תקנון</a></small></div>
     </div>
     <div id="closed-note" class="card" style="text-align:center" hidden>
-      <b class="gold display" style="font-size:22px">ההצבעה תיפתח בקרוב</b>
-      <p class="muted" style="margin:6px 0 0">כדאי לשמור את הקישור ולחזור אלינו בהמשך.</p>
+      <b class="gold display" style="font-size:22px">ההצבעה הסתיימה</b>
+      <p class="muted" style="margin:6px 0 0">תודה לכל המצביעים! התוצאות יוכרזו בערב המצעד.</p>
     </div>
     <p class="testing-note prize" hidden>🧪 שלב בדיקות: ההצבעות עכשיו הן לניסיון בלבד</p>
     <button id="go-howto" class="btn">להצבעה ←</button>
@@ -730,6 +730,7 @@ $('player-x').onclick = stopClip;
 // ---- start ----
 (async () => {
   await loadSettings();
+  if (window.GO_JOIN && (voteOpen || TEST || round === null)) { location.replace(window.GO_JOIN); return; }
   // test phones: always walk the whole flow again (no SMS is sent to them anyway)
   const newRound = round !== null && round !== (S.round || '');   // results were cleared: forget the old vote
   if (S.test || testing || newRound) { S = { round: round === null ? S.round : round, name: S.name, phone: S.phone, email: S.email || '', city: S.city, token: '', picks: { circle: [], couple: [], line: [] }, voted: false }; keep(); }

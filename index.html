@@ -183,6 +183,20 @@
         .cw-enter svg { width: 30px; height: 30px; fill: #fff; stroke: none; }
         .contest-banner { margin: 12px 12px 0; display: flex; align-items: center; gap: 12px; background: var(--red); color: #fff; text-decoration: none; border-radius: 18px; padding: 14px 16px; }
         .contest-banner .cb-ico { width: 30px; height: 30px; color: var(--gold-soft); flex: none; }
+        .contest-banner[hidden], .parade[hidden] { display: none; }
+        /* The parade evening (home.js showParade): takes the red strip's place once the voting is closed */
+        .parade { margin: 12px 12px 0; border-radius: 20px; overflow: hidden; color: #fff; border: 1.5px solid var(--gold); box-shadow: 0 10px 26px rgba(0,0,0,.18);
+            background: radial-gradient(70% 90% at 100% 0, rgba(255,205,100,.42), transparent 62%), radial-gradient(60% 80% at 0 0, rgba(255,205,100,.28), transparent 60%), linear-gradient(180deg, #0b1838, #060c1e); }
+        .pr-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; width: 100%; padding: 14px 14px 12px; background: none; border: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+        .pr-main img { width: 104px; height: 104px; flex: none; }
+        .pr-text { flex: 1 1 11.5em; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+        .pr-text b { font-size: 1.4rem; font-weight: 800; line-height: 1.15; color: #f6cf6e; }
+        .pr-date { font-size: 1.1rem; font-weight: 700; }
+        .pr-place { font-size: .92rem; opacity: .9; }
+        .pr-left { margin-top: 4px; background: linear-gradient(90deg, #c9932f, #f6d683, #c9932f); color: #1b1304; border-radius: 999px; padding: 2px 14px; font-size: .95rem; font-weight: 800; }
+        .pr-btns { display: flex; border-top: 1px solid rgba(201,162,74,.5); }
+        .pr-btns > * { flex: 1; min-height: 46px; padding: 8px 6px; display: flex; align-items: center; justify-content: center; gap: 6px; background: none; border: none; color: #f6e3b4; font: inherit; font-weight: 700; text-decoration: none; text-align: center; cursor: pointer; }
+        .pr-btns > * + * { border-inline-start: 1px solid rgba(201,162,74,.5); }
         .cb-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
         .cb-text b { font-size: 1.08rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one line: home.js shrinks it to fit */
         .cb-text small { opacity: .85; font-size: .85rem; }
@@ -513,6 +527,7 @@
             <span class="cb-text"><b>מצעד הריקודים פתוח להצבעה</b><small>לבחירת הריקודים האהובים עליך</small></span>
             <span class="cb-arrow">‹</span>
         </a>
+        <section class="parade" id="parade" data-no-i18n hidden></section>
 
         <!-- Radio HaRokdim, sound only (radio.js). For now only staff see it (home.js showFab), by the owner's decision of 2026-12-25 -->
         <button type="button" class="radio-btn" id="btn-radio" aria-pressed="false" hidden><span class="rd-ico"></span><span class="cb-text"><b>📻 רדיו רוקדים</b><small></small></span></button>
@@ -796,7 +811,7 @@
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="push-client.js?v=3"></script>
     <script src="keyboard.js?v=3"></script>
-    <script src="home.js?v=105"></script>
+    <script src="home.js?v=106"></script>
     <script src="radio.js?v=1"></script>
     <script src="seen.js?v=2"></script>
 </body>

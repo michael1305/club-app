@@ -261,7 +261,7 @@ async function voteSendOtp(ctx, req, b) {
   const tester = await isTester(ctx, phone);
   // preview (vote.html?test=1): a real SMS before voting opens, so the owner can try the whole flow; sending the vote stays blocked
   const st = await voteState(ctx);
-  if (!tester && !b.preview && !st.open) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
+  if (!tester && !b.preview && !st.open) throw new HttpError(403, 'ההצבעה סגורה');
   if (!tester && !(await ctx.fsGet('phones/' + phone))) throw new HttpError(412, 'המספר הזה עדיין לא רשום במועדון. ההצבעה לחברי מועדון בלבד — ההצטרפות חינם ולוקחת דקה.');
   const voter = await ctx.fsGet('contestVoters/' + phone);
   if (!tester && !st.testing && hasVoted(voter)) throw new HttpError(409, 'כבר הצבעת מהמספר הזה — תודה! נתראה במצעד');
@@ -317,7 +317,7 @@ async function voteMember(ctx, b) {
   const voter = (await ctx.fsGet('contestVoters/' + phone)) || {};
   const st = await voteState(ctx), test = tester || st.testing;
   if (!test && hasVoted(voter)) return { ...details, token: await ctx.makeToken(phone, 'v'), voted: true, picks: voter.picks || null };
-  if (!tester && !b.preview && !st.open) throw new HttpError(403, 'ההצבעה עדיין לא נפתחה');
+  if (!tester && !b.preview && !st.open) throw new HttpError(403, 'ההצבעה סגורה');
   const city = details.city || cleanText(b.city || voter.city, 60);
   if (city.length < 2) return { ...details, needCity: true };
   await ctx.fsSet('contestVoters/' + phone, { name, city, email, verifiedAt: new Date().toISOString(), consent: CONSENT_TEXT, ...(test ? { test: true } : {}) });

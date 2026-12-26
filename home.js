@@ -493,7 +493,7 @@
         $('ev-strip').onclick = e => {
             const b = e.target.closest('[data-sp]'); if (!b) return;
             const x = list[Number(b.dataset.sp)];
-            if (x.pic) { openPic(x.pic, x.title); return; }
+            if (x.pic) { openPic(x.pic, x.title, x.image); return; }
             const s = upcoming().find(y => y.dow === x.dow);
             if (s && isoDay(s.date) === x.date) { openDay = x.dow; renderDays(); $('btn-dances').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
             else show('calendar'); // not this week yet: show it in the yearly calendar
@@ -503,7 +503,7 @@
 
     // An event without a link can open a picture on the whole screen (eventPics/{id}, set in the back office)
     const _pics = {};
-    async function openPic(id, title) {
+    async function openPic(id, title, small) {   // small: the event's little picture, when the big one is missing
         const box = $('ev-pic'), img = $('ev-pic-img'), st = $('ev-pic-st');
         img.hidden = true; img.removeAttribute('src'); img.alt = title; st.textContent = 'טוען...'; st.hidden = false;
         box.dataset.id = id; box.classList.add('open'); $('ev-pic-close').focus({ preventScroll: true });
@@ -517,7 +517,10 @@
             }
             if (box.dataset.id !== id) return;
             img.src = _pics[id]; img.hidden = false; st.hidden = true;
-        } catch (e) { if (box.dataset.id === id) st.textContent = 'שגיאה — נא לנסות שוב.'; }
+        } catch (e) {
+            if (box.dataset.id !== id) return;
+            if (small) { img.src = small; img.hidden = false; st.hidden = true; } else st.textContent = 'שגיאה — נא לנסות שוב.';
+        }
     }
     function closePic() {
         if (history.state && history.state.pic) history.back(); // popstate hides it
@@ -874,12 +877,51 @@
         addEventListener('resize', fit);
         fit();
     })();
+    // The voting is closed (contestConfig/vote, set in the back office) → the parade evening takes the red strip's place by itself,
+    // until the day after. The date and the big picture come from the contest line in the back office's upcoming events.
+    // The last answer stays on the phone, so the old strip does not flash on every opening.
+    const PARADE_AT = 'מרכז הספורט, אוניברסיטת ת״א';
+    let voteClosed = false, bannerOn = true;
+    try { voteClosed = localStorage.getItem('club_vote_closed') === '1'; } catch (e) { /* private mode */ }
+    function showParade() {
+        const strip = $('btn-contest'), box = $('parade'), today = isoDay(new Date());
+        const ours = voteClosed && /^vote\.html/.test(strip.getAttribute('href'));   // another strip written in the back office stays
+        if (voteClosed) SPECIALS.forEach(s => { if (s.kind === 'contest' && /^vote\.html/.test(s.url || '')) { s.url = undefined; s.place = PARADE_AT; } });
+        renderStrip();
+        const x = SPECIALS.filter(s => s.kind === 'contest' && s.date >= today).sort((a, b) => a.date < b.date ? -1 : 1)[0];
+        strip.hidden = !bannerOn || ours;
+        box.hidden = !(bannerOn && ours && x);
+        if (box.hidden) return;
+        const T = (he, en) => (window.I18N && window.I18N.en ? en : he);
+        const d = new Date(x.date + 'T12:00:00'), left = Math.round((d - new Date(today + 'T12:00:00')) / 864e5);
+        const day = T('יום ' + ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'][d.getDay()], d.toLocaleDateString('en', { weekday: 'long' }));
+        const s = SESSIONS.find(y => y.dow === 4);
+        box.innerHTML = '<button type="button" class="pr-main"><img src="contest-logo-2026.webp" alt=""><span class="pr-text"><b>' + T('מצעד ריקודי העם הארצי', 'The Annual Dance Contest Night') + '</b>' +
+            '<span class="pr-date">' + day + ' · ' + d.getDate() + '.' + (d.getMonth() + 1) + ' · 20:00</span>' +
+            '<span class="pr-place">' + T(PARADE_AT, 'Sports Center, Tel Aviv University') + '</span>' +
+            '<span class="pr-left">' + (left === 0 ? T('הערב!', 'Tonight!') : left === 1 ? T('מחר!', 'Tomorrow!') : left === 2 ? T('עוד יומיים', 'In 2 days') : T('עוד ' + left + ' ימים', 'In ' + left + ' days')) + '</span></span></button>' +
+            '<div class="pr-btns"><button type="button" class="pr-cal">' + ICO.cal + T('ליומן', 'Add to calendar') + '</button>' +
+            '<a href="' + esc(s.waze) + '" target="_blank" rel="noopener">' + ICO.nav + 'Waze</a></div>';
+        box.querySelector('.pr-main').onclick = () => { if (x.pic) openPic(x.pic, x.title, x.image); else show('calendar'); };
+        box.querySelector('.pr-cal').onclick = () => addToCalendar({ date: x.date, time: '20:00', mins: 315, title: T('מצעד ריקודי העם הארצי', 'The Annual Dance Contest Night'), place: PARADE_AT });
+    }
+    showParade();
+    (async () => {
+        try {
+            const r = await fetch('https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/contestConfig/vote?mask.fieldPaths=open', { cache: 'no-store' });
+            if (!r.ok) return;
+            const o = ((await r.json()).fields || {}).open, was = voteClosed;
+            voteClosed = !!o && o.booleanValue === false;
+            try { if (voteClosed) localStorage.setItem('club_vote_closed', '1'); else localStorage.removeItem('club_vote_closed'); } catch (e) { /* private mode */ }
+            if (voteClosed !== was) showParade();
+        } catch (e) { /* keep the last answer */ }
+    })();
     function applyAppConfig(c) {
         if (!c) return;
         const bn = c.banner;
         if (bn && typeof bn === 'object') {
             const el = $('btn-contest');
-            el.hidden = bn.show === false;
+            bannerOn = bn.show !== false;
             // English view: the English lines from the back office; empty = the Hebrew line (translated if known)
             const en = !!(window.I18N && window.I18N.en);
             const title = (en && str(bn.titleEn)) || str(bn.title), sub = (en && str(bn.subEn)) || str(bn.sub);
@@ -897,8 +939,9 @@
                 return { date: str(x.date), title: str(x.title), place: str(x.place), kind: look[0], ico: look[1], dow: onDanceNight ? wd : undefined, url: url || undefined, image, pic: /^[a-z0-9]{4,40}$/.test(str(x.pic)) ? str(x.pic) : undefined };
             });
             SPECIALS.splice(0, SPECIALS.length, ...list);
-            renderStrip(); renderDays();
+            renderDays();
         }
+        showParade();
     }
     (async () => {
         try {
