@@ -732,9 +732,10 @@ async function deskStaff(req) {
   if (r.status === 403 || r.status === 404) throw new HttpError(403, 'המספר הזה כבר לא ברשימת הצוות');
   if (!r.ok) throw new Error('desk staff: ' + r.status);
   const st = docData(await r.json()), until = Date.parse(st.activeUntil || '') || 0;
-  if (st.role !== 'desk' && st.role !== 'deskscan') throw new HttpError(403, 'העמוד הזה פתוח רק לצוות זמני');
-  if (until <= Date.now()) throw new HttpError(403, 'הגישה כבויה כרגע. האחראי צריך לסמן ✓ ברשימת הצוות');
-  return { phone, until, sell: st.role === 'desk', name: cleanText(st.name, 60) || 'ללא שם' };
+  const quick = st.role === 'club';   // regular club staff on the same screen ("כניסה מהירה"): they may do all this in admin.html too, so no time limit
+  if (!quick && st.role !== 'desk' && st.role !== 'deskscan') throw new HttpError(403, 'העמוד הזה פתוח רק לצוות זמני');
+  if (!quick && until <= Date.now()) throw new HttpError(403, 'הגישה כבויה כרגע. האחראי צריך לסמן ✓ ברשימת הצוות');
+  return { phone, until: quick ? 0 : until, quick, sell: st.role === 'desk' || quick, name: cleanText(st.name, 60) || 'ללא שם' };
 }
 // Encrypted, not only signed: the card id inside opens the member's whole card, so the page must not be able to read it
 async function deskCrypt(ctx) {
@@ -782,14 +783,29 @@ async function deskView(ctx, staff, id) {
   return {
     ticket: await deskTicket(ctx, staff, id), name: String(c.m.name || ''), photo: PHOTO_RE.test(c.m.photo || '') ? c.m.photo : '', balance: c.balance,
     shared: c.partner ? String(c.partner.name || '').trim().split(/\s+/)[0].slice(0, 40) : '', before: t ? { at: hhmmIL(t.timestamp), couple: t.entryType === 'couple' } : null,
-    free: Number(c.m.vipSlots) > 0 || Number(c.m.marathonSlots) > 0, price, size: DESK_CARD
+    free: Number(c.m.vipSlots) > 0 || Number(c.m.marathonSlots) > 0, price, size: DESK_CARD, card: !!c.m.nfcTag
   };
+}
+// A new club card (NFC), only right after a sale the same worker made to this member, and only for a member who has no card.
+// The phone must know the card's address to write it, exactly as it reads it from any card it scans: this is the one answer that holds it.
+// First call: what to write. Second call (done), once it is written: the card is linked. The number comes from the sale, so a repeat gives the same card.
+async function deskNewCard(ctx, staff, who, terminal, id, b, change, log) {
+  if (!DESK_RID.test(String(b.sale || ''))) throw new HttpError(400, 'בקשה לא תקינה');
+  await hit(ctx, 'desk-card-' + who, 120, 3600e3, 'קודדו יותר מדי כרטיסים בשעה האחרונה, נא לפנות לאחראי');
+  const sale = await ctx.fsGet('payments/k' + b.sale);
+  if (!sale || sale.memberId !== id || sale.terminal !== terminal || sale.canceledAt || !(Date.now() - Date.parse(sale.date) < DESK_TICKET)) throw new HttpError(409, 'אפשר לקודד כרטיס רק מיד אחרי רכישה');
+  const url = SITE_ORIGIN + '/user.html?id=' + id + '&c=' + (await ctx.hmac('desk-card:' + b.sale + ':' + id)).replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
+  const has = c => { if (c.m.nfcTag && c.m.nfcTag !== url) throw new HttpError(409, 'לחבר הזה כבר יש כרטיס. החלפת כרטיס עושים אצל הצוות הקבוע'); return !!c.m.nfcTag; };
+  const linked = has(await deskCard(ctx, id));
+  if (b.done !== true) return { write: url };
+  if (!linked) await deskSave(ctx, id, '', async c => { has(c); return [change(id, c.time, { nfcTag: url }), log('k' + b.sale + 'c', id, '📱 שיוך כרטיס NFC')]; });
+  return deskView(ctx, staff, id);
 }
 // Saves everything of one action together or not at all, and only if nobody changed the card meanwhile. The same request sent
 // twice (rid) is saved once. build(card) → the writes; it checks the balance again on every try.
 async function deskSave(ctx, id, done, build) {
   for (let i = 0; i < 3; i++) {
-    if (await ctx.fsGet(done)) return;
+    if (done && await ctx.fsGet(done)) return;
     const writes = await build(await deskCard(ctx, id));
     const r = await fetch(FS_BASE.replace(/\/documents$/, '/documents:commit'), { method: 'POST', headers: { Authorization: 'Bearer ' + await ctx.botToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) });
     if (r.ok) return;
@@ -799,13 +815,13 @@ async function deskSave(ctx, id, done, build) {
   throw new HttpError(503, 'השמירה לא הצליחה. צריך לבדוק את היתרה ולנסות שוב');
 }
 async function desk(ctx, req, b) {
-  const staff = await deskStaff(req), terminal = 'צוות זמני: ' + staff.name, now = new Date().toISOString();
+  const staff = await deskStaff(req), terminal = (staff.quick ? 'כניסה מהירה: ' : 'צוות זמני: ') + staff.name, now = new Date().toISOString();
   const who = (await ctx.hmac('desk:' + staff.phone)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
   const name = p => FS_BASE.split('/v1/')[1] + '/' + p, fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, toFs(v)]));
   const create = (path, doc) => ({ update: { name: name(path), fields: fields(doc) }, currentDocument: { exists: false } });
   const change = (id, time, doc) => ({ update: { name: name('members/' + id), fields: fields(doc) }, updateMask: { fieldPaths: Object.keys(doc) }, currentDocument: { updateTime: time } });
   const log = (logId, memberId, label) => create('memberLog/' + logId, { id: logId, memberId, label: label.slice(0, 290), terminal, timestamp: now });
-  if (b.act === 'hello') return { name: staff.name, until: staff.until, sell: staff.sell };
+  if (b.act === 'hello') return { name: staff.name, until: staff.until, sell: staff.sell, quick: staff.quick };
   // Everything but opening a member and recording an entry is only for those who may sell
   if (!staff.sell && !['open', 'view', 'enter'].includes(b.act)) throw new HttpError(403, 'אין לך הרשאה לפעולה הזו. צריך לפנות לצוות הקבוע');
 
@@ -895,6 +911,8 @@ async function desk(ctx, req, b) {
     ]);
     return deskView(ctx, staff, id);
   }
+
+  if (b.act === 'card') return deskNewCard(ctx, staff, who, terminal, id, b, change, log);
 
   throw new HttpError(400, 'בקשה לא תקינה');
 }

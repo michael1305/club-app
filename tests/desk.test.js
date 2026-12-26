@@ -10,7 +10,7 @@ const fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (phone, dom = 'club-staff.local') => 'h.' + b64({ email: 's' + phone + '-abc123@' + dom }) + '.sig';
 const doorKey = id => crypto.createHash('sha256').update('door:' + id).digest('hex').slice(0, 24);
-const DESK = '0500000001', OFF = '0500000002', DOOR = '0500000003', FULL = '0500000004', GONE = '0500000005', SCAN = '0500000006';
+const DESK = '0500000001', OFF = '0500000002', DOOR = '0500000003', FULL = '0500000004', GONE = '0500000005', SCAN = '0500000006', CLUB = '0500000007';
 let sent = [], db, ver, conflictOnce, dropAnswer, counts;
 const put = (p, o) => { db[p] = { o, t: 't' + ++ver }; };
 function reset() {
@@ -19,6 +19,7 @@ function reset() {
   put('staff/' + DESK, { name: 'דנה', role: 'desk', activeUntil: soon });
   put('staff/' + OFF, { name: 'כבוי', role: 'desk', activeUntil: new Date(Date.now() - 1000).toISOString() });
   put('staff/' + SCAN, { name: 'רון', role: 'deskscan', activeUntil: soon });
+  put('staff/' + CLUB, { name: 'קבועה', role: 'club' });
   put('staff/' + DOOR, { name: 'סורק', role: 'door', activeUntil: soon });
   put('staff/' + FULL, { name: 'מלא', role: 'admin' });
   put('settings/main', { singlePrice: '300' });
@@ -128,6 +129,30 @@ global.fetch = async (url, o = {}) => {
     assert.strictEqual(p.amount, 300); assert.strictEqual(p.quantity, 11); assert.strictEqual(p.paymentMethod, 'credit'); assert.strictEqual(p.wantsInvoice, true); assert.strictEqual(p.terminal, 'צוות זמני: דנה');
     for (const method of ['punchcard', '', undefined]) assert.strictEqual((await run({ act: 'sell', method, ticket: v.ticket, rid: rid() })).s, 400);
     put('settings/main', {}); assert.strictEqual((await run({ act: 'sell', method: 'cash', ticket: v.ticket, rid: rid() })).s, 409); assert.strictEqual(bal('mem2'), 11);
+  });
+  await t('a new card: only right after a sale by the same worker, to a member who has none; linked once it is written', async () => {
+    const v = await open('mem2'), sale = rid(), card = (o = {}, tok) => run({ act: 'card', ticket: v.ticket, sale, ...o }, tok), before = db['members/mem2'].o.nfcTag;
+    assert.strictEqual(v.card, false); assert.strictEqual((await open('mem1')).card, true);
+    assert.strictEqual((await card()).s, 409); for (const x of [undefined, '', '../x', 5]) assert.strictEqual((await card({ sale: x })).s, 400);
+    await run({ act: 'sell', method: 'cash', ticket: v.ticket, rid: sale });
+    const a = await card(); assert.strictEqual(a.s, 200); assert(/^https:\/\/club\.gadibitton\.co\.il\/user\.html\?id=mem2&c=[A-Za-z0-9]{20}$/.test(a.b.write), a.b.write); assert.strictEqual(db['members/mem2'].o.nfcTag, before);
+    assert.strictEqual((await card()).b.write, a.b.write);
+    const m1 = await open('mem1'); assert.strictEqual((await run({ act: 'card', ticket: m1.ticket, sale })).s, 409);   // another member's sale
+    assert.strictEqual((await card({}, jwt(SCAN))).s, 403); assert.strictEqual((await card({}, jwt(CLUB))).s, 410);
+    const c2 = (await run({ act: 'open', door: doorKey('mem2') }, jwt(CLUB))).b; assert.strictEqual((await run({ act: 'card', ticket: c2.ticket, sale }, jwt(CLUB))).s, 409);   // another worker's sale
+    dropAnswer = true; assert.strictEqual((await card({ done: true })).s, 500); const d = await card({ done: true, url: 'https://evil', nfcTag: 'x' }); assert.strictEqual(d.b.card, true); assert.strictEqual(d.b.balance, 11); assert(!JSON.stringify(d.b).includes('user.html'));
+    assert.strictEqual(db['members/mem2'].o.nfcTag, a.b.write); assert.strictEqual(list('memberLog/').length, 1); assert.strictEqual(db[list('memberLog/')[0]].o.terminal, 'צוות זמני: דנה');
+    assert.strictEqual((await run({ act: 'open', nfc: true, id: 'mem2', c: a.b.write.split('&c=')[1] })).s, 200);
+    const s2 = rid(); await run({ act: 'sell', method: 'cash', ticket: v.ticket, rid: s2 }); for (const o of [{}, { done: true }]) assert.strictEqual((await card({ sale: s2, ...o })).s, 409); assert.strictEqual(db['members/mem2'].o.nfcTag, a.b.write);
+  });
+  await t('a card cannot be made from an old or a cancelled sale', async () => {
+    for (const x of [{ date: new Date(Date.now() - 21 * 60e3).toISOString() }, { canceledAt: 'x' }]) { reset(); const v = await open('mem2'), sale = rid(); await run({ act: 'sell', method: 'cash', ticket: v.ticket, rid: sale }); Object.assign(db['payments/k' + sale].o, x);
+      for (const o of [{}, { done: true }]) assert.strictEqual((await run({ act: 'card', ticket: v.ticket, sale, ...o })).s, 409); assert.strictEqual(db['members/mem2'].o.nfcTag, null); }
+  });
+  await t('regular club staff use the same screen, with no time limit, under their own label', async () => {
+    const h = (await run({ act: 'hello' }, jwt(CLUB))).b; assert.strictEqual(h.quick, true); assert.strictEqual(h.sell, true); assert.strictEqual((await run({ act: 'hello' })).b.quick, false);
+    const v = (await run({ act: 'open', door: doorKey('mem1') }, jwt(CLUB))).b, id = rid(); assert.strictEqual((await run({ act: 'enter', kind: 'single', ticket: v.ticket, rid: id }, jwt(CLUB))).b.balance, 2);
+    assert.strictEqual(db['checkins/k' + id].o.terminal, 'כניסה מהירה: קבועה');
   });
   await t('a paper card cannot be typed in: there is no such action', async () => {
     const v = await open('mem2'), before = JSON.stringify(db['members/mem2']); assert.strictEqual((await run({ act: 'move', n: 7, ticket: v.ticket, rid: rid() })).s, 400); assert.strictEqual(JSON.stringify(db['members/mem2']), before);

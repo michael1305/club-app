@@ -52,8 +52,8 @@
 </head>
 <body>
     <header class="top">
-        <a href="index.html">→ לאפליקציה</a>
-        <h1>צוות זמני</h1>
+        <a href="index.html" id="back">→ לאפליקציה</a>
+        <h1 id="title">צוות זמני</h1>
         <span id="until"></span>
     </header>
     <main id="main" hidden>
@@ -100,6 +100,13 @@
                 <div class="who"><img id="m-photo" alt="" hidden><div><b id="m-name"></b><span class="bal" id="m-bal"></span></div></div>
                 <p class="note" id="m-note" hidden></p>
             </section>
+            <section class="card" id="c-card" hidden>
+                <h2>שלב 2 מתוך 3: כרטיס NFC חדש?</h2>
+                <p class="hint" id="card-msg" role="status">אפשר לקודד לחבר כרטיס מועדון חדש. לא חובה.</p>
+                <button class="b green" id="card-go" type="button">📱 קידוד כרטיס</button>
+                <button class="b" id="card-skip" type="button">לא צריך כרטיס</button>
+                <button class="b" id="card-stop" type="button" hidden>ביטול</button>
+            </section>
             <section class="card" id="c-enter">
                 <h2 id="enter-title">כניסה</h2>
                 <div class="two">
@@ -111,7 +118,7 @@
             <section class="card" id="c-sell" hidden>
                 <button class="b" id="sell-btn" type="button" style="margin-top:0">💳 רכישת כרטיסייה</button>
                 <div id="sell-box" hidden>
-                    <h2>שלב 1 מתוך 2: איך שולם?</h2>
+                    <h2>שלב 1: איך שולם?</h2>
                     <p class="hint" id="sell-text" style="margin:0"></p>
                     <label class="check"><input type="checkbox" id="sell-invoice"> מעוניין בחשבונית</label>
                     <div class="two">
@@ -133,7 +140,7 @@
     <script src="cities.js?v=6"></script>
     <script src="ask.js?v=1"></script>
     <script src="keyboard.js?v=2"></script>
-    <script src="admin-auth.js?v=23"></script>
+    <script src="admin-auth.js?v=24"></script>
     <script>
         // Temporary staff. This page reads nothing from the database: everything goes through the Worker (/api/desk), which checks
         // the role, the time and every number, and answers about one scanned member at a time.
@@ -159,13 +166,19 @@
             const send = ['enter', 'sell'].includes(data.act) ? { ...data, rid: [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('') } : data;
             try {
                 for (;;) {
-                    try { const v = await call(send); show(v, doneText, data.act === 'sell' ? 2 : 0); return true; }
+                    try {
+                        const v = await call(send);
+                        if (data.act === 'open' || data.act === 'add') typed = data.phone !== undefined;
+                        if (data.act === 'sell') { sale = send.rid; cardStep = typed && !v.card && canWrite(); }
+                        show(v, doneText, data.act === 'sell' ? cardStep ? 2 : 3 : data.act === 'card' ? 3 : 0);
+                        return true;
+                    }
                     catch (e) {
                         if (e.lost && await askYes(e.message + '.\n\nלנסות שוב? הפעולה לא תירשם פעמיים.', 'לנסות שוב')) continue;
                         if (!e.lost) await tellUser(e.message);
                         if (e.status === 401 || e.status === 403) { location.reload(); return false; }
                         if (e.status === 410) next();
-                        else if (member && data.ticket) { const at = step === 2 ? 2 : 0; try { show(await call({ act: 'view', ticket: member.ticket }), '', at); } catch (x) { next(); } }
+                        else if (member && data.ticket) { const at = step > 1 ? step : 0; try { show(await call({ act: 'view', ticket: member.ticket }), '', at); } catch (x) { next(); } }
                         if (!member) scan();
                         return false;
                     }
@@ -175,16 +188,18 @@
         const entries = n => n === 1 ? 'כניסה אחת' : n + ' כניסות';
 
         function say(text) { $('done').textContent = text || ''; $('done').hidden = !text; }
-        // A sale has two steps, one on the screen at a time, so none is skipped: 1 = how it was paid, 2 = the entry (one or two). 0 = no sale
-        let step = 0;
+        // A sale has its steps, one on the screen at a time, so none is skipped: 1 = how it was paid, 2 = a new card (only for a member
+        // without a card, who was not scanned), 3 = the entry (one, two or none). 0 = no sale
+        let step = 0, sale = '', typed = false, cardStep = false;
         function setStep(n) {
             const v = member, mayEnter = !v.free && v.balance > 0;
-            step = n === 2 && !mayEnter ? 0 : n;
-            $('c-enter').hidden = !mayEnter || step === 1;
-            $('enter-title').textContent = step === 2 ? 'שלב 2 מתוך 2: כמה נכנסים?' : 'כניסה';
-            $('skip-btn').hidden = step !== 2;
+            step = n === 3 && !mayEnter ? 0 : n;
+            $('c-enter').hidden = !mayEnter || step === 1 || step === 2;
+            $('c-card').hidden = step !== 2;
+            $('enter-title').textContent = step === 3 ? (cardStep ? 'שלב 3 מתוך 3' : 'שלב 2 מתוך 2') + ': כמה נכנסים?' : 'כניסה';
+            $('skip-btn').hidden = step !== 3;
             $('skip-btn').classList.toggle('red', !!v.before);   // already in tonight: most likely they only bought a card
-            $('c-sell').hidden = !maySell || step === 2;
+            $('c-sell').hidden = !maySell || step > 1;
             $('sell-box').hidden = step !== 1; $('sell-btn').hidden = step === 1;
             $('next-btn').hidden = step > 0;
             scrollTo(0, 0);
@@ -202,7 +217,7 @@
                 : v.before ? 'כבר נרשמה כניסה הערב בשעה ' + v.before.at + (v.before.couple ? ' (זוג)' : '') + '.'
                 : v.balance < 1 ? maySell ? 'אין כניסות בכרטיס. צריך לרכוש כרטיסייה.' : 'אין כניסות בכרטיס. צריך להפנות את החבר למי שמוכר כרטיסיות.' : '';
             $('m-note').textContent = note;
-            $('m-note').hidden = !note || !!doneText && !(at === 2 && v.before);   // after a sale: say that they are already in
+            $('m-note').hidden = !note || !!doneText && !(at > 1 && v.before);   // after a sale: say that they are already in
             document.querySelector('[data-enter=couple]').hidden = v.balance < 2;
             $('sell-text').textContent = v.price > 0 ? v.size + ' כניסות, לתשלום: ₪' + v.price : 'לא הוגדר מחיר לכרטיסייה. צריך לפנות לצוות הקבוע.';
             document.querySelectorAll('[data-sell]').forEach(b => { b.hidden = !(v.price > 0); });
@@ -306,6 +321,9 @@
                 if (isIos()) $('again-btn').hidden = false;
             } catch (e) { if (my === turn && !quiet) failed('קריאת הכרטיס לא נפתחה. צריך לבדוק ש-NFC פעיל בטלפון.'); }
         }
+        // write: { url, ok, bad } = the next card is written, not read (in the app; Chrome has its own way, see writeCard)
+        let write = null;
+        const canWrite = () => !!_nativeNfc() || 'NDEFReader' in window;
         async function openReader() {
             const got = (texts, serial) => {
                 if (!stopReader || busy || !scanning()) return;
@@ -317,12 +335,13 @@
             const native = _nativeNfc();
             if (native) {
                 const l = await native.addListener('nfcEvent', ev => {
+                    if (write) { writeNow(native); return; }
                     const tag = ev && ev.tag || {};
                     got((tag.ndefMessage || []).map(recordText), Array.isArray(tag.id) ? tag.id.map(b => (b & 0xff).toString(16).padStart(2, '0')).join(':') : '');
                 });
                 const off = () => { Promise.resolve(l.remove()).catch(() => {}); native.stopScanning().catch(() => {}); };
                 stopReader = off;
-                try { await native.startScanning(isIos() ? { invalidateAfterFirstRead: true, alertMessage: 'קרבו את כרטיס המועדון לחלק העליון של האייפון' } : { invalidateAfterFirstRead: false }); }
+                try { await native.startScanning(isIos() && write ? { iosSessionType: 'ndef', invalidateAfterFirstRead: false, alertMessage: 'הצמידו את הכרטיס החדש לחלק העליון של האייפון' } : isIos() ? { invalidateAfterFirstRead: true, alertMessage: 'קרבו את כרטיס המועדון לחלק העליון של האייפון' } : { invalidateAfterFirstRead: false }); }
                 catch (e) { if (stopReader === off) stopNfc(); throw e; }
             } else if ('NDEFReader' in window) {
                 const ac = new AbortController(), nd = new NDEFReader();
@@ -332,6 +351,59 @@
                 nd.onreadingerror = () => { if (scanning() && !busy) $('scan-msg').textContent = 'הכרטיס לא נקרא. צריך להצמיד שוב.'; };
             }
         }
+        // ---------- a new card, after a sale ----------
+        // NFC link record: 0x04 = "https://"
+        const linkRecord = url => ({ tnf: 1, type: [0x55], id: [], payload: [4, ...new TextEncoder().encode(url.replace('https://', ''))] });
+        async function writeNow(native) {
+            const w = write;
+            if (w.now) return;
+            w.now = true;
+            try { await native.write({ allowFormat: true, records: [linkRecord(w.url)] }); w.ok(); }
+            catch (e) {
+                if (++w.fails > 2) { w.bad(new Error('הכתיבה לכרטיס לא הצליחה. אפשר לנסות כרטיס אחר.')); return; }
+                $('card-msg').textContent = 'הכתיבה לא הצליחה. צריך להרחיק את הכרטיס, להצמיד שוב ולהחזיק בלי לזוז.';
+                setTimeout(() => { w.now = false; }, 800);
+            }
+        }
+        // Done when the card is written. In the app the reader that is already on does it, so the phone itself never opens the card
+        async function writeCard(url) {
+            const ac = new AbortController();
+            let timer;
+            try {
+                await new Promise((ok, bad) => {
+                    write = { url, ok, bad, fails: 0, now: false };
+                    timer = setTimeout(() => bad(new Error('לא זוהה כרטיס. צריך לבדוק ש-NFC פעיל בטלפון ולנסות שוב.')), 30000);
+                    if (_nativeNfc()) { if (isIos()) stopNfc(); if (!stopReader) (opening || openReader()).catch(() => bad(new Error('קורא הכרטיסים לא נפתח. צריך לבדוק ש-NFC פעיל בטלפון.'))); }
+                    else {
+                        stopNfc();
+                        new NDEFReader().write({ records: [{ recordType: 'url', data: url }] }, { signal: ac.signal, overwrite: true })
+                            .then(ok, () => bad(new Error('הכתיבה לכרטיס לא הצליחה. צריך לבדוק ש-NFC פעיל בטלפון, ולנסות שוב.')));
+                    }
+                });
+            } finally {
+                clearTimeout(timer); write = null;
+                if (isIos()) stopNfc(); else if (!_nativeNfc()) { ac.abort(); startNfc(turn, true); }
+            }
+        }
+        async function newCard() {
+            if (busy) return;
+            busy = true;
+            const ticket = member.ticket, ui = on => { $('card-go').hidden = $('card-skip').hidden = on; $('card-stop').hidden = !on; };
+            let written = false;
+            say(''); ui(true); $('card-msg').textContent = 'רגע...';
+            try {
+                const { write: url } = await call({ act: 'card', ticket, sale });
+                $('card-msg').textContent = 'צריך להצמיד כרטיס חדש וריק לגב הטלפון, ולהחזיק.';
+                await writeCard(url);
+                written = true;
+            } catch (e) { if (e.message) await tellUser(e.message); }
+            finally { busy = false; ui(false); $('card-msg').textContent = 'אפשר לקודד לחבר כרטיס מועדון חדש. לא חובה.'; }
+            if (written) act({ act: 'card', done: true, ticket, sale }, 'הכרטיס קודד ושויך לחבר ✓');
+        }
+        $('card-go').addEventListener('click', newCard);
+        $('card-stop').addEventListener('click', () => { if (write) write.bad(new Error('')); });
+        $('card-skip').addEventListener('click', () => { say(''); setStep(3); });
+
         // ---------- buttons ----------
         $('t-qr').addEventListener('click', () => scan('qr'));
         $('t-nfc').addEventListener('click', () => scan('nfc'));
@@ -384,7 +456,8 @@
         requireAdmin(async () => {
             try {
                 const h = await call({ act: 'hello' });
-                $('until').textContent = 'עד ' + new Date(h.until).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+                if (h.quick) { $('title').textContent = document.title = 'כניסה מהירה'; $('back').href = 'admin.html'; $('back').textContent = '→ למועדון'; }
+                else $('until').textContent = 'עד ' + new Date(h.until).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
                 maySell = h.sell === true;
                 $('c-new').hidden = !maySell;
                 $('main').hidden = false;

@@ -220,7 +220,13 @@ service cloud.firestore {
       return changed.hasOnly(['balance']) && newData.balance is int && newData.balance >= 0
           && (newData.balance == oldData.get('balance', 0) - 1 || newData.balance == oldData.get('balance', 0) - 2 || newData.balance == oldData.get('balance', 0) + 11);
     }
-    function deskRecord(d) { return d.terminal is string && d.terminal.matches('^צוות זמני: .+') && !('canceledAt' in d); }
+    // The Worker, right after such a sale: links a new club card to a member who has none. Never replaces or unlinks a card.
+    function deskCardOk(newData, oldData, memberId) {
+      return newData.diff(oldData).affectedKeys().hasOnly(['nfcTag']) && oldData.get('nfcTag', null) in [null, '']
+          && newData.nfcTag is string && newData.nfcTag.matches('^https://club[.]gadibitton[.]co[.]il/user[.]html[?]id=' + memberId + '&c=[A-Za-z0-9]{12,32}$');
+    }
+    // "כניסה מהירה": the regular club staff on the same screen
+    function deskRecord(d) { return d.terminal is string && d.terminal.matches('^(צוות זמני|כניסה מהירה): .+') && !('canceledAt' in d); }
 
     // Public (anonymous) visitors can: read ONE member by id (their own card link),
     // self-register (balance 0, no VIP/NFC), and change only their own photo and mailing choices.
@@ -268,6 +274,7 @@ service cloud.firestore {
            && (request.resource.data.balance == resource.data.get('balance', 0) - 1 || request.resource.data.balance == resource.data.get('balance', 0) - 2);
 
       allow update: if contestBot() && deskMemberOk(request.resource.data, resource.data);
+      allow update: if contestBot() && deskCardOk(request.resource.data, resource.data, memberId);
 
       // A member's own check-in history (copy of top-level checkins, written by the admin app).
       match /checkins/{checkinId} {
