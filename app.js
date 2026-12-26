@@ -1522,12 +1522,21 @@ function performCheckin(memberId, entryType) {
     restartQrScannerIfActive();
 }
 
+let _checkinResultTimer = null, _scanProblemOpen = false;
 function showCheckinResult(msg, success) {
+    // The line below is on the check-in page only. Cards are read on every page, so elsewhere a problem gets a box of its own
+    if (!success && !document.getElementById('page-checkin').classList.contains('active')) {
+        if (_scanProblemOpen) return;
+        _scanProblemOpen = true;
+        tellUser(msg).then(() => { _scanProblemOpen = false; _lastNfcSerialTs = Date.now(); });
+        return;
+    }
     const el = document.getElementById('checkin-result');
     el.hidden = false;
     el.className = 'checkin-result ' + (success ? 'success' : 'error');
     el.textContent = msg;
-    setTimeout(() => hideCheckinResult(), 4000);
+    clearTimeout(_checkinResultTimer);
+    _checkinResultTimer = setTimeout(hideCheckinResult, 4000);
 }
 
 function hideCheckinResult() {
@@ -1607,6 +1616,22 @@ let nfcAbortController = null;
 let _lastNfcSerial = null;
 let _lastNfcSerialTs = 0;
 let _lastNfcDupToast = 0;
+let _lastNfcBad = false;   // the last card was refused (cancelled, replaced, unknown): no entry to protect, so its reason shows again, not "wait"
+
+// The same card again within 5 s of the last read (or of closing the member): not counted twice. true = skip this read
+function _nfcRepeat(serial) {
+    const now = Date.now();
+    if (_scanProblemOpen) return true;
+    if (serial != null && serial === _lastNfcSerial && now - _lastNfcSerialTs < (_lastNfcBad ? 2000 : 5000)) {
+        // say so instead of looking frozen
+        if (!_lastNfcBad && now - _lastNfcDupToast > 2500) { _lastNfcDupToast = now; showToast('הכרטיס הזה נסרק לפני רגע - המתן כמה שניות לסריקה חוזרת'); }
+        return true;
+    }
+    _lastNfcSerial = serial;
+    _lastNfcSerialTs = now;
+    _lastNfcBad = false;
+    return false;
+}
 
 function _nfcMessageTexts(message) {
     const out = [];
@@ -1648,6 +1673,7 @@ function _newNfcCardUrl(memberId) {
 
 // Shared by the Web NFC and native check-in readers
 function _nfcHandleCard(result) {
+    _lastNfcBad = !result || !!result.blocked || !getMembers().some(m => m.id === result);
     if (result && result.blocked) {
         showCheckinResult(result.blocked, false);
         if (_nfcAvailable()) setTimeout(startNfc, 300);
@@ -1710,20 +1736,13 @@ function startNfc() {
         ndef.onreading = event => {
             if (ac.signal.aborted) return;
             const serial = event.serialNumber;
-            const now = Date.now();
-            if (serial != null && serial === _lastNfcSerial && now - _lastNfcSerialTs < 5000) {
-                // Same card again within 8 s: not counted twice - but say so instead of looking frozen
-                if (now - (_lastNfcDupToast || 0) > 2500) { _lastNfcDupToast = now; showToast('הכרטיס הזה נסרק לפני רגע - המתן כמה שניות לסריקה חוזרת'); }
-                return;
-            }
-            _lastNfcSerial = serial;
-            _lastNfcSerialTs = now;
+            if (_nfcRepeat(serial)) return;
 
             _nfcHandleCard(_nfcCardCheck(_nfcMessageTexts(event.message), serial));
         };
 
         ndef.onreadingerror = () => {
-            showCheckinResult('שגיאה בקריאת הכרטיס. נסה שוב.', false);
+            showToast('הכרטיס לא נקרא. צריך להצמיד שוב.');
         };
     }).catch(err => {
         if (old) old.abort();
@@ -1838,13 +1857,7 @@ function _startNfcNative(nfc) {
             if (ac.signal.aborted) return;
             const tag = (ev && ev.tag) || {};
             const serial = _nfcSerial(tag.id);
-            const now = Date.now();
-            if (serial != null && serial === _lastNfcSerial && now - _lastNfcSerialTs < 5000) {
-                if (now - (_lastNfcDupToast || 0) > 2500) { _lastNfcDupToast = now; showToast('הכרטיס הזה נסרק לפני רגע - המתן כמה שניות לסריקה חוזרת'); }
-                return;
-            }
-            _lastNfcSerial = serial;
-            _lastNfcSerialTs = now;
+            if (_nfcRepeat(serial)) return;
 
             const texts = [];
             for (const r of (tag.ndefMessage || [])) {
