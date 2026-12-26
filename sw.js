@@ -1,4 +1,4 @@
-const CACHE_NAME = 'club-v345';
+const CACHE_NAME = 'club-v346';
 const NEVER_CACHE = ['app.js', 'index.html', 'admin.html', 'home.js'];
 const ASSETS = ['./', './admin.html', './office.html', './app.js', './home.js', './radio.js', './i18n.js', './cities.js', './push-client.js', './admin-mobile.css', './style.css', './safe-top.css', './user.html', './register.html', './guest.html', './desk.html', './admin-auth.js', './keyboard.js', './ask.js', './admin-promos.js', './admin-requests.js', './LOGO.jpg', './jsQR.js', './qrcode.min.js', './manifest.json'];
 

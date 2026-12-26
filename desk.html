@@ -39,7 +39,7 @@
         .who b { display: block; font-size: 1.35rem; line-height: 1.25; overflow-wrap: anywhere; }
         .bal { font-size: 1.15rem; }
         .note { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: #fff3d6; font-weight: 700; }
-        .done { margin: 0 0 14px; padding: 14px; border-radius: 16px; background: var(--green); color: #fff; font-size: 1.2rem; font-weight: 800; text-align: center; }
+        .done { margin: 0 0 14px; padding: 14px; border-radius: 16px; background: var(--green); color: #fff; font-size: 1.2rem; font-weight: 800; text-align: center; white-space: pre-line; }
         .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
         .tabs button { min-height: 54px; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); font-size: 1.15rem; font-weight: 800; cursor: pointer; }
         .tabs button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
@@ -169,11 +169,12 @@
                 for (;;) {
                     try {
                         const v = await call(send);
-                        const mayLink = !v.card && (quick || data.act === 'sell');
                         if (data.act === 'open' || data.act === 'add') { typed = data.phone !== undefined; sale = ''; asked = false; }
                         if (data.act === 'sell') sale = send.rid;
-                        // A scanned member goes straight to the entry. Found by phone or just added, and has no card: first the card
-                        show(v, doneText, data.act === 'enter' ? 0 : data.act === 'card' ? 3 : data.act !== 'sell' && v.balance < 1 ? 1 : typed && mayLink && !asked ? 2 : 3);
+                        // A scan goes straight to the entry. After any purchase, a member without a card is asked about one first, on a screen of its own
+                        const askCard = !v.card && (data.act === 'sell' || typed && quick && !asked);
+                        if (data.act === 'sell' && v.card) doneText += '\nלחבר כבר משויך כרטיס NFC.';
+                        show(v, doneText, data.act === 'enter' ? 0 : data.act === 'card' ? 3 : data.act !== 'sell' && v.balance < 1 ? 1 : askCard ? 2 : 3);
                         return true;
                     }
                     catch (e) {
