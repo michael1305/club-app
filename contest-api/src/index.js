@@ -787,14 +787,15 @@ async function deskView(ctx, staff, id) {
     free: Number(c.m.vipSlots) > 0 || Number(c.m.marathonSlots) > 0, price, size: DESK_CARD, card: !!c.m.nfcTag
   };
 }
-// A new club card (NFC), only right after a sale the same worker made to this member, and only for a member who has no card.
+// A new club card (NFC), only for a member who has no card. Temporary staff: only right after a sale the same worker made to this
+// member. Regular club staff: any time, as in admin.html (sale is then just a random number the page made up).
 // The phone must know the card's address to write it, exactly as it reads it from any card it scans: this is the one answer that holds it.
 // First call: what to write. Second call (done), once it is written: the card is linked. The number comes from the sale, so a repeat gives the same card.
 async function deskNewCard(ctx, staff, who, terminal, id, b, change, log) {
   if (!DESK_RID.test(String(b.sale || ''))) throw new HttpError(400, 'בקשה לא תקינה');
   await hit(ctx, 'desk-card-' + who, 120, 3600e3, 'קודדו יותר מדי כרטיסים בשעה האחרונה, נא לפנות לאחראי');
-  const sale = await ctx.fsGet('payments/k' + b.sale);
-  if (!sale || sale.memberId !== id || sale.terminal !== terminal || sale.canceledAt || !(Date.now() - Date.parse(sale.date) < DESK_TICKET)) throw new HttpError(409, 'אפשר לקודד כרטיס רק מיד אחרי רכישה');
+  const sale = staff.quick ? null : await ctx.fsGet('payments/k' + b.sale);
+  if (!staff.quick && (!sale || sale.memberId !== id || sale.terminal !== terminal || sale.canceledAt || !(Date.now() - Date.parse(sale.date) < DESK_TICKET))) throw new HttpError(409, 'אפשר לקודד כרטיס רק מיד אחרי רכישה');
   const url = SITE_ORIGIN + '/user.html?id=' + id + '&c=' + (await ctx.hmac('desk-card:' + b.sale + ':' + id)).replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
   const has = c => { if (c.m.nfcTag && c.m.nfcTag !== url) throw new HttpError(409, 'לחבר הזה כבר יש כרטיס. החלפת כרטיס עושים אצל הצוות הקבוע'); return !!c.m.nfcTag; };
   const linked = has(await deskCard(ctx, id));

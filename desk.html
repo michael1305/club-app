@@ -98,12 +98,13 @@
         <div id="s-member" hidden>
             <section class="card">
                 <div class="who"><img id="m-photo" alt="" hidden><div><b id="m-name"></b><span class="bal" id="m-bal"></span></div></div>
+                <p class="hint" id="m-card" hidden>📱 כרטיס NFC משויך ✓</p>
                 <p class="note" id="m-note" hidden></p>
             </section>
             <section class="card" id="c-card" hidden>
-                <h2>שלב 2 מתוך 3: כרטיס NFC חדש?</h2>
-                <p class="hint" id="card-msg" role="status">אפשר לקודד לחבר כרטיס מועדון חדש. לא חובה.</p>
-                <button class="b green" id="card-go" type="button">📱 קידוד כרטיס</button>
+                <h2 id="card-title">שיוך כרטיס NFC</h2>
+                <p class="hint" id="card-msg" role="status">לחבר אין כרטיס משויך. לא חובה.</p>
+                <button class="b green" id="card-go" type="button">📱 שיוך כרטיס</button>
                 <button class="b" id="card-skip" type="button">לא צריך כרטיס</button>
                 <button class="b" id="card-stop" type="button" hidden>ביטול</button>
             </section>
@@ -158,19 +159,19 @@
             if (!r.ok) throw Object.assign(new Error(j.error || 'שגיאה. נא לנסות שוב'), { status: r.status, lost: r.status >= 500 });
             return j;
         }
+        const newRid = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
         // One action at a time. An action that got no answer is sent again with the same number (rid), so it is never saved twice.
         async function act(data, doneText) {
             if (busy) return false;
             busy = true;
             document.querySelectorAll('main button').forEach(b => { b.disabled = true; });
-            const send = ['enter', 'sell'].includes(data.act) ? { ...data, rid: [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('') } : data;
+            const send = ['enter', 'sell'].includes(data.act) ? { ...data, rid: newRid() } : data;
             try {
                 for (;;) {
                     try {
                         const v = await call(send);
-                        if (data.act === 'open' || data.act === 'add') typed = data.phone !== undefined;
-                        if (data.act === 'sell') { sale = send.rid; cardStep = typed && !v.card && canWrite(); }
-                        show(v, doneText, data.act === 'sell' ? cardStep ? 2 : 3 : data.act === 'card' ? 3 : 0);
+                        if (data.act === 'sell') { sale = send.rid; cardStep = !v.card; }
+                        show(v, doneText, data.act === 'sell' ? cardStep ? 2 : 3 : data.act === 'card' && step === 2 ? 3 : 0);
                         return true;
                     }
                     catch (e) {
@@ -189,13 +190,16 @@
 
         function say(text) { $('done').textContent = text || ''; $('done').hidden = !text; }
         // A sale has its steps, one on the screen at a time, so none is skipped: 1 = how it was paid, 2 = a new card (only for a member
-        // without a card, who was not scanned), 3 = the entry (one, two or none). 0 = no sale
-        let step = 0, sale = '', typed = false, cardStep = false;
+        // who has none), 3 = the entry (one, two or none). 0 = no sale
+        let step = 0, sale = '', cardStep = false, quick = false;   // quick: regular club staff, who may link a card without a sale too
         function setStep(n) {
             const v = member, mayEnter = !v.free && v.balance > 0;
             step = n === 3 && !mayEnter ? 0 : n;
             $('c-enter').hidden = !mayEnter || step === 1 || step === 2;
-            $('c-card').hidden = step !== 2;
+            $('c-card').hidden = !(step === 2 || step === 0 && quick && !v.card);
+            $('card-title').textContent = (step === 2 ? 'שלב 2 מתוך 3: ' : '') + 'שיוך כרטיס NFC';
+            $('card-skip').hidden = step !== 2;
+            $('m-card').hidden = !maySell || !v.card;
             $('enter-title').textContent = step === 3 ? (cardStep ? 'שלב 3 מתוך 3' : 'שלב 2 מתוך 2') + ': כמה נכנסים?' : 'כניסה';
             $('skip-btn').hidden = step !== 3;
             $('skip-btn').classList.toggle('red', !!v.before);   // already in tonight: most likely they only bought a card
@@ -387,8 +391,10 @@
         }
         async function newCard() {
             if (busy) return;
+            if (!canWrite()) { tellUser('הטלפון הזה לא יכול לכתוב כרטיסים. צריך טלפון אנדרואיד עם Chrome.'); return; }
             busy = true;
-            const ticket = member.ticket, ui = on => { $('card-go').hidden = $('card-skip').hidden = on; $('card-stop').hidden = !on; };
+            if (step !== 2) sale = newRid();
+            const ticket = member.ticket, ui = on => { $('card-go').hidden = on; $('card-skip').hidden = on || step !== 2; $('card-stop').hidden = !on; };
             let written = false;
             say(''); ui(true); $('card-msg').textContent = 'רגע...';
             try {
@@ -397,8 +403,8 @@
                 await writeCard(url);
                 written = true;
             } catch (e) { if (e.message) await tellUser(e.message); }
-            finally { busy = false; ui(false); $('card-msg').textContent = 'אפשר לקודד לחבר כרטיס מועדון חדש. לא חובה.'; }
-            if (written) act({ act: 'card', done: true, ticket, sale }, 'הכרטיס קודד ושויך לחבר ✓');
+            finally { busy = false; ui(false); $('card-msg').textContent = 'לחבר אין כרטיס משויך. לא חובה.'; }
+            if (written) act({ act: 'card', done: true, ticket, sale }, 'הכרטיס שויך לחבר ✓');
         }
         $('card-go').addEventListener('click', newCard);
         $('card-stop').addEventListener('click', () => { if (write) write.bad(new Error('')); });
@@ -456,7 +462,8 @@
         requireAdmin(async () => {
             try {
                 const h = await call({ act: 'hello' });
-                if (h.quick) { $('title').textContent = document.title = 'כניסה מהירה'; $('back').href = 'admin.html'; $('back').textContent = '→ למועדון'; }
+                quick = h.quick === true;
+                if (quick) { $('title').textContent = document.title = 'כניסה מהירה'; $('back').href = 'admin.html'; $('back').textContent = '→ למועדון'; }
                 else $('until').textContent = 'עד ' + new Date(h.until).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
                 maySell = h.sell === true;
                 $('c-new').hidden = !maySell;
