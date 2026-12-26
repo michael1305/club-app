@@ -106,7 +106,7 @@
                     <button class="b green" type="button" data-enter="single">יחיד<br>(כניסה אחת)</button>
                     <button class="b green" type="button" data-enter="couple">זוג<br>(2 כניסות)</button>
                 </div>
-                <button class="link" id="skip-btn" type="button" hidden>החבר לא נכנס עכשיו</button>
+                <button class="b" id="skip-btn" type="button" hidden>לא נכנסים עכשיו<br>(רק קנו כרטיסייה)</button>
             </section>
             <section class="card" id="c-sell" hidden>
                 <button class="b" id="sell-btn" type="button" style="margin-top:0">💳 רכישת כרטיסייה</button>
@@ -183,6 +183,7 @@
             $('c-enter').hidden = !mayEnter || step === 1;
             $('enter-title').textContent = step === 2 ? 'שלב 2 מתוך 2: כמה נכנסים?' : 'כניסה';
             $('skip-btn').hidden = step !== 2;
+            $('skip-btn').classList.toggle('red', !!v.before);   // already in tonight: most likely they only bought a card
             $('c-sell').hidden = !maySell || step === 2;
             $('sell-box').hidden = step !== 1; $('sell-btn').hidden = step === 1;
             $('next-btn').hidden = step > 0;
@@ -201,7 +202,7 @@
                 : v.before ? 'כבר נרשמה כניסה הערב בשעה ' + v.before.at + (v.before.couple ? ' (זוג)' : '') + '.'
                 : v.balance < 1 ? maySell ? 'אין כניסות בכרטיס. צריך לרכוש כרטיסייה.' : 'אין כניסות בכרטיס. צריך להפנות את החבר למי שמוכר כרטיסיות.' : '';
             $('m-note').textContent = note;
-            $('m-note').hidden = !note || !!doneText;
+            $('m-note').hidden = !note || !!doneText && !(at === 2 && v.before);   // after a sale: say that they are already in
             document.querySelector('[data-enter=couple]').hidden = v.balance < 2;
             $('sell-text').textContent = v.price > 0 ? v.size + ' כניסות, לתשלום: ₪' + v.price : 'לא הוגדר מחיר לכרטיסייה. צריך לפנות לצוות הקבוע.';
             document.querySelectorAll('[data-sell]').forEach(b => { b.hidden = !(v.price > 0); });
@@ -372,7 +373,7 @@
         }));
         $('sell-btn').addEventListener('click', () => { say(''); setStep(1); });
         $('sell-cancel').addEventListener('click', () => setStep(0));
-        $('skip-btn').addEventListener('click', async () => { if (await askYes('לסיים בלי לרשום כניסה?\n\nהכרטיסייה כבר נוספה לחבר.', 'כן, לסיים')) next(); });
+        $('skip-btn').addEventListener('click', async () => { if (member.before || await askYes('לסיים בלי לרשום כניסה?\n\nהכרטיסייה נשמרה, וכל הכניסות נשארות לפעם הבאה.', 'כן, לסיים')) next(); });
         document.querySelectorAll('[data-sell]').forEach(b => b.addEventListener('click', async () => {
             const method = b.dataset.sell, v = member;
             if (!(await askYes('התקבלו ₪' + v.price + (method === 'cash' ? ' במזומן' : ' באשראי') + ' מ' + v.name + '?\nיתווספו ' + v.size + ' כניסות.', 'כן, התקבל'))) return;
