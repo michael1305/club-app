@@ -15,8 +15,8 @@
     document.head.appendChild(css);
     const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>', STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>';
     const bar = document.createElement('div');
-    bar.className = 'radio-bar'; bar.hidden = true; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'רדיו רוקדים');
-    bar.innerHTML = '<button type="button" class="rb-go"></button><div class="rb-text"><b>רדיו רוקדים</b><small class="rb-state" role="status"></small><small class="rb-song" data-no-i18n dir="auto"></small></div><button type="button" class="rb-x" aria-label="סגירת הרדיו">✕</button>';
+    bar.className = 'radio-bar'; bar.hidden = true; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'רדיו ריקודי עם');
+    bar.innerHTML = '<button type="button" class="rb-go"></button><div class="rb-text"><b>רדיו ריקודי עם</b><small class="rb-state" role="status"></small><small class="rb-song" data-no-i18n dir="auto"></small></div><button type="button" class="rb-x" aria-label="סגירת הרדיו">✕</button>';
     document.body.appendChild(bar);
     const go = bar.querySelector('.rb-go'), home = document.getElementById('btn-radio');
 
@@ -31,7 +31,7 @@
         if (home) { home.setAttribute('aria-pressed', String(on())); home.querySelector('.rd-ico').innerHTML = on() ? STOP : PLAY; home.querySelector('small').textContent = on() ? TEXT[s] : 'לחיצה אחת ושומעים, שידור חי'; }
         const ms = navigator.mediaSession; if (!ms) return;
         ms.playbackState = on() ? 'playing' : s === 'off' ? 'none' : 'paused';
-        if (window.MediaMetadata) ms.metadata = s === 'off' ? null : new MediaMetadata({ title: song || 'רדיו רוקדים', artist: song ? 'רדיו רוקדים' : 'שידור חי', artwork: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] });
+        if (window.MediaMetadata) ms.metadata = s === 'off' ? null : new MediaMetadata({ title: song || 'רדיו ריקודי עם', artist: song ? 'רדיו ריקודי עם' : 'שידור חי', artwork: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] });
     }
     // A live stream is never paused: the connection is closed (no data is used), and playing again joins the broadcast as it is now
     function close() {
