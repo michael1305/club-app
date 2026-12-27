@@ -257,7 +257,12 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
 // --- 2026-12-25, owner's request: Radio HaRokdim inside the app, sound only ---
 { const js = read('radio.js'), csp = p => (/http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(read(p)) || [])[1] || '';
   check('radio: sound comes only from the station, on the home and card pages', ['index.html', 'user.html'].every(p => /(^|; )media-src https:\/\/live\.ecast\.co\.il;/.test(csp(p)) && !/(script|frame|default)-src[^;]*ecast/.test(csp(p))));
-  check('radio: the button is hidden unless the server said this member is staff', /id="btn-radio"[^>]* hidden>/.test(read('index.html')) && read('home.js').includes("$('btn-radio').hidden = !on;"));
+  // 2026-12-27, the owner's decision: also members registered from abroad, on 31.12 from 20:00 to midnight only
+  { const h = read('home.js');
+    check('radio: hidden unless the server said staff, or a member from abroad on the one evening', /id="btn-radio"[^>]* hidden>/.test(read('index.html'))
+      && h.includes("$('btn-radio').hidden = !(radioStaff || evening);") && (h.match(/\$\('btn-radio'\)\.hidden =/g) || []).length === 1
+      && h.includes('evening = radioAbroad && now >= RADIO_FROM && now < RADIO_TO') && h.includes("radioAbroad = !!land && land !== 'ישראל'")
+      && h.includes("'2026-12-31T20:00:00+02:00'") && h.includes("'2027-01-01T00:00:00+02:00'")); }
   check('radio: the song name is shown as text only, and nothing about the listener is sent', js.includes("querySelector('.rb-song').textContent =") && !/innerHTML = [^;]*[^-\w]song/.test(js) && (js.match(/fetch\(/g) || []).length === 1 && js.includes("fetch(INFO, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })") && !/localStorage|document\.cookie|club_member/.test(js)); }
 
 // --- 2026-12-21, owner's request: SMS to the whole list from the back office (behaviour is checked in tests/mailing-sms.test.js) ---

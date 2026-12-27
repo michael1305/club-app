@@ -245,9 +245,19 @@
     // a staff device still goes to the back office, and first-timers get the short walkthrough.
     // Staff device: the app works as usual, with a button to the back office (no forced redirect — they could not get out)
     // Same button for a club member whose phone is on the staff list. Only shows the way in: office.html still asks for an SMS code.
+    // The radio button: the staff always; members registered from abroad only on the contest evening, 31.12 from 20:00 to midnight (Israel time).
+    // A display choice, not a permission: the station's stream is open to everyone.
+    const RADIO_FROM = Date.parse('2026-12-31T20:00:00+02:00'), RADIO_TO = Date.parse('2027-01-01T00:00:00+02:00');
+    let radioStaff = false, radioAbroad = false;
+    function showRadio() {
+        const now = Date.now(), evening = radioAbroad && now >= RADIO_FROM && now < RADIO_TO;
+        $('btn-radio').hidden = !(radioStaff || evening);
+        if (window.clubRadio && (radioStaff || radioAbroad)) clubRadio.until(radioStaff ? 0 : RADIO_TO);   // the sound ends then too
+    }
+    setInterval(showRadio, 15000);   // a page left open: the button comes and goes on time
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) showRadio(); });
     const showFab = (on, role, active) => {
-        // The radio is tried by the staff first. A display choice, not a permission: the station's stream is open to everyone
-        $('btn-radio').hidden = !on;   // only the server's answer, not an old mark on the phone
+        radioStaff = !!on; showRadio();   // only the server's answer, not an old mark on the phone
         const f = $('staff-fab'); if (!f) return;
         f.hidden = !getStored() || !(on || isAdminDevice())   // nobody identified in the app: no staff button
             || (['door', 'desk', 'deskscan'].includes(role) && !active);                  // a scanner switched off (staff list ✓): no button
@@ -985,6 +995,8 @@
             const doc = await db.collection('members').doc(id).get();
             if (!doc.exists) { $('btn-card').hidden = false; document.querySelector('.h-bar-enter').hidden = !CARDS_LIVE; $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
             const m = doc.data();
+            const land = typeof m.country === 'string' ? m.country.trim() : '';
+            radioAbroad = !!land && land !== 'ישראל'; showRadio();
             const first = String(m.name || '').trim().split(/\s+/)[0];
             if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
             // member photo (only a real image data URL, like user.html checks)

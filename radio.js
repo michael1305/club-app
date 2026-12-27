@@ -4,6 +4,9 @@
 (function () {
     const HOST = 'https://live.ecast.co.il', STREAM = HOST + '/8022/stream', INFO = HOST + '/AudioPlayer/rokdim/playerInfo';
     const KEY = 'club_radio', TEXT = { load: 'מתחבר לשידור…', play: 'משדר עכשיו', stop: 'ההשמעה נעצרה', fail: 'השידור לא זמין כרגע' };
+    const END = 'club_radio_end';   // when the broadcast in the app ends for this listener (0 = no end); kept from page to page
+    let end = 0; try { end = Number(sessionStorage.getItem(END)) || 0; } catch (e) { /* private mode */ }
+    const over = () => end > 0 && Date.now() >= end;
     let audio = null, state = 'off', song = '', tries = 0, retry = 0, slow = 0, poll = 0;   // off | load | play | stop | fail
 
     const css = document.createElement('style');
@@ -55,7 +58,7 @@
         if (p) p.catch(e => { if (audio === a && e.name === 'NotAllowedError') stop(); });   // the phone wants a tap first: the bar offers one
         poll = setInterval(readSong, 25000); readSong();
     }
-    function start() { tries = 0; set('load'); open(); }
+    function start() { if (over()) { stop('off'); return; } tries = 0; set('load'); open(); }
     async function readSong() {
         if (document.hidden && !navigator.mediaSession) return;
         try {
@@ -80,5 +83,7 @@
     }
     window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
     set('off'); resume();
-    window.clubRadio = { playing: on };
+    function until(t) { end = t; try { sessionStorage.setItem(END, String(t)); } catch (e) { /* private mode */ } if (over() && state !== 'off') stop('off'); }
+    setInterval(() => { if (over() && state !== 'off') stop('off'); }, 5000);
+    window.clubRadio = { playing: on, until };
 })();
