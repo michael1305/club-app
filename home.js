@@ -904,9 +904,11 @@
     function showParade() {
         const strip = $('btn-contest'), box = $('parade'), today = isoDay(new Date());
         const ours = voteClosed && /^vote\.html/.test(strip.getAttribute('href'));   // another strip written in the back office stays
-        if (voteClosed) SPECIALS.forEach(s => { if (s.kind === 'contest' && /^vote\.html/.test(s.url || '')) { s.url = undefined; s.place = PARADE_AT; } });
+        // The contest line = its kind, or its link to the voting: the kind may be changed in the back office (for the badge on the day), and the banner stays
+        SPECIALS.forEach(s => { if (s.kind === 'contest' || /^vote\.html/.test(s.url || '')) s.contest = true; });
+        if (voteClosed) SPECIALS.forEach(s => { if (s.contest && /^vote\.html/.test(s.url || '')) { s.url = undefined; s.place = PARADE_AT; } });
         renderStrip();
-        const x = SPECIALS.filter(s => s.kind === 'contest' && s.date >= today).sort((a, b) => a.date < b.date ? -1 : 1)[0];
+        const x = SPECIALS.filter(s => s.contest && s.date >= today).sort((a, b) => a.date < b.date ? -1 : 1)[0];
         strip.hidden = !bannerOn || ours;
         box.hidden = !(bannerOn && ours && x);
         if (box.hidden) return;

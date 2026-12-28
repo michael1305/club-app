@@ -82,7 +82,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'עצירת הרדיו': 'Stop the radio', 'הפעלת הרדיו': 'Play the radio', 'סגירת הרדיו': 'Close the radio',
         // dances this week
         'ההרקדות השבוע': 'Dance nights this week', 'לחיצה על יום פותחת פרטים, מקום וניווט': 'Tap a day for details, place and navigation',
-        'הערב': 'Tonight', 'מחר': 'Tomorrow', 'חנוכה': 'Hanukkah', '🕎 חנוכה': '🕎 Hanukkah', '🎤 חנוכה': '🎤 Hanukkah', '🕎 הערב': '🕎 Tonight', '🎤 הערב': '🎤 Tonight',
+        'הערב': 'Tonight', 'מחר': 'Tomorrow', 'חנוכה': 'Hanukkah', '🕎 חנוכה': '🕎 Hanukkah', '🎤 חנוכה': '🎤 Hanukkah', 'מרכז הספורט, אוניברסיטת ת״א': 'Sports Center, Tel Aviv University', '🎤 מיוחד': '🎤 Special', '🕎 מיוחד': '🕎 Special', '🏆 מיוחד': '🏆 Special', '⭐ מיוחד': '⭐ Special', '🏆 הערב': '🏆 Tonight', '⭐ הערב': '⭐ Tonight', 'מצעד הריקודים השנתי': 'The Annual Dance Contest', 'נשף סוף שנה בכפר המכביה': 'End-of-year dance ball at Kfar HaMaccabiah', '🕎 הערב': '🕎 Tonight', '🎤 הערב': '🎤 Tonight',
         'לוח זמנים': 'Schedule', 'ניווט': 'Navigate', 'ליומן': 'Calendar', 'ניווט בוויז': 'Navigate with Waze', 'הוספה ליומן': 'Add to calendar',
         'קהילת ההרקדה בוואטסאפ': 'Dance WhatsApp community', 'מציאת בן / בת זוג להרקדה': 'Find a dance partner', 'מרקידים:': 'Dance leaders:',
         'הרקדת חנוכה': 'Hanukkah dance night', 'הרקדת אומנים — חנוכה': 'Artists dance night — Hanukkah', 'מצעד הריקודים': 'The Dance Contest', 'מרקידים אורחים': 'Guest dance leaders',
