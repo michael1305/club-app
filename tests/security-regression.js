@@ -261,8 +261,14 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
   { const h = read('home.js');
     check('radio: hidden unless the server said staff, or a member from abroad on the one evening', /id="btn-radio"[^>]* hidden>/.test(read('index.html'))
       && h.includes("$('btn-radio').hidden = !(radioStaff || evening);") && (h.match(/\$\('btn-radio'\)\.hidden =/g) || []).length === 1
-      && h.includes('evening = radioAbroad && now >= RADIO_FROM && now < RADIO_TO') && h.includes("radioAbroad = !!land && land !== 'ישראל'")
+      && h.includes('evening = radioAbroad && now >= RADIO_FROM && now < RADIO_TO') && h.includes("abroad: !!land && land !== 'ישראל'") && h.includes('radioAbroad = !!m.abroad;') && (h.match(/radioAbroad = /g) || []).length === 2
       && h.includes("'2026-12-31T20:00:00+02:00'") && h.includes("'2027-01-01T00:00:00+02:00'")); }
+  // 2026-12-28: the home page starts with what the phone remembers of its own member
+  { const h = read('home.js');
+    check('remembered member: only for the member this phone belongs to, forgotten otherwise and on signing out',
+      h.includes("if (!lastMe || !getStored() || lastMe.id !== getStored()) { lastMe = null; keepLast('me', null); }")
+      && read('user.html').split("removeItem('club_member_id');").slice(1).every(x => x.startsWith(" localStorage.removeItem('club_last_me');"))
+      && !/phone|email|birth/i.test((/const me = \{[^}]*\}/.exec(h) || ['phone'])[0])); }
   check('radio: the song name is shown as text only, and nothing about the listener is sent', js.includes("querySelector('.rb-song').textContent =") && !/innerHTML = [^;]*[^-\w]song/.test(js) && (js.match(/fetch\(/g) || []).length === 1 && js.includes("fetch(INFO, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })") && !/localStorage|document\.cookie|club_member/.test(js)); }
 
 // --- 2026-12-21, owner's request: SMS to the whole list from the back office (behaviour is checked in tests/mailing-sms.test.js) ---

@@ -326,6 +326,8 @@
     function getDb() {
         if (!dbPromise) {
             dbPromise = (async () => {
+                // The Firebase files load without holding up the page: wait for them here
+                if (!(window.firebase && firebase.firestore) && document.readyState !== 'complete') await new Promise(r => { document.addEventListener('DOMContentLoaded', r, { once: true }); addEventListener('load', r, { once: true }); });
                 if (!firebase.apps.length) firebase.initializeApp(cfg);
                 await firebase.auth().signInAnonymously();
                 return firebase.firestore();
@@ -849,6 +851,12 @@
         return JSON.parse((j.fields && j.fields.data && j.fields.data.stringValue) || 'null');
     }
     const str = v => (typeof v === 'string' ? v.trim() : '');
+    // What the last visit showed, kept on this phone only: the next opening starts with it, so the page does not jump while the server answers.
+    // It goes through the same checks and drawing as a fresh answer.
+    const LAST = { home: 'club_last_home', dances: 'club_last_dances', me: 'club_last_me' };
+    function last(k) { try { return JSON.parse(localStorage.getItem(LAST[k])); } catch (e) { return null; } }
+    function keepLast(k, v) { try { if (v) localStorage.setItem(LAST[k], JSON.stringify(v)); else localStorage.removeItem(LAST[k]); } catch (e) { try { localStorage.removeItem(LAST[k]); } catch (e2) { /* private mode */ } } }
+    const live = [];   // the server's answers this opening waits for, if the phone remembers nothing
     // Copy the non-empty site values onto the built-in group of the same weekday
     function mergeGroups(list, groups, isBeginners) {
         (groups || []).forEach(g => {
@@ -916,7 +924,7 @@
         box.querySelector('.pr-cal').onclick = () => addToCalendar({ date: x.date, time: '20:00', mins: 315, title: T('מצעד ריקודי העם הארצי', 'The Annual Dance Contest Night'), place: PARADE_AT });
     }
     showParade();
-    (async () => {
+    live.push((async () => {
         try {
             const r = await fetch('https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/contestConfig/vote?mask.fieldPaths=open', { cache: 'no-store' });
             if (!r.ok) return;
@@ -925,7 +933,7 @@
             try { if (voteClosed) localStorage.setItem('club_vote_closed', '1'); else localStorage.removeItem('club_vote_closed'); } catch (e) { /* private mode */ }
             if (voteClosed !== was) showParade();
         } catch (e) { /* keep the last answer */ }
-    })();
+    })());
     function applyAppConfig(c) {
         if (!c) return;
         const bn = c.banner;
@@ -953,7 +961,9 @@
         }
         showParade();
     }
-    (async () => {
+    const lastHome = last('home'), lastDances = last('dances');
+    try { applyAppConfig(lastHome); } catch (e) { keepLast('home', null); }
+    live.push((async () => {
         try {
             const r = await fetch('https://firestore.googleapis.com/v1/projects/club-app-8f954/databases/(default)/documents/appConfig/home', { cache: 'no-store' });
             if (r.ok) {
@@ -961,47 +971,66 @@
                 const v = f => f == null ? undefined : 'stringValue' in f ? f.stringValue : 'booleanValue' in f ? f.booleanValue
                     : 'mapValue' in f ? Object.fromEntries(Object.entries(f.mapValue.fields || {}).map(([k, x]) => [k, v(x)]))
                     : 'arrayValue' in f ? (f.arrayValue.values || []).map(v) : undefined;
-                applyAppConfig(Object.fromEntries(Object.entries(j.fields || {}).map(([k, x]) => [k, v(x)])));
+                const c = Object.fromEntries(Object.entries(j.fields || {}).map(([k, x]) => [k, v(x)]));
+                if (JSON.stringify(c) !== JSON.stringify(lastHome)) { applyAppConfig(c); keepLast('home', c); }
             }
         } catch (e) { /* keep the built-in content */ }
-    })();
-    (async () => {
+    })());
+    function applyDances(h) {
+        mergeGroups(SESSIONS, h.groups, false);
+        const items = h.perks && Array.isArray(h.perks.items) ? h.perks.items.filter(p => str(p.text)) : [];
+        if (items.length) PERKS = items.map(p => ({ icon: str(p.icon), text: str(p.text) }));
+        renderDays();
+    }
+    try { if (lastDances) applyDances(lastDances); } catch (e) { keepLast('dances', null); }
+    live.push((async () => {
         try {
             const [h, b] = await Promise.all([sitePage('harkadot').catch(() => null), sitePage('beginners').catch(() => null)]);
-            if (h) {
-                mergeGroups(SESSIONS, h.groups, false);
-                const items = h.perks && Array.isArray(h.perks.items) ? h.perks.items.filter(p => str(p.text)) : [];
-                if (items.length) PERKS = items.map(p => ({ icon: str(p.icon), text: str(p.text) }));
-                renderDays();
-            }
+            const d = h && { groups: h.groups, perks: h.perks };
+            if (d && JSON.stringify(d) !== JSON.stringify(lastDances)) { applyDances(d); keepLast('dances', d); }
             if (b) { mergeGroups(BEGINNERS, b.groups, true); renderBeginners(); }
         } catch (e) { /* keep the built-in copy */ }
-    })();
+    })());
 
     // ---------- home: greeting + punch-card widget for an identified member ----------
     function greeting() {
         const h = new Date().getHours();
         return h < 5 ? 'לילה טוב,' : h < 12 ? 'בוקר טוב,' : h < 17 ? 'צהריים טובים,' : 'ערב טוב,';
     }
+    // The member's part of the page: name, photo, punch card. m = {id, name, photo, abroad, bal, vip, marathon}
+    function showMember(m) {
+        radioAbroad = !!m.abroad; showRadio();
+        const first = String(m.name || '').trim().split(/\s+/)[0];
+        if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
+        // member photo (only a real image data URL, like user.html checks)
+        const photo = typeof m.photo === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(m.photo);
+        if (photo && $('greet-photo').getAttribute('src') !== m.photo) $('greet-photo').src = m.photo;
+        $('greet-photo').hidden = !photo;
+        if (!CARDS_LIVE) { $('btn-card').hidden = true; return; }   // no punch cards yet: only the greeting with their name
+        const bal = Number(m.bal) || 0, vip = Number(m.vip) || 0;
+        // 'Entry' only for someone who can get in with it (same rule as the card page, user.html)
+        const canEnter = bal > 0 || vip > 0 || Number(m.marathon) > 0;
+        $('btn-card').hidden = !canEnter;   // no punch card: only the greeting with their name
+        document.querySelector('.h-bar-enter').hidden = !canEnter;   // and no 'entry' in the bar that shows on scrolling
+        $('cw-label').textContent = 'הכרטיסייה שלי';
+        $('cw-dots').innerHTML = '';
+        if (vip > 0) { $('cw-main').textContent = '⭐ כניסה חופשית'; return; }
+        $('cw-main').textContent = bal <= 0 ? 'אין כרטיסייה' : bal === 1 ? 'נשארה כניסה אחת' : 'נשארו ' + bal + ' כניסות';
+        const n = Math.max(10, Math.min(bal, 20));
+        $('cw-dots').innerHTML = bal > 0 ? Array.from({ length: n }, (_, i) => '<i class="' + (i < bal ? 'on' : '') + '"></i>').join('') : '';
+    }
     async function loadMember() {
         const id = getStored();
         if (!id) return;
         if (!CARDS_LIVE) $('btn-card').hidden = true;   // not even while loading
-        $('cw-label').textContent = 'הכרטיסייה שלי';
-        $('cw-main').textContent = 'טוען...';
+        if (!lastMe) { $('cw-label').textContent = 'הכרטיסייה שלי'; $('cw-main').textContent = 'טוען...'; }
         $('club-chip').style.display = 'none';   // members already have "פרופיל" at the bottom
         try {
             const db = await getDb();
             const doc = await db.collection('members').doc(id).get();
-            if (!doc.exists) { $('btn-card').hidden = false; document.querySelector('.h-bar-enter').hidden = !CARDS_LIVE; $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
+            if (!doc.exists) { keepLast('me', null); $('btn-card').hidden = false; document.querySelector('.h-bar-enter').hidden = !CARDS_LIVE; $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
             const m = doc.data();
             const land = typeof m.country === 'string' ? m.country.trim() : '';
-            radioAbroad = !!land && land !== 'ישראל'; showRadio();
-            const first = String(m.name || '').trim().split(/\s+/)[0];
-            if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
-            // member photo (only a real image data URL, like user.html checks)
-            if (typeof m.photo === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(m.photo)) { $('greet-photo').src = m.photo; $('greet-photo').hidden = false; }
-            if (!CARDS_LIVE) { $('btn-card').hidden = true; return; }   // no punch cards yet: only the greeting with their name
             let bal = Number(m.balance) || 0;
             if (m.sharedPair) {   // a shared punch card: our server gives the shared balance (never the other card's id)
                 try {
@@ -1010,20 +1039,21 @@
                     if (j && j.shared) bal = Number(j.balance) || 0;
                 } catch (e) {}
             }
-            const vip = Number(m.vipSlots) || 0;
-            // 'Entry' only for someone who can get in with it (same rule as the card page, user.html)
-            const canEnter = bal > 0 || vip > 0 || Number(m.marathonSlots) > 0;
-            $('btn-card').hidden = !canEnter;   // no punch card: only the greeting with their name
-            document.querySelector('.h-bar-enter').hidden = !canEnter;   // and no 'entry' in the bar that shows on scrolling
-            if (vip > 0) { $('cw-main').textContent = '⭐ כניסה חופשית'; return; }
-            $('cw-main').textContent = bal <= 0 ? 'אין כרטיסייה' : bal === 1 ? 'נשארה כניסה אחת' : 'נשארו ' + bal + ' כניסות';
-            const n = Math.max(10, Math.min(bal, 20));
-            $('cw-dots').innerHTML = bal > 0 ? Array.from({ length: n }, (_, i) => '<i class="' + (i < bal ? 'on' : '') + '"></i>').join('') : '';
+            const me = { id, name: str(m.name), photo: str(m.photo), abroad: !!land && land !== 'ישראל', bal, vip: Number(m.vipSlots) || 0, marathon: Number(m.marathonSlots) || 0 };
+            showMember(me); keepLast('me', me);
         } catch (e) {
-            $('cw-main').textContent = 'הכרטיסייה שלי';
+            if (!lastMe) $('cw-main').textContent = 'הכרטיסייה שלי';
         }
     }
-    setTimeout(loadMember, 0); // after getDb's state below is initialised
+    // Remembered only for the member this phone belongs to now; someone else, or nobody: forgotten
+    let lastMe = last('me');
+    if (!lastMe || !getStored() || lastMe.id !== getStored()) { lastMe = null; keepLast('me', null); }
+    if (lastMe) { $('club-chip').style.display = 'none'; showMember(lastMe); }
+    live.push(new Promise(r => setTimeout(() => loadMember().then(r, r), 0))); // after getDb's state below is initialised
+    // Everything is drawn once: at once if the phone remembers the page, otherwise when the server has answered (2.5 seconds at most)
+    const drawn = () => $('screen-menu').classList.remove('wait');
+    if (lastHome && lastDances && (lastMe || !getStored())) drawn();
+    else { Promise.allSettled(live).then(drawn); setTimeout(drawn, 2500); }
 
     // ---------- notifications (the bell) ----------
     // The subscription itself lives in push-client.js (shared with the profile page).

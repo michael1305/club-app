@@ -565,7 +565,7 @@
                 // Deletion requested (card still had a balance): hidden from the member right
                 // away; the team settles the balance and deletes it for good.
                 if (_deletionPending) {
-                    try { if (localStorage.getItem('club_member_id') === id) localStorage.removeItem('club_member_id'); } catch (e) {}
+                    try { if (localStorage.getItem('club_member_id') === id) localStorage.removeItem('club_member_id'); localStorage.removeItem('club_last_me'); } catch (e) {}
                     content.innerHTML = '<div class="not-found"><h2>הכרטיס נמחק</h2><p>המחיקה הסופית של הפרטים תתבצע לאחר טיפול הצוות.</p></div>';
                     return;
                 }
@@ -739,7 +739,7 @@
                     const r = await fetch('https://club-contest-api.contest-api.workers.dev/api/club/leave', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId: id }) });
                     if (!r.ok) throw new Error('leave ' + r.status);
                     try {
-                        localStorage.removeItem('club_member_id');
+                        localStorage.removeItem('club_member_id'); localStorage.removeItem('club_last_me');
                     } catch (e) { /* ignore */ }
                     await uAsk('הכרטיס נמחק.');
                     location.href = 'index.html';
@@ -765,7 +765,7 @@
                 if (_switched) return;
                 try {
                     const mine = localStorage.getItem('club_member_id');
-                    if (!exists) { if (mine === id) localStorage.removeItem('club_member_id'); return; }
+                    if (!exists) { if (mine === id) localStorage.removeItem('club_member_id'); localStorage.removeItem('club_last_me'); return; }
                     if (!mine && !cardCancelled() && localStorage.getItem('club_admin_device') !== '1') localStorage.setItem('club_member_id', id);
                 } catch (e) { /* private mode */ }
             }
@@ -773,7 +773,7 @@
             async function uSwitch() {
                 if (!await uAsk('להחליף את החבר בטלפון הזה?', 'הכרטיס עצמו לא משתנה. אחר כך מתחברים בדף הבית עם מספר הטלפון הנכון וקוד ב-SMS.', 'כן, להחליף', 'ביטול')) return;
                 _switched = true;
-                try { localStorage.removeItem('club_member_id'); localStorage.removeItem('club_staff_check'); } catch (e) { /* private mode */ }
+                try { localStorage.removeItem('club_member_id'); localStorage.removeItem('club_last_me'); localStorage.removeItem('club_staff_check'); } catch (e) { /* private mode */ }
                 location.href = 'index.html';
             }
 

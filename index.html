@@ -201,6 +201,10 @@
         .cb-text b { font-size: 1.08rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one line: home.js shrinks it to fit */
         .cb-text small { opacity: .85; font-size: .85rem; }
         .cb-arrow { font-size: 1.6rem; line-height: 1; }
+        /* Until home.js has drawn everything (from what the phone remembers, or from the server), nothing half-ready is shown.
+           If home.js never comes, the page appears by itself after 4 seconds. */
+        #screen-menu.wait > :not(.hero), #screen-menu.wait .club-chip, #screen-menu.wait .hero-greet { visibility: hidden; animation: wait-over 0s 4s forwards; }
+        @keyframes wait-over { to { visibility: visible; } }
         .radio-btn { margin: 10px 12px 0; width: calc(100% - 24px); display: flex; align-items: center; gap: 12px; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 10px 14px; font: inherit; text-align: start; cursor: pointer; }
         .radio-btn[hidden] { display: none; }
         .radio-btn .rd-ico { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; }
@@ -480,7 +484,7 @@
     </main>
 
     <!-- Screen 2: home (design 2026-12: dark hero, card widget, this week's dances, activities grid) -->
-    <main id="screen-menu" class="screen home active">
+    <main id="screen-menu" class="screen home active wait">
         <!-- compact bar, appears once the hero scrolls away -->
         <div class="h-bar" id="h-bar" aria-hidden="true">
             <span class="h-bar-brand">גדי ביטון · <b>מחול ישראלי</b></span>
@@ -806,12 +810,12 @@
         </div>
     </div>
 
-    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
-    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
-    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js" integrity="sha384-tlQhrgxJ7V8OZx+VXHj3tR81OL53pwpHSTPcnSH/OiwNCFBgaP2tHIZBxaaAnmN+" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js" integrity="sha384-NyS+76PC8Zd+8ZXc1NXFxTHo1EJ5Y+grz8BQwehM4fFwD2ZgZKzGIZrezfZAeb6s" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js" integrity="sha384-ynIEJh/LF4vc94kBn86PdxiRZ74YxQohjabfR2wcK6IJ1FGNQEuOMAAOn8RTiXVQ" crossorigin="anonymous"></script>
     <script src="push-client.js?v=3"></script>
     <script src="keyboard.js?v=3"></script>
-    <script src="home.js?v=108"></script>
+    <script src="home.js?v=109"></script>
     <script src="radio.js?v=2"></script>
     <script src="seen.js?v=2"></script>
 </body>
