@@ -245,15 +245,21 @@
     // a staff device still goes to the back office, and first-timers get the short walkthrough.
     // Staff device: the app works as usual, with a button to the back office (no forced redirect — they could not get out)
     // Same button for a club member whose phone is on the staff list. Only shows the way in: office.html still asks for an SMS code.
-    // The radio button: the staff always; members registered from abroad only on the contest evening, 31.12 from 20:00 to midnight (Israel time).
-    // A display choice, not a permission: the station's stream is open to everyone.
+    // The radio button: the staff always; everyone on the contest evening, 31.12 from 20:00 to midnight (Israel time).
+    // Only club members hear it: anyone else who taps it is asked to join (or to sign in). A display choice, not a permission: the station's stream is open to everyone.
     const RADIO_FROM = Date.parse('2026-12-31T20:00:00+02:00'), RADIO_TO = Date.parse('2027-01-01T00:00:00+02:00');
-    let radioStaff = false, radioAbroad = false;
+    let radioStaff = false, noSuchMember = false;
     function showRadio() {
-        const now = Date.now(), evening = radioAbroad && now >= RADIO_FROM && now < RADIO_TO;
+        const now = Date.now(), evening = now >= RADIO_FROM && now < RADIO_TO, member = !!getStored() && !noSuchMember;
         $('btn-radio').hidden = !(radioStaff || evening);
-        if (window.clubRadio && (radioStaff || radioAbroad)) clubRadio.until(radioStaff ? 0 : RADIO_TO);   // the sound ends then too
+        if (window.clubRadio) clubRadio.until(radioStaff ? 0 : member ? RADIO_TO : 1);   // the sound ends then too; 1 = long over, nothing plays
+        return radioStaff || member;
     }
+    addEventListener('load', () => { if (window.clubRadio) clubRadio.gate(() => { const ok = showRadio(); if (!ok) $('radio-join').classList.add('open'); return ok; }); });
+    const closeJoin = () => $('radio-join').classList.remove('open');
+    $('btn-close-radio').addEventListener('click', closeJoin);
+    $('radio-join').addEventListener('click', e => { if (e.target === $('radio-join')) closeJoin(); });
+    $('btn-radio-login').addEventListener('click', () => { closeJoin(); openIdentify(); });
     setInterval(showRadio, 15000);   // a page left open: the button comes and goes on time
     document.addEventListener('visibilitychange', () => { if (!document.hidden) showRadio(); });
     const showFab = (on, role, active) => {
@@ -999,9 +1005,8 @@
         const h = new Date().getHours();
         return h < 5 ? 'לילה טוב,' : h < 12 ? 'בוקר טוב,' : h < 17 ? 'צהריים טובים,' : 'ערב טוב,';
     }
-    // The member's part of the page: name, photo, punch card. m = {id, name, photo, abroad, bal, vip, marathon}
+    // The member's part of the page: name, photo, punch card. m = {id, name, photo, bal, vip, marathon}
     function showMember(m) {
-        radioAbroad = !!m.abroad; showRadio();
         const first = String(m.name || '').trim().split(/\s+/)[0];
         if (first) { $('greet-small').textContent = greeting(); $('greet-name').textContent = first; }
         // member photo (only a real image data URL, like user.html checks)
@@ -1030,9 +1035,8 @@
         try {
             const db = await getDb();
             const doc = await db.collection('members').doc(id).get();
-            if (!doc.exists) { keepLast('me', null); $('btn-card').hidden = false; document.querySelector('.h-bar-enter').hidden = !CARDS_LIVE; $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
+            if (!doc.exists) { noSuchMember = true; showRadio(); keepLast('me', null); $('btn-card').hidden = false; document.querySelector('.h-bar-enter').hidden = !CARDS_LIVE; $('cw-label').textContent = 'כבר במועדון?'; $('cw-main').textContent = 'התחברות למועדון'; $('club-chip').style.display = ''; return; }
             const m = doc.data();
-            const land = typeof m.country === 'string' ? m.country.trim() : '';
             let bal = Number(m.balance) || 0;
             if (m.sharedPair) {   // a shared punch card: our server gives the shared balance (never the other card's id)
                 try {
@@ -1041,7 +1045,7 @@
                     if (j && j.shared) bal = Number(j.balance) || 0;
                 } catch (e) {}
             }
-            const me = { id, name: str(m.name), photo: str(m.photo), abroad: !!land && land !== 'ישראל', bal, vip: Number(m.vipSlots) || 0, marathon: Number(m.marathonSlots) || 0 };
+            const me = { id, name: str(m.name), photo: str(m.photo), bal, vip: Number(m.vipSlots) || 0, marathon: Number(m.marathonSlots) || 0 };
             showMember(me); keepLast('me', me);
         } catch (e) {
             if (!lastMe) $('cw-main').textContent = 'הכרטיסייה שלי';

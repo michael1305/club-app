@@ -265,11 +265,12 @@ check('office: YouTube titles are escaped before they are shown', read('office.h
 // --- 2026-12-25, owner's request: Radio HaRokdim inside the app, sound only ---
 { const js = read('radio.js'), csp = p => (/http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(read(p)) || [])[1] || '';
   check('radio: sound comes only from the station, on the home and card pages', ['index.html', 'user.html'].every(p => /(^|; )media-src https:\/\/live\.ecast\.co\.il;/.test(csp(p)) && !/(script|frame|default)-src[^;]*ecast/.test(csp(p))));
-  // 2026-12-27, the owner's decision: also members registered from abroad, on 31.12 from 20:00 to midnight only
+  // 2026-12-30, the owner's decision: everyone sees the button on 31.12 from 20:00 to midnight only, and only club members hear it
   { const h = read('home.js');
-    check('radio: hidden unless the server said staff, or a member from abroad on the one evening', /id="btn-radio"[^>]* hidden>/.test(read('index.html'))
+    check('radio: hidden unless the server said staff, or on the one evening; plays only for a club member', /id="btn-radio"[^>]* hidden>/.test(read('index.html'))
       && h.includes("$('btn-radio').hidden = !(radioStaff || evening);") && (h.match(/\$\('btn-radio'\)\.hidden =/g) || []).length === 1
-      && h.includes('evening = radioAbroad && now >= RADIO_FROM && now < RADIO_TO') && h.includes("abroad: !!land && land !== 'ישראל'") && h.includes('radioAbroad = !!m.abroad;') && (h.match(/radioAbroad = /g) || []).length === 2
+      && h.includes('evening = now >= RADIO_FROM && now < RADIO_TO, member = !!getStored() && !noSuchMember;') && h.includes('clubRadio.until(radioStaff ? 0 : member ? RADIO_TO : 1);') && h.includes('return radioStaff || member;') && (h.match(/radioStaff = /g) || []).length === 2
+      && js.includes("let gate = () => false;") && js.includes("if (on()) stop('off'); else if (gate()) start();") && js.includes("function start() { if (over()) { stop('off'); return; }")
       && h.includes("'2026-12-31T20:00:00+02:00'") && h.includes("'2027-01-01T00:00:00+02:00'")); }
   // 2026-12-28: the home page starts with what the phone remembers of its own member
   { const h = read('home.js');

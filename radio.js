@@ -70,7 +70,8 @@
 
     go.addEventListener('click', () => on() ? stop() : start());
     bar.querySelector('.rb-x').addEventListener('click', () => stop('off'));
-    if (home) home.addEventListener('click', () => on() ? stop('off') : start());
+    let gate = () => false;   // home.js decides who may listen; until it does, nobody
+    if (home) home.addEventListener('click', () => { if (on()) stop('off'); else if (gate()) start(); });
     if (navigator.mediaSession) for (const [k, f] of [['play', start], ['pause', () => stop()], ['stop', () => stop('off')]]) { try { navigator.mediaSession.setActionHandler(k, f); } catch (e) { /* an older phone */ } }
     // A dance video was tapped: the radio makes way for it
     window.addEventListener('blur', () => setTimeout(() => { const f = document.activeElement; if (on() && f && f.tagName === 'IFRAME' && /^https:\/\/www\.youtube(-nocookie)?\.com\//.test(f.src)) stop(); }, 0));
@@ -85,5 +86,5 @@
     set('off'); resume();
     function until(t) { end = t; try { sessionStorage.setItem(END, String(t)); } catch (e) { /* private mode */ } if (over() && state !== 'off') stop('off'); }
     setInterval(() => { if (over() && state !== 'off') stop('off'); }, 5000);
-    window.clubRadio = { playing: on, until };
+    window.clubRadio = { playing: on, until, gate: f => { gate = f; } };
 })();
