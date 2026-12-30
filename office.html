@@ -126,7 +126,12 @@
         .stf-tag { font-size: 0.78rem; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #f1f2f6; color: #636e72; } .stf-tag.on { background: #e3f6e8; color: #2e7d32; }
         .stf-on { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; font-weight: 700; padding: 8px 10px; border-radius: 10px; background: #f1f2f6; cursor: pointer; }
         .stf-on input { width: 26px; height: 26px; margin: 0; } .stf-on.on { background: #e3f6e8; color: #2e7d32; }
-        #stf-form { margin-top: 16px; }
+        #stf-form { margin-top: 16px; } #stf-find-box[hidden] { display: none; }
+        .stf-m { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: inherit; font: inherit; text-align: start; }
+        button.stf-m { cursor: pointer; } .stf-m:disabled { opacity: .6; cursor: default; }
+        .stf-m img, .stf-m i { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #f1f2f6; display: grid; place-items: center; font-style: normal; }
+        .stf-m > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .stf-m small { display: block; color: #636e72; }
+        #stf-picked .stf-m { border: 2px solid #2e7d32; background: #f3fbf5; }
         .nav[hidden], .menu [hidden], .side-sep[hidden] { display: none !important; }
         .us-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
         .us-tile { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px; } .us-tile b { display: block; font-size: 2rem; line-height: 1.2; } .us-tile small { display: block; color: var(--muted); }
@@ -268,11 +273,15 @@
             <div class="card">
                 <form id="stf-form" hidden>
                     <h2>הוספת איש צוות</h2>
-                    <div class="field"><span>שם</span><input type="text" id="stf-name" maxlength="120" required></div>
-                    <div class="field"><span>טלפון נייד</span><input type="text" inputmode="tel" id="stf-phone" maxlength="20" dir="ltr" required></div>
+                    <label class="field" id="stf-find-box"><span>שם או טלפון של חבר מועדון</span><input type="text" id="stf-find" maxlength="60" autocomplete="off" placeholder="מתחילים לכתוב, ובוחרים מהרשימה"></label>
+                    <div id="stf-found" role="status"></div>
+                    <div id="stf-more" hidden>
+                    <div id="stf-picked"></div>
                     <div class="field"><span>הרשאה</span><select id="stf-role"><option value="admin">גישה מלאה</option><option value="team">גישה מלאה + רואה את הצוות</option><option value="club">מועדון בלבד</option><option value="content">תוכן ומצעד בלבד</option><option value="guests">הוספת אורחים בלבד</option><option value="door">סורק כניסות בלבד</option><option value="deskguests">צוות זמני: מוזמנים בלבד</option><option value="deskscan">צוות זמני: סריקה בלבד</option><option value="desk">צוות זמני: סריקה ומכירה</option></select></div>
                     <div class="field"><span>עמוד פתיחה</span><select id="stf-landing"><option value="home">נפתח בראשי</option><option value="club">נפתח במועדון</option><option value="guests">נפתח באורחים</option></select></div>
                     <button class="btn red" type="submit">➕ הוספה לצוות</button>
+                    <button class="btn light" type="button" id="stf-other">בחירת חבר אחר</button>
+                    </div>
                 </form>
                 <p class="hint" id="stf-msg" role="status"></p>
                 <p class="hint"><b>מועדון בלבד:</b> חברים, תשלומים, כניסות, אורחים, מבצעים והתראות.<br><b>תוכן ומצעד בלבד:</b> תוכן האפליקציה, הריקודים שלי, אתר ההרקדות והמצעד. אפשר לסמן לכל אחד גם את רשימות הדיוור.<br><b>צוות זמני:</b> עמוד נפרד, פעיל 4 שעות בכל הדלקה. <b>מוזמנים בלבד:</b> רואים מי מוזמן הערב וכמה, ומסמנים מי הגיע. <b>סריקה בלבד:</b> פותחים חבר בסריקה או לפי מספר טלפון מלא, ורושמים כניסה. <b>סריקה ומכירה:</b> גם מוכרים כרטיסייה של 11, ומוסיפים חבר חדש עם קוד SMS. בלי רשימת החברים ובלי דוחות. שתי האחרונות רואות גם את המוזמנים.</p>
@@ -786,6 +795,7 @@
     const LANDINGS = [['home', 'נפתח בראשי'], ['club', 'נפתח במועדון'], ['guests', 'נפתח באורחים']];
     const pick = (phone, key, opts, v) => '<select data-phone="' + esc(phone) + '" data-key="' + key + '" aria-label="' + (key === 'role' ? 'הרשאה' : 'עמוד פתיחה') + '">' +
         opts.map(o => '<option value="' + o[0] + '"' + ((v || opts[0][0]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+    let _stfPhones = new Set();   // who is on the list already
     const _stfOpen = new Set();   // rows left open stay open when the list reloads after a change
     async function loadStaff() {
         const u = firebase.app('admin').auth().currentUser, me = adminWho(u);
@@ -798,6 +808,7 @@
             }
             const rows = await Promise.all(snap.docs.map(async x => ({ phone: x.id, ...x.data(), member: await db.collection('phones').doc(x.id).get().then(p => p.exists, () => false) })));
             const owner = OWNER_UIDS.includes(u.uid) || rows.some(r => r.phone === me && r.owner);
+            _stfPhones = new Set(rows.map(r => r.phone));
             $('stf-form').hidden = !owner;
             $('stf-title').textContent = 'מי בצוות עכשיו (' + rows.length + ')';
             // Names only; a tap opens the details. Scanners first, in their own group.
@@ -821,16 +832,57 @@
                 (others.length ? '<h3 class="stf-group">👥 צוות (' + others.length + ')</h3>' + others.map(row).join('') : '');
         } catch (e) { $('stf-list').innerHTML = '<p class="hint">הרשימה לא נטענה: ' + esc(e.code || e.message) + '</p>'; }
     }
+    // Only a club member can be on the staff (they sign in from the app): found by name or phone, never typed by hand
+    let _stfMembers = [], _stfAt = 0, _stfAsk = null, _stfPick = null;
+    const stfPlain = s => String(s == null ? '' : s).toLowerCase().replace(/["'`´‘’“”׳״]/g, '').replace(/[-־–—\s]+/g, ' ').trim();
+    const stfDigits = s => String(s || '').replace(/\D/g, '').replace(/^972/, '0');
+    const stfCard = (m, note) => (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(m.photo || '') ? '<img src="' + m.photo + '" alt="">' : '<i aria-hidden="true">👤</i>') +
+        '<span><b>' + esc(m.name) + '</b><small><bdi dir="ltr">' + esc(m.phone || 'בלי טלפון') + '</bdi>' + (m.city ? ' · ' + esc(m.city) : '') + (note ? ' · ' + note : '') + '</small></span>';
+    function stfLoad() {
+        return _stfAsk = _stfAsk || db.collection('members').get().then(s => {
+            _stfMembers = s.docs.map(x => x.data()).filter(m => m && m.name).map(m => ({ name: String(m.name), phone: String(m.phone || ''), city: String(m.city || ''), photo: typeof m.photo === 'string' ? m.photo : '' }));
+            _stfAt = Date.now();
+        }).finally(() => { _stfAsk = null; });
+    }
+    async function stfFind() {
+        const text = $('stf-find').value, q = stfPlain(text), d = /^[\d\s()+.\-]+$/.test(text.trim()) ? stfDigits(text) : '', box = $('stf-found');
+        $('stf-msg').textContent = '';
+        if (d ? d.length < 3 : q.length < 2) { box.innerHTML = ''; return; }
+        const hits = () => _stfMembers.filter(m => d ? stfDigits(m.phone).includes(d) : stfPlain(m.name).includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+        let list = hits();
+        // Asked once; and again when nobody was found, for someone who has just registered
+        if (!_stfAt || !list.length && Date.now() - _stfAt > 15000) {
+            box.innerHTML = '<p class="hint">מחפש...</p>';
+            try { await stfLoad(); } catch (e) { box.innerHTML = '<p class="hint">החיפוש נכשל: ' + esc(e.code || e.message) + '</p>'; return; }
+            if ($('stf-find').value !== text) return;   // typed on meanwhile: that search shows the answer
+            list = hits();
+        }
+        const shown = list.slice(0, 8);
+        box.innerHTML = shown.map((m, i) => { const p = normPhone(m.phone), note = !p ? 'אין נייד ישראלי, אי אפשר להוסיף' : _stfPhones.has(p) ? 'כבר בצוות' : ''; return '<button type="button" class="stf-m" data-i="' + i + '"' + (note ? ' disabled' : '') + '>' + stfCard(m, note) + '</button>'; }).join('') +
+            (list.length > 8 ? '<p class="hint">ועוד ' + (list.length - 8) + '. כדאי לכתוב עוד אותיות.</p>' : '') ||
+            '<p class="hint">לא נמצא חבר מועדון כזה. צריך להירשם קודם למועדון באפליקציה, ורק אז אפשר להוסיף לצוות.</p>';
+        box.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => stfPick(shown[b.dataset.i])));
+    }
+    function stfPick(m) {
+        _stfPick = m || null;
+        $('stf-find-box').hidden = $('stf-found').hidden = !!m; $('stf-more').hidden = !m;
+        $('stf-picked').innerHTML = m ? '<div class="stf-m">' + stfCard(m) + '</div>' : '';
+        if (!m) { $('stf-form').reset(); $('stf-found').innerHTML = ''; }
+    }
+    $('stf-find').addEventListener('input', stfFind);
+    $('stf-find').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+    $('stf-other').addEventListener('click', () => { stfPick(null); $('stf-find').focus(); });
     $('stf-form').addEventListener('submit', async e => {
         e.preventDefault();
-        const phone = normPhone($('stf-phone').value), name = $('stf-name').value.trim();
-        if (!phone || !name) { $('stf-msg').textContent = 'נא למלא שם ומספר נייד תקין'; return; }
+        if (!_stfPick) return;
+        const phone = normPhone(_stfPick.phone), name = _stfPick.name.trim().slice(0, 120);
+        if (!phone || !name) return;
         try {
             const ref = db.collection('staff').doc(phone);
             if ((await ref.get()).exists) { $('stf-msg').textContent = 'המספר כבר ברשימה'; return; }
             const isDoor = ['door', 'desk', 'deskscan', 'deskguests'].includes($('stf-role').value);   // a scanner or temporary staff added now works right away, for 4 hours
             await ref.set({ name, ...roleData($('stf-role').value), landing: $('stf-landing').value, addedAt: new Date().toISOString(), ...(isDoor ? { activeUntil: firebase.firestore.Timestamp.fromMillis(Date.now() + DOOR_HOURS * 3600e3) } : {}) });
-            $('stf-form').reset(); $('stf-msg').textContent = name + ' נוסף לצוות ✓';
+            stfPick(null); $('stf-msg').textContent = name + ' נוסף לצוות ✓';
             loadStaff();
         } catch (err) { $('stf-msg').textContent = 'ההוספה נכשלה: ' + (err.code || err.message); }
     });
