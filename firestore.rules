@@ -79,8 +79,8 @@ service cloud.firestore {
       let until = get(/databases/$(database)/documents/staff/$(staffPhone())).data.get('activeUntil', null);
       return until is timestamp && until > request.time;
     }
-    // roles 'desk' and 'deskscan' (temporary staff, desk.html) appear in no rule on purpose: they may do nothing here. Everything goes
-    // through the Worker (/api/desk), which checks the role and the time (activeUntil) and works on one scanned member at a time.
+    // roles 'desk', 'deskscan' and 'deskguests' (temporary staff, desk.html) appear in no rule on purpose: they may do nothing here. Everything goes
+    // through the Worker (/api/desk), which checks the role and the time (activeUntil) and works on one scanned member at a time, or on tonight's guest list.
     function clubStaff() { return isAdmin() || staffIs('club'); }
     // Everything except the club (members, payments, check-ins)
     function contentStaff() { return isAdmin() || staffIs('content'); }
@@ -111,7 +111,7 @@ service cloud.firestore {
         && request.resource.data.get('team', false) is bool
         && request.resource.data.get('mailing', false) is bool
         && request.resource.data.get('landing', 'home') in ['home', 'club', 'guests']
-        && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests', 'door', 'desk', 'deskscan']
+        && request.resource.data.get('role', 'admin') in ['admin', 'club', 'content', 'guests', 'door', 'desk', 'deskscan', 'deskguests']
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
         && (!('owner' in request.resource.data) || request.resource.data.owner is bool)
         && isDateishBounded(request.resource.data.addedAt, 40);
@@ -241,6 +241,7 @@ service cloud.firestore {
       allow list: if contestBot() && request.query.limit <= 5;   // Worker: find a member by phone (club/login)
       allow list: if contestBot() && resource.data.marketingConsent == true;   // Worker: the owner's mailing report (only those who agreed)
       allow list: if contestBot() && (resource.data.mailSms == false || resource.data.marketingConsent == false);   // Worker: who must not get an SMS
+      allow list: if contestBot() && (resource.data.vipSlots > 0 || resource.data.marathonSlots > 0);   // Worker: tonight's guest list (only those with free entry)
       // a member who leaves: through the Worker (club/leave), which also frees the phone number
       allow delete: if clubStaff() || (contestBot() && resource.data.get('balance', 0) == 0);
       allow create: if safeId(memberId) && (clubStaff() && memberCreateOk(request.resource.data, memberId)
@@ -420,6 +421,7 @@ service cloud.firestore {
 
     match /guests/{guestId} {
       allow read, delete: if clubStaff() || guestStaff();
+      allow list: if contestBot();   // Worker: tonight's guest list for temporary staff
       allow create: if (clubStaff() || guestStaff()) && guestCreateOk(request.resource.data, guestId);
       allow update: if (clubStaff() || guestStaff()) && guestUpdateOk(request.resource.data, resource.data, guestId);
     }
@@ -449,6 +451,11 @@ service cloud.firestore {
       allow read: if doorStaff();   // door scan: was this VIP already marked tonight
       allow create: if (clubStaff() || doorStaff()) && guestCheckinCreateOk(request.resource.data, gcId);
       allow update: if (clubStaff() || doorStaff()) && guestCheckinUpdateOk(request.resource.data, resource.data, gcId);
+      // The Worker for temporary staff: marks who came (always with the worker's name), changes how many, and takes a mark off
+      allow list, delete: if contestBot();
+      allow create: if contestBot() && guestCheckinCreateOk(request.resource.data, gcId) && deskRecord(request.resource.data);
+      allow update: if contestBot() && guestCheckinCreateOk(request.resource.data, gcId) && deskRecord(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'count', 'terminal', 'timestamp']);
     }
 
     // ---------------- memberLog (admin action audit trail) ----------------

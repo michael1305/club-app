@@ -48,6 +48,17 @@
         #nfc { display: grid; place-items: center; height: 36vh; min-height: 200px; border-radius: 16px; background: #faf7f1; font-size: 5rem; }
         #scan-msg { text-align: center; font-size: 1.1rem; color: var(--ink); }
         .link { display: block; margin: 4px auto 0; min-height: 48px; padding: 8px 14px; border: 0; background: none; color: var(--muted); font-size: 1rem; text-decoration: underline; cursor: pointer; }
+        .sum { font-size: 1.25rem; font-weight: 800; }
+        #g-find { margin-top: 12px; }
+        .g { padding: 14px 0; border-top: 1px solid var(--line); }
+        .g:first-child { border-top: 0; }
+        .g b { display: block; font-size: 1.2rem; line-height: 1.3; overflow-wrap: anywhere; }
+        .g small { color: var(--muted); font-size: 1rem; }
+        .yn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+        .yn button { flex: 1 1 0; min-width: 56px; min-height: 50px; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font-size: 1.1rem; font-weight: 800; cursor: pointer; }
+        .yn button[aria-pressed=true] { background: #ebe4d8; border-color: #cfc4b0; }
+        .yn button.yes[aria-pressed=true] { background: var(--green); border-color: var(--green); color: #fff; }
+        .yn span { flex: 0 1 auto; font-weight: 700; }
     </style>
 </head>
 <body>
@@ -86,6 +97,7 @@
                     <button class="b" type="button" id="new-cancel">ביטול</button>
                 </form>
             </section>
+            <button class="b" id="guests-btn" type="button" style="margin:0 0 14px" hidden>📋 רשימת המוזמנים</button>
             <button class="link" id="phone-btn" type="button">לחבר אין קוד או כרטיס?</button>
             <form class="card" id="phone-form" hidden>
                 <label for="p-phone" style="margin-top:0">מספר הטלפון של החבר</label>
@@ -93,6 +105,16 @@
                 <button class="b" type="submit">חיפוש החבר</button>
                 <button class="b" type="button" id="phone-cancel">חזרה לסריקה</button>
             </form>
+        </div>
+
+        <div id="s-guests" hidden>
+            <button class="b" id="g-back" type="button" style="margin:0 0 14px" hidden>→ חזרה לסריקה</button>
+            <section class="card">
+                <h2>המוזמנים הערב</h2>
+                <div class="sum" id="g-sum" role="status">טוען...</div>
+                <input type="text" id="g-find" placeholder="חיפוש לפי שם" aria-label="חיפוש לפי שם" autocomplete="off">
+            </section>
+            <section class="card" id="g-list" style="padding-top:4px;padding-bottom:4px"></section>
         </div>
 
         <div id="s-member" hidden>
@@ -140,10 +162,10 @@
     <script src="cities.js?v=6"></script>
     <script src="ask.js?v=1"></script>
     <script src="keyboard.js?v=2"></script>
-    <script src="admin-auth.js?v=25"></script>
+    <script src="admin-auth.js?v=26"></script>
     <script>
         // Temporary staff. This page reads nothing from the database: everything goes through the Worker (/api/desk), which checks
-        // the role, the time and every number, and answers about one scanned member at a time.
+        // the role, the time and every number, and answers about one scanned member at a time, or with tonight's guest list.
         const API = 'https://club-contest-api.contest-api.workers.dev/api/desk';
         const $ = id => document.getElementById(id);
         let member = null, busy = false, maySell = false;   // maySell: for the screen only, the Worker decides
@@ -410,6 +432,63 @@
         const toEntry = () => { say(''); if (member.balance > 0) setStep(3); else next(); };
         $('card-skip').addEventListener('click', toEntry);
 
+        // ---------- tonight's guests: who is invited, how many, and who came ----------
+        // The list itself is made by the regular staff (guest.html). The marks are the same ones the guests screen in admin.html shows.
+        let guests = [], saving = 0, asks = 0;
+        const KIND = { temp: 'אורח', vip: 'אורח קבוע', marathon: 'מרתון' };
+        const people = n => n === 1 ? 'אדם אחד' : n + ' אנשים';
+        const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+        function drawGuests() {
+            const find = $('g-find').value.trim().toLowerCase(), sum = f => guests.reduce((n, g) => n + f(g), 0);
+            $('g-sum').textContent = guests.length ? 'הגיעו ' + sum(g => g.came) + ' מתוך ' + sum(g => g.slots) : 'אין מוזמנים הערב';
+            $('g-find').hidden = !guests.length;
+            const rows = guests.filter(g => g.name.toLowerCase().includes(find)).map(g => {
+                const row = el('div', '', 'g'), yn = el('div', '', 'yn');
+                const b = (text, on, count, cls, label) => { const x = el('button', text, cls); x.type = 'button'; x.setAttribute('aria-pressed', on); x.setAttribute('aria-label', g.name + ': ' + (label || text)); x.addEventListener('click', () => markGuest(g, count)); return x; };
+                yn.append(b('✓ הגיע', g.came > 0, g.came || g.slots, 'yes'), b('לא הגיע', !g.came, 0));
+                row.append(el('b', g.name), el('small', 'מוזמן: ' + people(g.slots) + ' · ' + (KIND[g.type] || '')), yn);
+                if (g.came && g.slots > 1) {
+                    const many = el('div', '', 'yn');
+                    many.append(el('span', 'כמה הגיעו?'));
+                    for (let n = 1; n <= g.slots; n++) many.append(b(String(n), g.came === n, n, 'yes', 'הגיעו ' + n));
+                    row.append(many);
+                }
+                return row;
+            });
+            $('g-list').replaceChildren(...rows);
+            $('g-list').hidden = !rows.length;
+        }
+        async function askGuests(data) {
+            const my = ++asks;
+            const got = await call(data);
+            if (my !== asks || saving > (data.act === 'guest' ? 1 : 0)) return;   // a newer answer is on its way
+            guests = got.guests; drawGuests();
+        }
+        async function markGuest(g, count) {
+            if (g.came === count) return;
+            const was = g.came;
+            g.came = count; saving++; drawGuests();   // shown at once; put back if it was not saved
+            try { await askGuests({ act: 'guest', ref: g.ref, count }); }
+            catch (e) {
+                const now = guests.find(x => x.ref === g.ref); if (now) now.came = was;
+                drawGuests();
+                await tellUser('הסימון של ' + g.name + ' לא נשמר.\n' + e.message);
+                if (e.status === 401 || e.status === 403) location.reload();
+            } finally { saving--; }
+        }
+        // Others mark too: the list is asked again every half a minute, and when the page comes back to the front
+        async function loadGuests() {
+            if ($('main').hidden || $('s-guests').hidden || document.hidden || saving) return;
+            try { await askGuests({ act: 'guests' }); }
+            catch (e) { if (e.status === 401 || e.status === 403) location.reload(); else if (!guests.length) $('g-sum').textContent = e.message; }
+        }
+        setInterval(loadGuests, 30000);
+        document.addEventListener('visibilitychange', loadGuests);
+        function openGuests() { stopScan(); say(''); $('s-scan').hidden = true; $('s-guests').hidden = false; scrollTo(0, 0); loadGuests(); }
+        $('guests-btn').addEventListener('click', openGuests);
+        $('g-back').addEventListener('click', () => { $('s-guests').hidden = true; next(); });
+        $('g-find').addEventListener('input', drawGuests);
+
         // ---------- buttons ----------
         $('t-qr').addEventListener('click', () => scan('qr'));
         $('t-nfc').addEventListener('click', () => scan('nfc'));
@@ -468,6 +547,9 @@
                 maySell = h.sell === true;
                 $('c-new').hidden = !maySell; $('phone-btn').hidden = quick;   // regular staff find a member by name in the club screen
                 $('main').hidden = false;
+                // Only the guest list: a temporary worker with nothing else, or regular staff who came by the link desk.html#guests
+                if (h.guestsOnly === true || quick && location.hash === '#guests') { $('title').textContent = document.title = 'מוזמנים'; openGuests(); return; }
+                $('guests-btn').hidden = quick; $('g-back').hidden = false;
                 scan();
             } catch (e) { $('blocked-msg').textContent = e.message; $('blocked').hidden = false; }
         });

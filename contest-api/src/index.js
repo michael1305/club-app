@@ -21,7 +21,7 @@
 //   POST /api/staff/send-otp {phone, ios}            → 6-digit SMS code to a staff phone (must be a club member)
 //   POST /api/staff/verify   {phone, code}           → {email, password} of that person's own back-office Firebase user
 //   POST /api/club/card-sms (Bearer Firebase sign-in of club staff) {memberId} → SMS with the card link to the member, from Micropay
-//   POST /api/desk (Bearer Firebase sign-in of temporary staff) {act: hello|open|view|enter|sell|code|add, ...} → the desk.html page, one scanned member at a time
+//   POST /api/desk (Bearer Firebase sign-in of temporary staff) {act: hello|open|view|enter|sell|code|add|guests|guest, ...} → the desk.html page, one scanned member at a time; and tonight's guest list
 //   POST /api/mailing/consenters (Bearer MAILING_REPORT_TOKEN) → members who agreed to marketing mail, for the owner's own report
 //   POST /api/mailing/micropay (Bearer Firebase sign-in of staff) {add, off: member ids} → updates the SMS list in Micropay
 //   POST /api/mailing/sms (Bearer Firebase sign-in of full-access staff) {act: list|add|trial|send|cancel, text, phone, phones, id, at} → SMS to the whole Micropay list
@@ -710,11 +710,11 @@ async function staffUser(ctx, phone) {
 }
 
 // ---------------- temporary staff (desk.html) ----------------
-// Two roles on the staff list: 'deskscan' (opens a member and records an entry, nothing else) and 'desk' (also sells punch cards
+// Three roles on the staff list: 'deskguests' (sees who is invited tonight and marks who came, see deskGuests; no member is ever opened), 'deskscan' (opens a member and records an entry, nothing else) and 'desk' (also sells punch cards
 // and adds members). Only while switched on (activeUntil). firestore.rules give these roles nothing at all: everything
 // goes through here, one member at a time, and only a member whose card or entry code was just scanned, whose full phone number was typed,
-// or who was just added. There is no search by name or by part of a number, and no list. The page gets a ticket for that member, never the card id (which opens the card).
-// Every record carries the worker's name in `terminal`; there is no way to cancel, change or delete anything from here.
+// or who was just added. There is no search by name or by part of a number, and no list but tonight's guests. The page gets a ticket for that member, never the card id (which opens the card).
+// Every record carries the worker's name in `terminal`; nothing can be cancelled, changed or deleted from here but a guest's mark of tonight.
 const DESK_CARD = 11, DESK_TICKET = 20 * 60e3, DESK_RID = /^[0-9a-f]{32}$/;
 async function doorKeyOf(id) {   // the same formula as doorCode() in app.js and user.html
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('door:' + id)));
@@ -734,9 +734,9 @@ async function deskStaff(req) {
   const st = docData(await r.json()), until = Date.parse(st.activeUntil || '') || 0;
   const role = st.role === undefined ? 'admin' : st.role;   // no role = full access, as in firestore.rules
   const quick = role === 'club' || role === 'admin';   // regular staff on the same screen ("כניסה מהירה"): they may do all this in admin.html too, so no time limit
-  if (!quick && st.role !== 'desk' && st.role !== 'deskscan') throw new HttpError(403, 'העמוד הזה פתוח רק לצוות זמני');
+  if (!quick && st.role !== 'desk' && st.role !== 'deskscan' && st.role !== 'deskguests') throw new HttpError(403, 'העמוד הזה פתוח רק לצוות זמני');
   if (!quick && until <= Date.now()) throw new HttpError(403, 'הגישה כבויה כרגע. האחראי צריך לסמן ✓ ברשימת הצוות');
-  return { phone, until: quick ? 0 : until, quick, sell: st.role === 'desk' || quick, name: cleanText(st.name, 60) || 'ללא שם' };
+  return { phone, until: quick ? 0 : until, quick, sell: st.role === 'desk' || quick, guestsOnly: st.role === 'deskguests', name: cleanText(st.name, 60) || 'ללא שם' };
 }
 // Encrypted, not only signed: the card id inside opens the member's whole card, so the page must not be able to read it
 async function deskCrypt(ctx) {
@@ -816,6 +816,44 @@ async function deskSave(ctx, id, done, build) {
   }
   throw new HttpError(503, 'השמירה לא הצליחה. צריך לבדוק את היתרה ולנסות שוב');
 }
+// Who is invited tonight: the guests the regular staff entered (guest.html), and the members with free entry (permanent: only on their
+// days; marathon). Who came is saved in guestcheckins, the same place and the same way as the guests screen in admin.html.
+// The day is the UTC date, as in app.js: after midnight it is still the same evening.
+async function deskQuery(ctx, coll, field, op, value, fields) {
+  const r = await fetch(`${FS_BASE}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + await ctx.botToken(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: { select: { fields: fields.map(f => ({ fieldPath: f })) }, from: [{ collectionId: coll }], limit: 1000, where: { fieldFilter: { field: { fieldPath: field }, op, value: toFs(value) } } } }) });
+  if (!r.ok) throw new Error('desk guests ' + coll + ': ' + r.status);
+  return (await r.json()).filter(x => x.document).map(x => ({ ...docData(x.document), id: x.document.name.split('/').pop() }));
+}
+async function deskGuests(ctx) {
+  const now = new Date(), date = now.toISOString().slice(0, 10), day = now.getUTCDay();
+  const today = x => !Array.isArray(x.days) || !x.days.length || x.days.map(Number).includes(day);
+  const [temp, vip, run, came] = await Promise.all([
+    deskQuery(ctx, 'guests', 'expiresAt', 'GREATER_THAN', now.toISOString(), ['name', 'slots', 'days']),
+    deskQuery(ctx, 'members', 'vipSlots', 'GREATER_THAN', 0, ['name', 'vipSlots', 'days']),
+    deskQuery(ctx, 'members', 'marathonSlots', 'GREATER_THAN', 0, ['name', 'marathonSlots']),
+    deskQuery(ctx, 'guestcheckins', 'date', 'EQUAL', date, ['refId', 'type', 'count'])
+  ]);
+  const all = [...temp.filter(today).map(x => ({ x, type: 'temp', slots: x.slots })), ...vip.filter(today).map(x => ({ x, type: 'vip', slots: x.vipSlots })), ...run.map(x => ({ x, type: 'marathon', slots: x.marathonSlots }))];
+  return { date, all: await Promise.all(all.map(async ({ x, type, slots }) => {
+    const mark = came.find(c => c.refId === x.id && c.type === type);
+    // the page gets this number, never the member's id (which opens the card)
+    return { id: x.id, ref: (await ctx.hmac('desk-guest:' + date + ':' + type + ':' + x.id)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24), type, name: String(x.name || ''), slots: Math.min(3, Math.max(1, Math.floor(Number(slots)) || 1)), mark: mark ? mark.id : '', came: mark ? Number(mark.count) || 1 : 0 };
+  })) };
+}
+const deskGuestList = g => ({ guests: g.all.map(({ ref, type, name, slots, came }) => ({ ref, type, name, slots, came })).sort((a, b) => a.name.localeCompare(b.name, 'he')) });
+// count: how many came, 0 = did not come (takes the mark off)
+async function deskGuestMark(ctx, who, terminal, b) {
+  await hit(ctx, 'desk-guest-' + who, 1000, 3600e3, 'יותר מדי סימונים, נא לנסות שוב בעוד שעה');
+  const g = await deskGuests(ctx), x = typeof b.ref === 'string' && g.all.find(y => y.ref === b.ref);
+  if (!x) throw new HttpError(404, 'המוזמן הזה כבר לא ברשימה');
+  if (!Number.isInteger(b.count) || b.count < 0 || b.count > x.slots) throw new HttpError(400, 'בקשה לא תקינה');
+  const name = id => FS_BASE.split('/v1/')[1] + '/guestcheckins/' + id, id = x.mark || 'k' + g.date.replace(/-/g, '') + x.ref;   // one number for a guest and a day: two workers never mark twice
+  if (b.count) await ctx.fsCommit([{ update: { name: name(id), fields: Object.fromEntries(Object.entries({ id, refId: x.id, name: x.name.slice(0, 119), type: x.type, date: g.date, count: b.count, terminal: terminal.slice(0, 99), timestamp: new Date().toISOString() }).map(([k, v]) => [k, toFs(v)])) } }], 'desk guest');
+  else if (x.mark) await ctx.fsCommit([{ delete: name(x.mark) }], 'desk guest off');
+  x.came = b.count;
+  return deskGuestList(g);
+}
 async function desk(ctx, req, b) {
   const staff = await deskStaff(req), terminal = (staff.quick ? 'כניסה מהירה: ' : 'צוות זמני: ') + staff.name, now = new Date().toISOString();
   const who = (await ctx.hmac('desk:' + staff.phone)).replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
@@ -823,7 +861,11 @@ async function desk(ctx, req, b) {
   const create = (path, doc) => ({ update: { name: name(path), fields: fields(doc) }, currentDocument: { exists: false } });
   const change = (id, time, doc) => ({ update: { name: name('members/' + id), fields: fields(doc) }, updateMask: { fieldPaths: Object.keys(doc) }, currentDocument: { updateTime: time } });
   const log = (logId, memberId, label) => create('memberLog/' + logId, { id: logId, memberId, label: label.slice(0, 290), terminal, timestamp: now });
-  if (b.act === 'hello') return { name: staff.name, until: staff.until, sell: staff.sell, quick: staff.quick };
+  if (b.act === 'hello') return { name: staff.name, until: staff.until, sell: staff.sell, quick: staff.quick, guestsOnly: staff.guestsOnly };
+  if (b.act === 'guests') return deskGuestList(await deskGuests(ctx));
+  if (b.act === 'guest') return deskGuestMark(ctx, who, terminal, b);
+  // The guest list is all this role has
+  if (staff.guestsOnly) throw new HttpError(403, 'אין לך הרשאה לפעולה הזו. צריך לפנות לצוות הקבוע');
   // Everything but opening a member and recording an entry is only for those who may sell
   if (!staff.sell && !['open', 'view', 'enter'].includes(b.act)) throw new HttpError(403, 'אין לך הרשאה לפעולה הזו. צריך לפנות לצוות הקבוע');
 
@@ -936,7 +978,7 @@ async function staffCheck(ctx, b) {
   // a scanner shows the back office button only while switched on (staff list ✓, activeUntil)
   const out = { staff: true, phone, role: st.role || 'admin' };
   if (out.role === 'door') out.active = Date.parse(st.activeUntil || '') > Date.now();
-  if (out.role === 'desk' || out.role === 'deskscan') out.active = Date.parse(st.activeUntil || '') > Date.now();   // temporary staff: the same
+  if (['desk', 'deskscan', 'deskguests'].includes(out.role)) out.active = Date.parse(st.activeUntil || '') > Date.now();   // temporary staff: the same
   return out;
 }
 

@@ -4,13 +4,13 @@
 const fs = require('fs'), path = require('path'), os = require('os'), assert = require('assert'), crypto = require('crypto');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dk-')), 'w.mjs');
 fs.copyFileSync(path.join(__dirname, '../contest-api/src/index.js'), tmp);
-const enc = v => v === null ? { nullValue: null } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : { stringValue: v };
-const dec = f => 'integerValue' in f ? Number(f.integerValue) : 'nullValue' in f ? null : Object.values(f)[0];
+const enc = v => Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : v === null ? { nullValue: null } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : { stringValue: v };
+const dec = f => 'arrayValue' in f ? (f.arrayValue.values || []).map(dec) : 'integerValue' in f ? Number(f.integerValue) : 'nullValue' in f ? null : Object.values(f)[0];
 const fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc(v)]));
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (phone, dom = 'club-staff.local') => 'h.' + b64({ email: 's' + phone + '-abc123@' + dom }) + '.sig';
 const doorKey = id => crypto.createHash('sha256').update('door:' + id).digest('hex').slice(0, 24);
-const DESK = '0500000001', OFF = '0500000002', DOOR = '0500000003', FULL = '0500000004', GONE = '0500000005', SCAN = '0500000006', CLUB = '0500000007', CONT = '0500000008', GUESTS = '0500000009', ODD = '0500000010', NOROLE = '0500000011';
+const DESK = '0500000001', OFF = '0500000002', DOOR = '0500000003', FULL = '0500000004', GONE = '0500000005', SCAN = '0500000006', CLUB = '0500000007', CONT = '0500000008', GUESTS = '0500000009', ODD = '0500000010', NOROLE = '0500000011', LIST = '0500000012';
 let sent = [], db, ver, conflictOnce, dropAnswer, counts;
 const put = (p, o) => { db[p] = { o, t: 't' + ++ver }; };
 function reset() {
@@ -19,6 +19,7 @@ function reset() {
   put('staff/' + DESK, { name: 'דנה', role: 'desk', activeUntil: soon });
   put('staff/' + OFF, { name: 'כבוי', role: 'desk', activeUntil: new Date(Date.now() - 1000).toISOString() });
   put('staff/' + SCAN, { name: 'רון', role: 'deskscan', activeUntil: soon });
+  put('staff/' + LIST, { name: 'נגה', role: 'deskguests', activeUntil: soon });
   put('staff/' + CONT, { name: 'תוכן', role: 'content' }); put('staff/' + GUESTS, { name: 'אורחים', role: 'guests' }); put('staff/' + ODD, { name: 'ריק', role: '' }); put('staff/' + NOROLE, { name: 'ותיק' });
   put('staff/' + CLUB, { name: 'קבועה', role: 'club' });
   put('staff/' + DOOR, { name: 'סורק', role: 'door', activeUntil: soon });
@@ -47,15 +48,15 @@ global.fetch = async (url, o = {}) => {
     const w = JSON.parse(o.body).writes, key = n => n.split('/documents/')[1];
     if (w[0].updateTransforms) { const k = key(w[0].update.name); counts[k] = (counts[k] || 0) + 1; return j({ writeResults: [{ transformResults: [{ integerValue: String(counts[k]) }] }] }); }
     if (conflictOnce) { conflictOnce(); conflictOnce = null; }
-    for (const x of w) { assert(!x.delete, 'nothing is deleted'); const k = key(x.update.name), c = x.currentDocument; assert(c, 'every write has a condition'); if (c.exists === false ? db[k] : !db[k] || db[k].t !== c.updateTime) return j({}, 409); }
-    for (const x of w) { const k = key(x.update.name), n = Object.fromEntries(Object.entries(x.update.fields).map(([a, v]) => [a, dec(v)])); put(k, x.updateMask ? { ...db[k].o, ...n } : n); }
+    for (const x of w) { if (x.delete ? /^guestcheckins\//.test(key(x.delete)) : /^guestcheckins\//.test(key(x.update.name))) continue; assert(!x.delete, 'nothing is deleted'); const k = key(x.update.name), c = x.currentDocument; assert(c, 'every write has a condition'); if (c.exists === false ? db[k] : !db[k] || db[k].t !== c.updateTime) return j({}, 409); }
+    for (const x of w) { if (x.delete) { delete db[key(x.delete)]; continue; } const k = key(x.update.name), n = Object.fromEntries(Object.entries(x.update.fields).map(([a, v]) => [a, dec(v)])); put(k, x.updateMask ? { ...db[k].o, ...n } : n); }
     if (dropAnswer) { dropAnswer = false; return j({}, 500); }
     return j({});
   }
   if (p.endsWith(':runQuery')) {
     const q = JSON.parse(o.body).structuredQuery, base = p.slice(1, -9), f = q.where.fieldFilter, pre = (base ? base + '/' : '') + q.from[0].collectionId + '/';
     const vals = f.op === 'IN' ? f.value.arrayValue.values.map(dec) : null;
-    let ks = Object.keys(db).filter(k => k.startsWith(pre) && !k.slice(pre.length).includes('/')).filter(k => { const v = db[k].o[f.field.fieldPath]; return vals ? vals.includes(v) : v > dec(f.value); });
+    let ks = Object.keys(db).filter(k => k.startsWith(pre) && !k.slice(pre.length).includes('/')).filter(k => { const v = db[k].o[f.field.fieldPath]; return vals ? vals.includes(v) : f.op === 'EQUAL' ? v === dec(f.value) : v !== undefined && v > dec(f.value); });
     if (q.orderBy) ks.sort((a, b) => db[a].o.timestamp < db[b].o.timestamp ? 1 : -1);
     return j(ks.length ? ks.slice(0, q.limit).map(k => ({ document: doc(k) })) : [{}]);
   }
@@ -215,6 +216,39 @@ global.fetch = async (url, o = {}) => {
     for (const b of [{ act: 'sell', method: 'cash' }, { act: 'code', ...NEW }, { act: 'add', ...NEW, code: '123456' }, { act: 'zzz' }, {}]) for (const ticket of [v.ticket, seller]) assert.strictEqual((await run({ ...b, ticket, rid: rid(), sell: true, role: 'desk' }, tok)).s, 403, JSON.stringify(b));
     assert.strictEqual(JSON.stringify(db), before); assert.strictEqual(sent.length, 0);
     db['staff/' + SCAN].o.activeUntil = new Date(Date.now() - 1000).toISOString(); assert.strictEqual((await run({ act: 'open', door: doorKey('mem1') }, tok)).s, 403);
+  });
+  const party = () => {
+    const today = new Date().getUTCDay(), soon = new Date(Date.now() + 9e6).toISOString(), past = new Date(Date.now() - 1000).toISOString();
+    put('guests/g1', { id: 'g1', name: 'דוד', slots: 2, expiresAt: soon }); put('guests/g2', { id: 'g2', name: 'פג תוקף', slots: 1, expiresAt: past });
+    put('members/v2', { id: 'v2', name: 'קבוע היום', phone: '0527777777', balance: 4, vipSlots: 3, days: [today] }); put('members/v3', { id: 'v3', name: 'קבוע מחר', vipSlots: 1, days: [(today + 1) % 7] });
+    put('members/r1', { id: 'r1', name: 'רץ', marathonSlots: 1 }); put('members/r0', { id: 'r0', name: 'לא רץ', marathonSlots: 0 });
+  };
+  await t('guest list: only who is invited tonight, names and numbers only, for each kind of temporary staff', async () => {
+    party();
+    for (const p of [LIST, SCAN, DESK, CLUB]) {
+      const { s, b } = await run({ act: 'guests' }, jwt(p)); assert.strictEqual(s, 200);
+      assert.deepStrictEqual(b.guests.map(g => [g.name, g.type, g.slots, g.came]).sort(), [['אורח', 'vip', 1, 0], ['דוד', 'temp', 2, 0], ['קבוע היום', 'vip', 3, 0], ['רץ', 'marathon', 1, 0]].sort());
+      assert.deepStrictEqual(Object.keys(b.guests[0]).sort(), ['came', 'name', 'ref', 'slots', 'type']); for (const x of ['0527777777', '"g1"', 'v2', 'vip1', '"r1"']) assert(!JSON.stringify(b).includes(x), x);
+    }
+    for (const tok of ['', jwt(OFF), jwt(DOOR), jwt(CONT), jwt(GUESTS), jwt(GONE), jwt(ODD)]) for (const act of ['guests', 'guest']) assert([401, 403].includes((await run({ act }, tok)).s));
+  });
+  await t('guest list: mark, change how many, take off; also a mark made in the club screen; never twice', async () => {
+    party(); const tok = jwt(LIST), of = (b, n) => b.guests.find(g => g.name === n), marks = () => list('guestcheckins/').map(k => db[k].o), date = new Date().toISOString().slice(0, 10);
+    const ref = of((await run({ act: 'guests' }, tok)).b, 'דוד').ref;
+    await Promise.all([run({ act: 'guest', ref, count: 2 }, tok), run({ act: 'guest', ref, count: 2 }, jwt(DESK))]); assert.strictEqual(marks().length, 1);
+    { const m = marks()[0]; assert.deepStrictEqual([m.refId, m.type, m.date, m.count, m.name], ['g1', 'temp', date, 2, 'דוד']); assert(m.terminal.startsWith('צוות זמני: ')); }
+    assert.strictEqual(of((await run({ act: 'guest', ref, count: 1 }, tok)).b, 'דוד').came, 1); assert.strictEqual(marks().length, 1); assert.strictEqual(marks()[0].count, 1);
+    for (const count of [3, -1, 1.5, '1', null, undefined]) assert.strictEqual((await run({ act: 'guest', ref, count }, tok)).s, 400); for (const r of ['g1', '', null, {}, 'x'.repeat(24)]) assert.strictEqual((await run({ act: 'guest', ref: r, count: 1 }, tok)).s, 404);
+    assert.strictEqual(of((await run({ act: 'guest', ref, count: 0 }, tok)).b, 'דוד').came, 0); assert.strictEqual(marks().length, 0); assert.strictEqual((await run({ act: 'guest', ref, count: 0 }, tok)).s, 200);
+    put('guestcheckins/adm', { id: 'adm', refId: 'v2', name: 'קבוע היום', type: 'vip', date, count: 3, terminal: 'ראשי' });
+    const v = of((await run({ act: 'guests' }, tok)).b, 'קבוע היום'); assert.strictEqual(v.came, 3); await run({ act: 'guest', ref: v.ref, count: 2 }, tok); assert.strictEqual(marks().length, 1); assert.strictEqual(db['guestcheckins/adm'].o.count, 2);
+    await run({ act: 'guest', ref: v.ref, count: 0 }, tok); assert.strictEqual(marks().length, 0);
+  });
+  await t('"guests only": no member is opened, no entry, no sale, no new member, no SMS; off = locked out', async () => {
+    party(); const tok = jwt(LIST), ticket = (await open('mem1')).ticket; assert.strictEqual((await run({ act: 'hello' }, tok)).b.guestsOnly, true); assert.strictEqual((await run({ act: 'hello' })).b.guestsOnly, false); const before = JSON.stringify(db);
+    for (const b of [{ act: 'open', door: doorKey('mem1') }, { act: 'open', phone: '0521111111' }, { act: 'view' }, { act: 'enter', kind: 'single' }, { act: 'sell', method: 'cash' }, { act: 'card', sale: rid() }, { act: 'code', ...NEW }, { act: 'add', ...NEW, code: '123456' }, { act: 'zzz' }, {}]) assert.strictEqual((await run({ ...b, ticket, rid: rid(), guestsOnly: false }, tok)).s, 403, JSON.stringify(b));
+    assert.strictEqual(JSON.stringify(db), before); assert.strictEqual(sent.length, 0);
+    db['staff/' + LIST].o.activeUntil = new Date(Date.now() - 1000).toISOString(); assert.strictEqual((await run({ act: 'guests' }, tok)).s, 403);
   });
   await t('no card address is ever given: linking a card is left to the regular staff', async () => {
     const v = await open('mem2'); for (const act of ['card', 'linked']) assert.strictEqual((await run({ act, c: 'a'.repeat(16), ticket: v.ticket })).s, 400); assert.strictEqual(db['members/mem2'].o.nfcTag, null);
