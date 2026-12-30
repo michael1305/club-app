@@ -793,21 +793,10 @@
         </div>
     </div>
 
-    <!-- The radio was tapped by someone who is not a club member (home.js showRadio) -->
-    <div class="sheet-bg" id="radio-join">
-        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="radio-join-h">
-            <h3 id="radio-join-h">📻 רדיו ריקודי עם</h3>
-            <p>יש להירשם למועדון על מנת לשמוע את המצעד.</p>
-            <a class="btn" href="register.html?v=69">הרשמה למועדון</a>
-            <button class="btn btn-light" id="btn-radio-login">כבר במועדון? התחברות</button>
-            <button class="btn btn-link" id="btn-close-radio">סגירה</button>
-        </div>
-    </div>
-
     <!-- Identify sheet (shown when this device doesn't know the member yet) -->
     <div class="sheet-bg" id="identify">
         <div class="sheet" role="dialog" aria-modal="true" aria-label="התחברות למועדון">
-            <h3>התחברות למועדון</h3>
+            <h3 id="id-title">התחברות למועדון</h3>
             <p id="id-text">פעם אחת, והטלפון זוכר אותך. נשלח לך קוד ב-SMS.</p>
             <form id="id-form" novalidate>
                 <input class="id-in" id="id-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="050-0000000" aria-label="מספר טלפון">
@@ -816,7 +805,7 @@
             </form>
             <div class="status" id="identify-status" role="status"></div>
             <button class="btn btn-light" id="btn-nfc">💳 יש לי כרטיס מועדון – הצמדה לטלפון</button>
-            <a class="btn btn-link" href="register.html?v=69">עוד לא נרשמת? להרשמה</a>
+            <a class="btn btn-link" id="id-join" href="register.html?v=69">עוד לא נרשמת? להרשמה</a>
             <button class="btn btn-link" id="btn-close-identify">סגירה</button>
         </div>
     </div>
