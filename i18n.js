@@ -79,7 +79,7 @@ if (window.top !== window.self) { let same = false; try { same = window.top.loca
         'מצעד הריקודים פתוח להצבעה': 'The dance contest is open for voting', 'בחרו את הריקודים האהובים עליכם': 'Choose your favorite dances', 'לבחירת הריקודים האהובים עליך': 'Choose your favorite dances',
         // radio
         '📻 רדיו ריקודי עם': '📻 Folk Dance Radio', 'רדיו ריקודי עם': 'Folk Dance Radio', 'לחיצה אחת ושומעים, שידור חי': 'Tap to listen live', 'מתחבר לשידור…': 'Connecting…', 'משדר עכשיו': 'Live now', 'ההשמעה נעצרה': 'Stopped', 'השידור לא זמין כרגע': 'The broadcast is not available right now',
-        'על מנת לשמוע את המצעד יש להתחבר למועדון': 'To listen to the dance contest, please sign in to the club',
+        'על מנת לשמוע את המצעד יש להירשם למועדון': 'To listen to the dance contest, please join the club', 'כבר במועדון? התחברות': 'Already a member? Sign in',
         'עצירת הרדיו': 'Stop the radio', 'הפעלת הרדיו': 'Play the radio', 'סגירת הרדיו': 'Close the radio',
         // dances this week
         'ההרקדות השבוע': 'Dance nights this week', 'לחיצה על יום פותחת פרטים, מקום וניווט': 'Tap a day for details, place and navigation',

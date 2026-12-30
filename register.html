@@ -228,6 +228,7 @@
                 <h2>הרשמה למועדון</h2>
                 <p class="subtitle">נא למלא את הפרטים, ונוסיף אותך בהקדם</p>
 
+                <p id="radio-login" style="margin:0 0 14px;text-align:center" hidden><a href="index.html#login" style="display:inline-block;padding:8px;color:var(--red);font-weight:700">כבר במועדון? התחברות</a></p>
                 <div class="reg-names">
                     <div class="reg-field">
                         <label for="reg-first">שם פרטי</label>
@@ -407,6 +408,12 @@
                 const sub = document.querySelector('.reg-hero p');
                 if (sub) { sub.textContent = 'כדי להצביע למצעד הריקודים יש להירשם תחילה למועדון'; sub.className = 'vote-first'; }
                 document.getElementById('reg-terms-vote').hidden = false;
+            }
+            // From the radio button on the home page (someone who is not signed in)
+            if (_qs.get('next') === 'radio') {
+                const sub = document.querySelector('.reg-hero p');
+                sub.textContent = 'על מנת לשמוע את המצעד יש להירשם למועדון'; sub.className = 'vote-first';
+                document.getElementById('radio-login').hidden = false;
             }
             // Stored with the member as proof of consent — keep identical to #reg-marketing-text (the Hebrew original,
             // also when the page is shown in English)

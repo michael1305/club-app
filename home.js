@@ -246,7 +246,7 @@
     // Staff device: the app works as usual, with a button to the back office (no forced redirect — they could not get out)
     // Same button for a club member whose phone is on the staff list. Only shows the way in: office.html still asks for an SMS code.
     // The radio button: the staff always; everyone on the contest evening, 31.12 from 20:00 to midnight (Israel time).
-    // Only club members hear it: anyone else who taps it gets the sign-in sheet (a number that is not registered goes on to the registration). A display choice, not a permission: the station's stream is open to everyone.
+    // Only club members hear it: anyone else who taps it goes straight to the registration page, which says why. A display choice, not a permission: the station's stream is open to everyone.
     const RADIO_FROM = Date.parse('2026-12-31T20:00:00+02:00'), RADIO_TO = Date.parse('2027-01-01T00:00:00+02:00');
     let radioStaff = false, noSuchMember = false;
     function showRadio() {
@@ -255,7 +255,7 @@
         if (window.clubRadio) clubRadio.until(radioStaff ? 0 : member ? RADIO_TO : 1);   // the sound ends then too; 1 = long over, nothing plays
         return radioStaff || member;
     }
-    addEventListener('load', () => { if (window.clubRadio) clubRadio.gate(() => { const ok = showRadio(); if (!ok) openIdentify('radio'); return ok; }); });
+    addEventListener('load', () => { if (window.clubRadio) clubRadio.gate(() => { const ok = showRadio(); if (!ok) location.href = 'register.html?v=69&next=radio'; return ok; }); });
     setInterval(showRadio, 15000);   // a page left open: the button comes and goes on time
     document.addEventListener('visibilitychange', () => { if (!document.hidden) showRadio(); });
     const showFab = (on, role, active) => {
@@ -1116,17 +1116,18 @@
         el.classList.toggle('err', !!isErr);
     }
     let idForEntry = false;   // opened from "כניסה להרקדה": continue to the entry QR
-    function openIdentify(entry) { idForEntry = entry === true; idForRadio = entry === 'radio'; $('id-title').textContent = idForRadio ? 'על מנת לשמוע את המצעד יש להתחבר למועדון' : 'התחברות למועדון'; $('id-join').hidden = idForRadio; idStep(false); $('identify').classList.add('open'); }
+    function openIdentify(entry) { idForEntry = entry === true; idStep(false); $('identify').classList.add('open'); }
     function closeIdentify() { stopNfc(); $('identify').classList.remove('open'); }
     $('btn-close-identify').addEventListener('click', closeIdentify);
+    // From the registration page: "already a member"
+    if (location.hash === '#login') { history.replaceState(null, '', location.pathname); if (!getStored()) setTimeout(openIdentify, 0); }
 
     // Phone → SMS code → the member's card (Worker club/login)
-    let idForRadio = false;   // opened by the radio button: one short sheet, only the phone number
     let idPhone = '';   // set = waiting for the code
     function idStep(code) {
         if (!code) idPhone = '';
         status('');
-        $('id-phone').hidden = code; $('id-code').hidden = !code; $('btn-nfc').hidden = code || idForRadio;
+        $('id-phone').hidden = code; $('id-code').hidden = !code; $('btn-nfc').hidden = code;
         $('id-code').value = '';
         $('id-btn').textContent = code ? 'כניסה' : 'שליחת קוד';
         $('id-text').textContent = code ? 'שלחנו לך קוד ב-SMS' : 'פעם אחת, והטלפון זוכר אותך. נשלח לך קוד ב-SMS.';
