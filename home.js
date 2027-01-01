@@ -245,21 +245,19 @@
     // a staff device still goes to the back office, and first-timers get the short walkthrough.
     // Staff device: the app works as usual, with a button to the back office (no forced redirect — they could not get out)
     // Same button for a club member whose phone is on the staff list. Only shows the way in: office.html still asks for an SMS code.
-    // The radio button: the staff always; everyone on the contest evening, 31.12 from 20:00 to midnight (Israel time).
-    // Only club members hear it: anyone else who taps it goes straight to the registration page, which says why. A display choice, not a permission: the station's stream is open to everyone.
-    const RADIO_FROM = Date.parse('2026-12-31T20:00:00+02:00'), RADIO_TO = Date.parse('2027-01-01T00:00:00+02:00');
-    let radioStaff = false, noSuchMember = false;
+    // The radio is off for everyone, staff too (owner's decision, 2027-01-01). To bring it back: RADIO_ON = true, and decide who sees it.
+    // Only club members would hear it: anyone else who taps it goes to the registration page. A display choice, not a permission: the station's stream is open to everyone.
+    const RADIO_ON = false;
+    let noSuchMember = false;
     function showRadio() {
-        const now = Date.now(), evening = now >= RADIO_FROM && now < RADIO_TO, member = !!getStored() && !noSuchMember;
-        $('btn-radio').hidden = !(radioStaff || evening);
-        if (window.clubRadio) clubRadio.until(radioStaff ? 0 : member ? RADIO_TO : 1);   // the sound ends then too; 1 = long over, nothing plays
-        return radioStaff || member;
+        $('btn-radio').hidden = !RADIO_ON;
+        if (window.clubRadio) clubRadio.until(RADIO_ON ? 0 : 1);   // 1 = long over: nothing plays, and a sound left from an older page stops
+        return RADIO_ON && !!getStored() && !noSuchMember;
     }
-    addEventListener('load', () => { if (window.clubRadio) clubRadio.gate(() => { const ok = showRadio(); if (!ok) location.href = 'register.html?v=69&next=radio'; return ok; }); });
+    addEventListener('load', () => { showRadio(); if (window.clubRadio) clubRadio.gate(() => { const ok = showRadio(); if (!ok) location.href = 'register.html?v=69&next=radio'; return ok; }); });
     setInterval(showRadio, 15000);   // a page left open: the button comes and goes on time
     document.addEventListener('visibilitychange', () => { if (!document.hidden) showRadio(); });
     const showFab = (on, role, active) => {
-        radioStaff = !!on; showRadio();   // only the server's answer, not an old mark on the phone
         const f = $('staff-fab'); if (!f) return;
         f.hidden = !getStored() || !(on || isAdminDevice())   // nobody identified in the app: no staff button
             || (['door', 'desk', 'deskscan', 'deskguests'].includes(role) && !active);                  // a scanner switched off (staff list ✓): no button
